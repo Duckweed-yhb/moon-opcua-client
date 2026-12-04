@@ -23,11 +23,15 @@ pub fn encode_open_secure_channel_request(OpenSecureChannelRequest) -> Array[Int
 
 pub fn encode_open_secure_channel_response(OpenSecureChannelResponse) -> Array[Int32]
 
+pub fn encode_read_request(ReadRequest) -> Array[Int32]
+
 pub fn encode_request_header(RequestHeader) -> Array[Int32]
 
 pub fn encode_response_header(ResponseHeader) -> Array[Int32]
 
 pub fn forward_browse(@uabinary.NodeId) -> BrowseDescription
+
+pub fn read_value(@uabinary.NodeId) -> ReadValueId
 
 // Errors
 
@@ -119,6 +123,29 @@ pub(all) struct OpenSecureChannelResponse {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct QualifiedName {
+  namespace_index : Int32
+  name : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReadRequest {
+  request_header : RequestHeader
+  max_age : Double
+  timestamps_to_return : TimestampsToReturn
+  nodes_to_read : Array[ReadValueId]
+}
+pub fn ReadRequest::new(RequestHeader, Double, TimestampsToReturn, Array[ReadValueId]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReadValueId {
+  node_id : @uabinary.NodeId
+  attribute_id : Int64
+  index_range : String
+  data_encoding : QualifiedName
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct RequestHeader {
   authentication_token : @uabinary.NodeId
   timestamp : Int64
@@ -140,6 +167,14 @@ pub(all) struct ResponseHeader {
 pub enum SecurityTokenRequestType {
   Issue
   Renew
+}
+
+#derive(Eq, @debug.Debug)
+pub enum TimestampsToReturn {
+  Source
+  Server
+  Both
+  Neither
 }
 
 // Type aliases
