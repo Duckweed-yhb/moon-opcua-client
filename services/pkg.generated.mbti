@@ -9,15 +9,31 @@ import {
 // Values
 pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
 
+pub fn decode_open_secure_channel_response(Array[Int32], Int32) -> Result[(OpenSecureChannelResponse, Int32), String]
+
 pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int32), String]
+
+pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
 
 pub fn encode_open_secure_channel_request(OpenSecureChannelRequest) -> Array[Int32]
 
+pub fn encode_open_secure_channel_response(OpenSecureChannelResponse) -> Array[Int32]
+
 pub fn encode_request_header(RequestHeader) -> Array[Int32]
+
+pub fn encode_response_header(ResponseHeader) -> Array[Int32]
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ChannelSecurityToken {
+  channel_id : Int64
+  token_id : Int64
+  created_at : Int64
+  revised_lifetime : Int64
+}
+
 #derive(Eq, @debug.Debug)
 pub enum MessageSecurityMode {
   None
@@ -37,6 +53,14 @@ pub(all) struct OpenSecureChannelRequest {
 pub fn OpenSecureChannelRequest::issue_none(RequestHeader, Int64) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
+pub(all) struct OpenSecureChannelResponse {
+  response_header : ResponseHeader
+  server_protocol_version : Int64
+  security_token : ChannelSecurityToken
+  server_nonce : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct RequestHeader {
   authentication_token : @uabinary.NodeId
   timestamp : Int64
@@ -46,6 +70,13 @@ pub(all) struct RequestHeader {
   timeout_hint : Int64
 }
 pub fn RequestHeader::anonymous(Int64, Int64, Int64) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ResponseHeader {
+  timestamp : Int64
+  request_handle : Int64
+  service_result : Int64
+}
 
 #derive(Eq, @debug.Debug)
 pub enum SecurityTokenRequestType {
