@@ -15,6 +15,8 @@ pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int3
 
 pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
 
+pub fn encode_browse_request(BrowseRequest) -> Array[Int32]
+
 pub fn encode_create_session_request(CreateSessionRequest) -> Array[Int32]
 
 pub fn encode_open_secure_channel_request(OpenSecureChannelRequest) -> Array[Int32]
@@ -24,6 +26,8 @@ pub fn encode_open_secure_channel_response(OpenSecureChannelResponse) -> Array[I
 pub fn encode_request_header(RequestHeader) -> Array[Int32]
 
 pub fn encode_response_header(ResponseHeader) -> Array[Int32]
+
+pub fn forward_browse(@uabinary.NodeId) -> BrowseDescription
 
 // Errors
 
@@ -37,6 +41,34 @@ pub(all) struct ApplicationDescription {
   discovery_profile_uri : String
   discovery_urls : Array[String]
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowseDescription {
+  node_id : @uabinary.NodeId
+  browse_direction : BrowseDirection
+  reference_type_id : @uabinary.NodeId
+  include_subtypes : Bool
+  node_class_mask : Int64
+  result_mask : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub enum BrowseDirection {
+  Forward
+  Inverse
+  Both
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowseRequest {
+  request_header : RequestHeader
+  view_id : @uabinary.NodeId
+  view_timestamp : Int64
+  view_version : Int64
+  requested_max_references_per_node : Int64
+  nodes_to_browse : Array[BrowseDescription]
+}
+pub fn BrowseRequest::default_view(RequestHeader, Int64, Array[BrowseDescription]) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ChannelSecurityToken {
