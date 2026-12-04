@@ -22,9 +22,13 @@ needed before a real socket client is introduced:
 - scalar Boolean, Int32, UInt32, Double, and String Variants;
 - DataValue value/status decoding;
 - common service RequestHeader encoding;
-- OpenSecureChannel request encoding for issue and renewal;
+- OpenSecureChannel request/response encoding, channel tokens, and renewal;
+- complete final `OPN`, `MSG`, and `CLO` Secure Conversation framing;
+- anonymous SecurityPolicy None CreateSession request encoding;
+- default-view Browse and typed Read request encoding;
+- a socket-independent `HEL -> ACK -> OPN -> ChannelOpen` state machine;
 - malformed-frame rejection;
-- 26 tests on native, JavaScript, Wasm, and Wasm-GC backends;
+- 44 tests on native, JavaScript, Wasm, and Wasm-GC backends;
 - Ubuntu and Windows CI for formatting, warning-free checks, builds, and tests.
 
 This is intentionally a protocol foundation rather than a claim of complete
@@ -32,11 +36,11 @@ OPC UA support.
 
 ## Planned layers
 
-1. OpenSecureChannel response and channel-token handling.
-2. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
-3. Session creation, activation, and closure.
-4. Browse and Read service calls.
-5. Reconnection, diagnostics, and open62541 interoperability tests.
+1. CreateSession response and anonymous ActivateSession request/response.
+2. Browse and Read response decoding.
+3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
+4. Session activation, closure, and reconnect handling.
+5. open62541 interoperability tests and diagnostics.
 6. Write and subscriptions as follow-up milestones.
 
 ## Package layout
@@ -44,7 +48,9 @@ OPC UA support.
 - `uatcp/`: transport headers, handshake messages, framing, and chunks;
 - `securechannel/`: channel-local sequence and request correlation state;
 - `uabinary/`: NodeId, Variant, and DataValue binary encoding;
-- `services/`: common request headers and service request models.
+- `services/`: channel, session, Browse, and Read service models;
+- `clientcore/`: deterministic connection orchestration without socket I/O;
+- `examples/handshake/`: scripted end-to-end handshake timeline.
 
 ## Non-goals for v0.1
 
