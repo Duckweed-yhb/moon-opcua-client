@@ -64,6 +64,16 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
+Run the socket-free handshake timeline:
+
+```bash
+moon run examples/handshake --target native
+```
+
+The example scripts a server peer and exercises HEL, ACK, OPN correlation, and
+channel-token installation. It does not claim live network interoperability;
+that remains a separate Native transport milestone.
+
 ## License
 
 MIT

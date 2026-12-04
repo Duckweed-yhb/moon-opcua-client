@@ -60,3 +60,6 @@ jobs:
 
       - name: Test Wasm-GC
         run: moon test --target wasm-gc
+
+      - name: Run deterministic handshake example
+        run: moon run examples/handshake --target native
