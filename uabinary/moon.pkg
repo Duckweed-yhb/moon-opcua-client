@@ -1,0 +1,6 @@
+///| OPC UA Binary Encoding data types used by client service messages.
+supported_targets = "wasm+wasm-gc+js+native"
+
+import {
+  "Duckweed-yhb/moon-opcua-client/uatcp",
+}

@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Duckweed-yhb/moon-opcua-client/uabinary"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn decode_node_id(Array[Int32], Int32) -> Result[(NodeId, Int32), String]
+
+pub fn encode_node_id(NodeId) -> Array[Int32]
+
+pub fn numeric_node_id(Int32, Int64) -> Result[NodeId, String]
+
+pub fn string_node_id(Int32, String) -> Result[NodeId, String]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub enum NodeId {
+  Numeric(namespace_index~ : Int32, identifier~ : Int64)
+  String(namespace_index~ : Int32, identifier~ : String)
+}
+
+// Type aliases
+
+// Traits
