@@ -7,13 +7,35 @@ import {
 }
 
 // Values
+pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
+
 pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int32), String]
+
+pub fn encode_open_secure_channel_request(OpenSecureChannelRequest) -> Array[Int32]
 
 pub fn encode_request_header(RequestHeader) -> Array[Int32]
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub enum MessageSecurityMode {
+  None
+  Sign
+  SignAndEncrypt
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OpenSecureChannelRequest {
+  request_header : RequestHeader
+  client_protocol_version : Int64
+  request_type : SecurityTokenRequestType
+  security_mode : MessageSecurityMode
+  client_nonce : Array[Int32]
+  requested_lifetime : Int64
+}
+pub fn OpenSecureChannelRequest::issue_none(RequestHeader, Int64) -> Result[Self, String]
+
 #derive(Eq, @debug.Debug)
 pub(all) struct RequestHeader {
   authentication_token : @uabinary.NodeId
@@ -24,6 +46,12 @@ pub(all) struct RequestHeader {
   timeout_hint : Int64
 }
 pub fn RequestHeader::anonymous(Int64, Int64, Int64) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub enum SecurityTokenRequestType {
+  Issue
+  Renew
+}
 
 // Type aliases
 
