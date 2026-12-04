@@ -22,6 +22,11 @@ jobs:
       - name: Setup MoonBit
         uses: hustcer/setup-moonbit@v1
 
+      # setup-moonbit installs the toolchain, but a fresh runner can still have
+      # a registry snapshot that predates newly published dependencies.
+      - name: Update Mooncakes registry
+        run: moon update
+
       - name: Format check
         run: moon fmt --check
 
