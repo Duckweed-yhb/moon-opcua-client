@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  protocol-matrix:
+    name: protocol matrix (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      - name: Format check
+        run: moon fmt --check
+
+      - name: Check native without warnings
+        run: moon check --target native --deny-warn
+
+      - name: Check JavaScript without warnings
+        run: moon check --target js --deny-warn
+
+      - name: Check Wasm without warnings
+        run: moon check --target wasm --deny-warn
+
+      - name: Check Wasm-GC without warnings
+        run: moon check --target wasm-gc --deny-warn
+
+      - name: Build native
+        run: moon build --target native
+
+      - name: Build JavaScript
+        run: moon build --target js
+
+      - name: Build Wasm
+        run: moon build --target wasm
+
+      - name: Build Wasm-GC
+        run: moon build --target wasm-gc
+
+      - name: Test native
+        run: moon test --target native
+
+      - name: Test JavaScript
+        run: moon test --target js
+
+      - name: Test Wasm
+        run: moon test --target wasm
+
+      - name: Test Wasm-GC
+        run: moon test --target wasm-gc
