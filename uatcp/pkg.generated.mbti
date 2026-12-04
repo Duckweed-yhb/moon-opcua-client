@@ -1,0 +1,63 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Duckweed-yhb/moon-opcua-client/uatcp"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn decode_acknowledge(Array[Int32]) -> Result[Acknowledge, String]
+
+pub fn decode_header(Array[Int32]) -> Result[MessageHeader, String]
+
+pub fn decode_hello(Array[Int32]) -> Result[Hello, String]
+
+pub fn encode_acknowledge(Acknowledge) -> Array[Int32]
+
+pub fn encode_header(MessageHeader) -> Array[Int32]
+
+pub fn encode_hello(Hello) -> Array[Int32]
+
+pub fn read_string(Array[Int32], Int32) -> Result[(String, Int32), String]
+
+pub fn read_u32_le(Array[Int32], Int32) -> Result[(Int64, Int32), String]
+
+pub fn split_complete_frames(Array[Int32]) -> Result[(Array[Array[Int32]], Array[Int32]), String]
+
+pub fn utf8_decode(Array[Int32], Int32, Int32) -> Result[String, String]
+
+pub fn utf8_encode(String) -> Array[Int32]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Acknowledge {
+  protocol_version : Int64
+  receive_buffer_size : Int64
+  send_buffer_size : Int64
+  max_message_size : Int64
+  max_chunk_count : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Hello {
+  protocol_version : Int64
+  receive_buffer_size : Int64
+  send_buffer_size : Int64
+  max_message_size : Int64
+  max_chunk_count : Int64
+  endpoint_url : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MessageHeader {
+  message_type : String
+  chunk_type : Int32
+  message_size : Int64
+}
+pub fn MessageHeader::new(String, Int32, Int64) -> Result[Self, String]
+
+// Type aliases
+
+// Traits
