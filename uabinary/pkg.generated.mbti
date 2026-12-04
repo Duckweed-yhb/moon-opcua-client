@@ -6,9 +6,17 @@ import {
 }
 
 // Values
+pub fn decode_data_value(Array[Int32], Int32) -> Result[(DataValue, Int32), String]
+
 pub fn decode_node_id(Array[Int32], Int32) -> Result[(NodeId, Int32), String]
 
+pub fn decode_variant(Array[Int32], Int32) -> Result[(Variant, Int32), String]
+
+pub fn encode_data_value(DataValue) -> Array[Int32]
+
 pub fn encode_node_id(NodeId) -> Array[Int32]
+
+pub fn encode_variant(Variant) -> Array[Int32]
 
 pub fn numeric_node_id(Int32, Int64) -> Result[NodeId, String]
 
@@ -18,9 +26,25 @@ pub fn string_node_id(Int32, String) -> Result[NodeId, String]
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) struct DataValue {
+  value : Variant?
+  status_code : Int64?
+}
+
+#derive(Eq, @debug.Debug)
 pub enum NodeId {
   Numeric(namespace_index~ : Int32, identifier~ : Int64)
   String(namespace_index~ : Int32, identifier~ : String)
+}
+
+#derive(Eq, @debug.Debug)
+pub enum Variant {
+  Null
+  Boolean(Bool)
+  Int32(Int32)
+  UInt32(Int64)
+  Double(Double)
+  String(String)
 }
 
 // Type aliases
