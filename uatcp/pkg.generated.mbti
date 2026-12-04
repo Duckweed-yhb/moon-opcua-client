@@ -50,6 +50,16 @@ pub(all) struct ErrorMessage {
   reason : String
 }
 
+pub struct Framer {
+  buffer : Array[Int32]
+  max_frame_size : Int32
+  max_buffer_size : Int32
+}
+pub fn Framer::buffered_bytes(Self) -> Int32
+pub fn Framer::feed(Self, Array[Int32]) -> Result[Array[Array[Int32]], String]
+pub fn Framer::new(Int32, Int32) -> Result[Self, String]
+pub fn Framer::reset(Self) -> Unit
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Hello {
   protocol_version : Int64
