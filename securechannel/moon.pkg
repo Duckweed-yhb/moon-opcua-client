@@ -1,2 +1,6 @@
 ///| Pure state machines for OPC UA Secure Conversation sequencing.
 supported_targets = "wasm+wasm-gc+js+native"
+
+import {
+  "Duckweed-yhb/moon-opcua-client/uatcp",
+}

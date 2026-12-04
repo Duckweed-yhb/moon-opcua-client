@@ -1,11 +1,45 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "Duckweed-yhb/moon-opcua-client/securechannel"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
+pub fn decode_open_chunk(Array[Int32]) -> Result[OpenChunk, String]
+
+pub fn decode_symmetric_chunk(Array[Int32]) -> Result[SymmetricChunk, String]
+
+pub fn encode_open_chunk(OpenChunk) -> Array[Int32]
+
+pub fn encode_symmetric_chunk(SymmetricChunk) -> Array[Int32]
+
+pub fn security_policy_none_uri() -> String
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AsymmetricSecurityHeader {
+  security_policy_uri : String
+  sender_certificate : Array[Int32]?
+  receiver_certificate_thumbprint : Array[Int32]?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OpenChunk {
+  secure_channel_id : Int64
+  security_header : AsymmetricSecurityHeader
+  sequence_header : SequenceHeader
+  body : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SequenceHeader {
+  sequence_number : Int64
+  request_id : Int64
+}
+
 pub struct SequenceState {
   next_outbound_sequence : Array[Int64]
   last_inbound_sequence : Array[Int64?]
@@ -17,6 +51,20 @@ pub fn SequenceState::allocate_sequence(Self) -> Int64
 pub fn SequenceState::new() -> Self
 pub fn SequenceState::reset(Self) -> Unit
 pub fn SequenceState::set_outbound_sequence(Self, Int64) -> Result[Unit, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SymmetricChunk {
+  message_type : String
+  security_header : SymmetricSecurityHeader
+  sequence_header : SequenceHeader
+  body : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SymmetricSecurityHeader {
+  secure_channel_id : Int64
+  token_id : Int64
+}
 
 // Type aliases
 
