@@ -1,0 +1,47 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Duckweed-yhb/moon-opcua-client/clientcore"
+
+import {
+  "Duckweed-yhb/moon-opcua-client/securechannel",
+  "Duckweed-yhb/moon-opcua-client/services",
+  "Duckweed-yhb/moon-opcua-client/uatcp",
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct ClientHandshake {
+  phase : Array[HandshakePhase]
+  endpoint_url : String
+  sequence : @securechannel.SequenceState
+  outstanding_request_id : Array[Int64?]
+  acknowledge : Array[@uatcp.Acknowledge?]
+  token : Array[@services.ChannelSecurityToken?]
+  last_error : Array[String?]
+}
+pub fn ClientHandshake::accept_open_response(Self, Array[Int32]) -> Result[@services.OpenSecureChannelResponse, String]
+pub fn ClientHandshake::accept_transport_response(Self, Array[Int32]) -> Result[Unit, String]
+pub fn ClientHandshake::channel_token(Self) -> @services.ChannelSecurityToken?
+pub fn ClientHandshake::error(Self) -> String?
+pub fn ClientHandshake::new(String) -> Self
+pub fn ClientHandshake::open_channel(Self, @services.OpenSecureChannelRequest) -> Result[Array[Int32], String]
+pub fn ClientHandshake::phase(Self) -> HandshakePhase
+pub fn ClientHandshake::reset(Self) -> Unit
+pub fn ClientHandshake::start(Self) -> Result[Array[Int32], String]
+
+#derive(Eq, @debug.Debug)
+pub enum HandshakePhase {
+  Idle
+  HelloSent
+  Acknowledged
+  OpenSent
+  ChannelOpen
+  Failed
+}
+
+// Type aliases
+
+// Traits
