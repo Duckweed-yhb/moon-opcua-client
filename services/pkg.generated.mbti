@@ -15,6 +15,8 @@ pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int3
 
 pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
 
+pub fn encode_create_session_request(CreateSessionRequest) -> Array[Int32]
+
 pub fn encode_open_secure_channel_request(OpenSecureChannelRequest) -> Array[Int32]
 
 pub fn encode_open_secure_channel_response(OpenSecureChannelResponse) -> Array[Int32]
@@ -27,12 +29,36 @@ pub fn encode_response_header(ResponseHeader) -> Array[Int32]
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) struct ApplicationDescription {
+  application_uri : String
+  product_uri : String
+  application_name : String
+  gateway_server_uri : String
+  discovery_profile_uri : String
+  discovery_urls : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct ChannelSecurityToken {
   channel_id : Int64
   token_id : Int64
   created_at : Int64
   revised_lifetime : Int64
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CreateSessionRequest {
+  request_header : RequestHeader
+  client_description : ApplicationDescription
+  server_uri : String
+  endpoint_url : String
+  session_name : String
+  client_nonce : Array[Int32]
+  client_certificate : Array[Int32]
+  requested_session_timeout : Double
+  max_response_message_size : Int64
+}
+pub fn CreateSessionRequest::anonymous_none(RequestHeader, String, String, String, String, String, Double, Int64) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
 pub enum MessageSecurityMode {
