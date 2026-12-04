@@ -11,3 +11,7 @@ repository = "https://github.com/Duckweed-yhb/moon-opcua-client"
 license = "MIT"
 
 keywords = [ "moonbit", "opc-ua", "industrial-iot", "ua-tcp", "client" ]
+
+import {
+  "oilleelssq-wq/moonua@0.3.0",
+}
