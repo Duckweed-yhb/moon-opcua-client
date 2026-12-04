@@ -45,6 +45,31 @@ pub(all) struct Acknowledge {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct AssembledMessage {
+  message_type : String
+  body : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
+pub enum AssemblyResult {
+  Pending
+  Complete(AssembledMessage)
+  Aborted
+}
+
+pub struct ChunkAssembler {
+  message_type : Array[String?]
+  body : Array[Int32]
+  chunk_count : Array[Int32]
+  max_chunks : Int32
+  max_message_size : Int32
+}
+pub fn ChunkAssembler::buffered_bytes(Self) -> Int32
+pub fn ChunkAssembler::new(Int32, Int32) -> Result[Self, String]
+pub fn ChunkAssembler::push(Self, Array[Int32]) -> Result[AssemblyResult, String]
+pub fn ChunkAssembler::reset(Self) -> Unit
+
+#derive(Eq, @debug.Debug)
 pub(all) struct ErrorMessage {
   error : Int64
   reason : String
