@@ -1,0 +1,7 @@
+///| OPC UA service request and response structures shared by client calls.
+supported_targets = "wasm+wasm-gc+js+native"
+
+import {
+  "Duckweed-yhb/moon-opcua-client/uabinary",
+  "Duckweed-yhb/moon-opcua-client/uatcp",
+}

@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Duckweed-yhb/moon-opcua-client/services"
+
+import {
+  "Duckweed-yhb/moon-opcua-client/uabinary",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int32), String]
+
+pub fn encode_request_header(RequestHeader) -> Array[Int32]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct RequestHeader {
+  authentication_token : @uabinary.NodeId
+  timestamp : Int64
+  request_handle : Int64
+  return_diagnostics : Int64
+  audit_entry_id : String
+  timeout_hint : Int64
+}
+pub fn RequestHeader::anonymous(Int64, Int64, Int64) -> Result[Self, String]
+
+// Type aliases
+
+// Traits
