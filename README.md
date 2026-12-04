@@ -18,9 +18,9 @@ needed before a real socket client is introduced:
 - a bounded incremental framer for partial and sticky TCP reads;
 - bounded `C`/`F` secure-conversation chunk reassembly and `A` abort handling;
 - independent SequenceNumber and RequestId state with rollover checks;
-- compact numeric and string NodeId encoding;
-- scalar Boolean, Int32, UInt32, Double, and String Variants;
-- DataValue value/status decoding;
+- a MoonUA-backed compatibility layer for compact numeric/string NodeIds;
+- MoonUA-backed scalar Boolean, Int32, UInt32, Double, and String Variants;
+- MoonUA-backed DataValue value/status encoding and decoding;
 - common service RequestHeader encoding;
 - OpenSecureChannel request/response encoding, channel tokens, and renewal;
 - complete final `OPN`, `MSG`, and `CLO` Secure Conversation framing;
@@ -47,7 +47,7 @@ OPC UA support.
 
 - `uatcp/`: transport headers, handshake messages, framing, and chunks;
 - `securechannel/`: channel-local sequence and request correlation state;
-- `uabinary/`: NodeId, Variant, and DataValue binary encoding;
+- `uabinary/`: focused NodeId/Variant/DataValue facade over MoonUA;
 - `services/`: channel, session, Browse, and Read service models;
 - `clientcore/`: deterministic connection orchestration without socket I/O;
 - `examples/handshake/`: scripted end-to-end handshake timeline.
@@ -59,6 +59,18 @@ OPC UA support.
 - claiming secure production deployment with `SecurityPolicy None`;
 - duplicating existing OPC UA binary-codec work without an interoperability
   reason.
+
+## Ecosystem reuse and provenance
+
+This project depends on `oilleelssq-wq/moonua@0.3.0` (Apache-2.0) for shared
+OPC UA Binary Encoding primitives. The local `uabinary` package adapts MoonUA's
+complete data model to the smaller public surface needed by the client and
+normalizes a documented TwoByte NodeId compatibility difference. UA-TCP,
+SecureChannel, service messages, and client orchestration remain this project's
+own implementation.
+
+See [PROVENANCE.md](PROVENANCE.md) for the exact dependency boundary,
+specifications, behavioral references, and license notes.
 
 ## Development
 
