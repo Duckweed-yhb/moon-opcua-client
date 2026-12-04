@@ -192,6 +192,61 @@ pub fn decode_acknowledge(data : Array[Int32]) -> Result[Acknowledge, String] {
 }
 
 ///|
+/// A UA-TCP Error message returned before or during channel establishment.
+#derive(Eq, Debug)
+pub(all) struct ErrorMessage {
+  error : Int64
+  reason : String
+}
+
+///|
+/// Encode a complete final `ERR` message.
+pub fn encode_error(value : ErrorMessage) -> Array[Int32] {
+  let body = ByteWriter::new()
+  body.push_u32_le(value.error)
+  body.push_string(value.reason)
+  let body_bytes = body.finish()
+  let header = match
+    MessageHeader::new("ERR", 0x46, body_bytes.length().to_int64() + 8L) {
+    Ok(h) => h
+    Err(e) => abort(e)
+  }
+  let frame = ByteWriter::new()
+  frame.append(encode_header(header))
+  frame.append(body_bytes)
+  frame.finish()
+}
+
+///|
+/// Decode one complete final `ERR` message.
+pub fn decode_error(data : Array[Int32]) -> Result[ErrorMessage, String] {
+  match decode_header(data) {
+    Err(e) => Err(e)
+    Ok(header) => {
+      if header.message_type != "ERR" || header.chunk_type != 0x46 {
+        return Err("uatcp: expected a final ERR message")
+      }
+      if header.message_size != data.length().to_int64() {
+        return Err("uatcp: ERR size does not match the frame length")
+      }
+      match read_u32_le(data, 8) {
+        Err(e) => Err(e)
+        Ok((error, next)) =>
+          match read_string(data, next) {
+            Err(e) => Err(e)
+            Ok((reason, end)) => {
+              if end != data.length() {
+                return Err("uatcp: trailing bytes after ERR body")
+              }
+              Ok({ error, reason, })
+            }
+          }
+      }
+    }
+  }
+}
+
+///|
 /// Extract all complete frames and retain a trailing partial frame.
 pub fn split_complete_frames(
   data : Array[Int32],
@@ -318,5 +373,29 @@ test "malformed header and size are rejected" {
   assert_eq(
     decode_header(bad),
     Err("uatcp: message size is outside the UA-TCP range"),
+  )
+}
+
+///|
+test "ERR roundtrip preserves status and UTF-8 reason" {
+  let value : ErrorMessage = {
+    error: 0x8080_0000L,
+    reason: "连接参数无效",
+  }
+  let encoded = encode_error(value)
+  assert_eq(encoded[0], 0x45)
+  assert_eq(encoded[1], 0x52)
+  assert_eq(encoded[2], 0x52)
+  assert_eq(decode_error(encoded), Ok(value))
+}
+
+///|
+test "ERR rejects trailing bytes" {
+  let value : ErrorMessage = { error: 0x8000_0000L, reason: "bad", }
+  let encoded = encode_error(value)
+  encoded.push(0)
+  assert_eq(
+    decode_error(encoded),
+    Err("uatcp: ERR size does not match the frame length"),
   )
 }

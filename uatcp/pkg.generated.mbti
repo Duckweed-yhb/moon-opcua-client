@@ -8,11 +8,15 @@ import {
 // Values
 pub fn decode_acknowledge(Array[Int32]) -> Result[Acknowledge, String]
 
+pub fn decode_error(Array[Int32]) -> Result[ErrorMessage, String]
+
 pub fn decode_header(Array[Int32]) -> Result[MessageHeader, String]
 
 pub fn decode_hello(Array[Int32]) -> Result[Hello, String]
 
 pub fn encode_acknowledge(Acknowledge) -> Array[Int32]
+
+pub fn encode_error(ErrorMessage) -> Array[Int32]
 
 pub fn encode_header(MessageHeader) -> Array[Int32]
 
@@ -38,6 +42,12 @@ pub(all) struct Acknowledge {
   send_buffer_size : Int64
   max_message_size : Int64
   max_chunk_count : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ErrorMessage {
+  error : Int64
+  reason : String
 }
 
 #derive(Eq, @debug.Debug)
