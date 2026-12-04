@@ -1,0 +1,78 @@
+# moon-opcua-client
+
+[简体中文](README.md) | English
+
+`moon-opcua-client` is a MoonBit-native OPC UA client core. It provides reusable UA-TCP transport, secure-channel/session state machines, and common service calls for industrial devices, gateways, simulators, and data-acquisition applications.
+
+## Current implementation
+
+- UA-TCP 8-byte message headers and `HEL`, `ACK`, and `ERR` codecs;
+- strict little-endian and UTF-8 primitives;
+- bounded incremental framing for partial and sticky TCP reads;
+- bounded `C`/`F` chunk reassembly and `A` abort handling;
+- independent SequenceNumber and RequestId state with rollover checks;
+- MoonUA-backed NodeId, scalar Variant, and DataValue codecs;
+- common service RequestHeader encoding;
+- OpenSecureChannel request/response, channel tokens, and renewal;
+- final `OPN`, `MSG`, and `CLO` Secure Conversation framing;
+- anonymous SecurityPolicy None CreateSession request encoding;
+- default-view Browse and typed Read request encoding;
+- a socket-independent `HEL -> ACK -> OPN -> ChannelOpen` state machine;
+- malformed-frame rejection;
+- 44 tests on each of the native, JavaScript, Wasm, and Wasm-GC backends;
+- Ubuntu and Windows CI for formatting, warning-free checks, builds, and tests.
+
+This is a protocol foundation, not a claim of complete OPC UA support.
+
+## Planned layers
+
+1. CreateSession response and anonymous ActivateSession request/response.
+2. Browse and Read response decoding.
+3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
+4. Session activation, closure, and reconnect handling.
+5. open62541 interoperability tests and diagnostics.
+6. Write and subscriptions as follow-up milestones.
+
+## Package layout
+
+- `uatcp/`: transport headers, handshake messages, framing, and chunks;
+- `securechannel/`: sequence and request-correlation state;
+- `uabinary/`: focused NodeId/Variant/DataValue facade over MoonUA;
+- `services/`: channel, session, Browse, and Read service models;
+- `clientcore/`: deterministic connection orchestration without socket I/O;
+- `examples/handshake/`: scripted end-to-end handshake timeline.
+
+## Non-goals for v0.1
+
+- implementing every OPC UA service;
+- replacing a complete OPC UA server SDK;
+- claiming secure production deployment with `SecurityPolicy None`;
+- duplicating existing binary-codec work without an interoperability reason.
+
+## Ecosystem reuse and provenance
+
+The project depends on `oilleelssq-wq/moonua@0.3.0` (Apache-2.0) for shared OPC UA Binary Encoding primitives. The local `uabinary` package adapts MoonUA's complete model to the smaller client-facing surface and normalizes a documented TwoByte NodeId compatibility difference. UA-TCP, SecureChannel, service messages, and client orchestration remain original implementations in this project.
+
+See [PROVENANCE.md](PROVENANCE.md) for dependency boundaries, specifications, behavioral references, and license notes.
+
+## Development
+
+```bash
+moon check
+moon test
+moon test --target js
+moon test --target wasm
+moon test --target wasm-gc
+```
+
+Run the socket-free handshake timeline:
+
+```bash
+moon run examples/handshake --target native
+```
+
+The example scripts a server peer and exercises HEL, ACK, OPN correlation, and channel-token installation. It does not claim live network interoperability; that remains a separate Native transport milestone.
+
+## License
+
+MIT

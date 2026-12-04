@@ -1,78 +1,63 @@
 # moon-opcua-client
 
-`moon-opcua-client` is a MoonBit-native OPC UA client core. The project aims to
-provide reusable UA-TCP transport, secure-channel/session state machines, and
-common service calls for industrial devices, gateways, simulators, and data
-acquisition applications.
+简体中文 | [English](README_EN.md)
 
-## Current implementation
+`moon-opcua-client` 是使用 MoonBit 实现的 OPC UA 客户端核心库，目标是为工业设备、网关、仿真器和数据采集程序提供可复用的 UA-TCP 传输、SecureChannel/Session 状态机及常用服务调用能力。
 
-The repository currently provides the deterministic, cross-platform foundations
-needed before a real socket client is introduced:
+## 当前实现
 
-- the 8-byte UA-TCP message header;
-- `HEL` (Hello) encoding and decoding;
-- `ACK` (Acknowledge) encoding and decoding;
-- `ERR` (Error) encoding and decoding;
-- strict little-endian and UTF-8 primitives;
-- a bounded incremental framer for partial and sticky TCP reads;
-- bounded `C`/`F` secure-conversation chunk reassembly and `A` abort handling;
-- independent SequenceNumber and RequestId state with rollover checks;
-- a MoonUA-backed compatibility layer for compact numeric/string NodeIds;
-- MoonUA-backed scalar Boolean, Int32, UInt32, Double, and String Variants;
-- MoonUA-backed DataValue value/status encoding and decoding;
-- common service RequestHeader encoding;
-- OpenSecureChannel request/response encoding, channel tokens, and renewal;
-- complete final `OPN`, `MSG`, and `CLO` Secure Conversation framing;
-- anonymous SecurityPolicy None CreateSession request encoding;
-- default-view Browse and typed Read request encoding;
-- a socket-independent `HEL -> ACK -> OPN -> ChannelOpen` state machine;
-- malformed-frame rejection;
-- 44 tests on native, JavaScript, Wasm, and Wasm-GC backends;
-- Ubuntu and Windows CI for formatting, warning-free checks, builds, and tests.
+仓库目前实现了接入真实 socket 客户端之前所需的、确定且可跨平台测试的协议基础：
 
-This is intentionally a protocol foundation rather than a claim of complete
-OPC UA support.
+- UA-TCP 8 字节公共消息头，以及 `HEL`、`ACK`、`ERR` 消息编解码；
+- 严格的小端序与 UTF-8 基础操作；
+- 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
+- 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
+- 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
+- 基于 MoonUA 的 NodeId、标量 Variant 和 DataValue 编解码；
+- 通用服务 RequestHeader 编码；
+- OpenSecureChannel 请求/响应、通道令牌和续期；
+- 完整终块 `OPN`、`MSG`、`CLO` Secure Conversation 封装；
+- `SecurityPolicy None` 下的匿名 CreateSession 请求编码；
+- 默认视图 Browse 请求和带类型的 Read 请求编码；
+- 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
+- 非法报文拒绝；
+- Native、JavaScript、Wasm、Wasm-GC 四后端各 44 项测试；
+- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
-## Planned layers
+当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
 
-1. CreateSession response and anonymous ActivateSession request/response.
-2. Browse and Read response decoding.
-3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
-4. Session activation, closure, and reconnect handling.
-5. open62541 interoperability tests and diagnostics.
-6. Write and subscriptions as follow-up milestones.
+## 后续计划
 
-## Package layout
+1. CreateSession 响应与匿名 ActivateSession 请求/响应。
+2. Browse 和 Read 响应解码。
+3. Native TCP Hello/Acknowledge/OpenSecureChannel 互操作。
+4. Session 激活、关闭和断线重连。
+5. open62541 互操作测试与诊断信息。
+6. 后续里程碑再扩展 Write 和 Subscription。
 
-- `uatcp/`: transport headers, handshake messages, framing, and chunks;
-- `securechannel/`: channel-local sequence and request correlation state;
-- `uabinary/`: focused NodeId/Variant/DataValue facade over MoonUA;
-- `services/`: channel, session, Browse, and Read service models;
-- `clientcore/`: deterministic connection orchestration without socket I/O;
-- `examples/handshake/`: scripted end-to-end handshake timeline.
+## 包结构
 
-## Non-goals for v0.1
+- `uatcp/`：传输头、握手消息、增量分帧和消息分块；
+- `securechannel/`：通道内序列号与请求关联状态；
+- `uabinary/`：基于 MoonUA 的 NodeId、Variant、DataValue 聚焦适配层；
+- `services/`：通道、会话、Browse 和 Read 服务模型；
+- `clientcore/`：不依赖 socket 的确定性连接编排；
+- `examples/handshake/`：脚本化的端到端握手时间线。
 
-- implementing every OPC UA service;
-- replacing a full OPC UA server SDK;
-- claiming secure production deployment with `SecurityPolicy None`;
-- duplicating existing OPC UA binary-codec work without an interoperability
-  reason.
+## v0.1 非目标
 
-## Ecosystem reuse and provenance
+- 实现全部 OPC UA 服务；
+- 替代完整的 OPC UA 服务器 SDK；
+- 把 `SecurityPolicy None` 描述为可用于生产环境的安全部署；
+- 在没有互操作理由的情况下重复实现现有二进制编解码能力。
 
-This project depends on `oilleelssq-wq/moonua@0.3.0` (Apache-2.0) for shared
-OPC UA Binary Encoding primitives. The local `uabinary` package adapts MoonUA's
-complete data model to the smaller public surface needed by the client and
-normalizes a documented TwoByte NodeId compatibility difference. UA-TCP,
-SecureChannel, service messages, and client orchestration remain this project's
-own implementation.
+## 生态复用与来源说明
 
-See [PROVENANCE.md](PROVENANCE.md) for the exact dependency boundary,
-specifications, behavioral references, and license notes.
+本项目依赖 `oilleelssq-wq/moonua@0.3.0`（Apache-2.0）复用 OPC UA Binary Encoding 基础能力。本地 `uabinary` 包把 MoonUA 的完整数据模型适配为当前客户端所需的较小接口，并对已经记录的 TwoByte NodeId 兼容差异进行标准化处理。UA-TCP、SecureChannel、服务消息和客户端编排仍为本项目的原创实现。
 
-## Development
+依赖边界、协议规范、行为参考及许可证说明详见 [PROVENANCE.md](PROVENANCE.md)。
+
+## 开发与测试
 
 ```bash
 moon check
@@ -82,16 +67,14 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Run the socket-free handshake timeline:
+运行不依赖 socket 的握手示例：
 
 ```bash
 moon run examples/handshake --target native
 ```
 
-The example scripts a server peer and exercises HEL, ACK, OPN correlation, and
-channel-token installation. It does not claim live network interoperability;
-that remains a separate Native transport milestone.
+该示例以脚本模拟服务端，覆盖 HEL、ACK、OPN 请求关联和通道令牌安装。它不代表已经完成真实网络互操作；Native TCP 仍是后续独立里程碑。
 
-## License
+## 许可证
 
 MIT
