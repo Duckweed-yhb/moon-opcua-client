@@ -1,0 +1,175 @@
+///|
+/// Native TCP byte transport. The FFI layout is adapted from the author's
+/// moon-mqtt transport and deliberately contains no MQTT-specific semantics.
+#borrow(host)
+extern "C" fn tcp_connect_ffi(host : String, port : Int32) -> Int64 = "opcua_tcp_connect"
+
+///|
+#borrow(data)
+extern "C" fn tcp_write_ffi(fd : Int64, data : String) -> Int32 = "opcua_tcp_write"
+
+///|
+#borrow(status)
+extern "C" fn tcp_read_ffi(
+  fd : Int64,
+  max : Int32,
+  status : FixedArray[Int32],
+) -> String = "opcua_tcp_read"
+
+///|
+extern "C" fn tcp_close_ffi(fd : Int64) -> Unit = "opcua_tcp_close"
+
+///|
+pub struct TcpConnection {
+  fd : Int64
+  host : String
+  port : Int32
+  framer : @uatcp.Framer
+  pending : Array[Array[Int32]]
+  closed : Array[Bool]
+}
+
+///|
+/// Connect to a native OPC UA TCP endpoint.
+pub fn connect(host : String, port : Int32) -> Result[TcpConnection, String] {
+  if host.length() == 0 {
+    return Err("transport: host cannot be empty")
+  }
+  if port < 1 || port > 65535 {
+    return Err("transport: port must be in 1..65535")
+  }
+  let fd = tcp_connect_ffi(host, port)
+  if fd < 0L {
+    return Err(
+      "transport: TCP connect failed for " + host + ":" + port.to_string(),
+    )
+  }
+  Ok({
+    fd,
+    host,
+    port,
+    framer: @uatcp.Framer::new(16_777_216, 33_554_432).unwrap(),
+    pending: [],
+    closed: [false],
+  })
+}
+
+///|
+/// Write one complete UA-TCP frame.
+pub fn TcpConnection::write_frame(
+  self : TcpConnection,
+  frame : Array[Int32],
+) -> Result[Unit, String] {
+  if self.closed[0] {
+    return Err("transport: connection is closed")
+  }
+  let header = match @uatcp.decode_header(frame) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if header.message_size != frame.length().to_int64() {
+    return Err("transport: frame length does not match UA-TCP header")
+  }
+  for index, byte in frame {
+    if byte < 0 || byte > 255 {
+      return Err("transport: byte out of range at index " + index.to_string())
+    }
+  }
+  let written = tcp_write_ffi(self.fd, bytes_to_latin1(frame))
+  if written < 0 {
+    return Err("transport: TCP write failed")
+  }
+  if written != frame.length() {
+    return Err(
+      "transport: short TCP write " +
+      written.to_string() +
+      "/" +
+      frame.length().to_string(),
+    )
+  }
+  Ok(())
+}
+
+///|
+/// Read exactly one complete UA-TCP frame, retaining additional frames that
+/// arrived in the same TCP read for the next call.
+pub fn TcpConnection::read_frame(
+  self : TcpConnection,
+) -> Result[Array[Int32], String] {
+  if self.closed[0] {
+    return Err("transport: connection is closed")
+  }
+  if self.pending.length() > 0 {
+    return Ok(self.pending.remove(0))
+  }
+  while true {
+    let status : FixedArray[Int32] = [0]
+    let chunk = tcp_read_ffi(self.fd, 65_535, status)
+    if chunk.length() == 0 {
+      if status[0] == 0 {
+        return Err("transport: TCP peer closed the connection")
+      }
+      if status[0] == -2 {
+        return Err("transport: receive buffer allocation failed")
+      }
+      return Err("transport: TCP read failed")
+    }
+    let bytes : Array[Int32] = []
+    for c in chunk {
+      bytes.push(c.to_int())
+    }
+    let frames = match self.framer.feed(bytes) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if frames.length() > 0 {
+      for i in 1..<frames.length() {
+        self.pending.push(frames[i])
+      }
+      return Ok(frames[0])
+    }
+  }
+  abort("unreachable")
+}
+
+///|
+/// Close the underlying socket. Repeated calls are harmless.
+pub fn TcpConnection::close(self : TcpConnection) -> Unit {
+  if !self.closed[0] {
+    tcp_close_ffi(self.fd)
+    self.closed[0] = true
+  }
+}
+
+///|
+fn bytes_to_latin1(bytes : Array[Int32]) -> String {
+  let chars : Array[Char] = []
+  for byte in bytes {
+    chars.push(byte.to_char().unwrap())
+  }
+  String::from_array(chars.exact_view())
+}
+
+///|
+test "connection validates endpoint before entering the FFI" {
+  assert_eq(connect_error("", 4840), "transport: host cannot be empty")
+  assert_eq(
+    connect_error("localhost", 0),
+    "transport: port must be in 1..65535",
+  )
+  assert_eq(
+    connect_error("localhost", 65536),
+    "transport: port must be in 1..65535",
+  )
+}
+
+///|
+fn connect_error(host : String, port : Int32) -> String {
+  match connect(host, port) {
+    Err(e) => e
+    Ok(connection) => {
+      connection.close()
+      "unexpected connection success"
+    }
+  }
+}

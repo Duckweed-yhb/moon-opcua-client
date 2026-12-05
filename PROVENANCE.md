@@ -1,5 +1,12 @@
 # Provenance and ecosystem relationship
 
+## Native TCP transport
+
+`transport/tcp_stub.c` and its MoonBit FFI boundary are adapted from the
+author's `Duckweed-yhb/moon-mqtt` native transport. The OPC UA version uses
+project-specific symbols and adds UA-TCP frame validation and reassembly; it
+does not copy MQTT protocol or client logic.
+
 `moon-opcua-client` is an original MoonBit implementation of the client-side
 layers that sit above OPC UA Binary Encoding: UA-TCP framing and chunking,
 SecureChannel sequencing, service messages, and connection state machines.

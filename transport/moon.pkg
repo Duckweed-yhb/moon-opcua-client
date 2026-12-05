@@ -1,0 +1,10 @@
+///| Native blocking TCP transport for UA-TCP interoperability tests and CLI clients.
+supported_targets = "native"
+
+options(
+  "native-stub": [ "tcp_stub.c" ],
+)
+
+import {
+  "Duckweed/moon-opcua-client/uatcp",
+}

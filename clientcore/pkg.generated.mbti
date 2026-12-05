@@ -41,6 +41,7 @@ pub struct ClientSession {
 }
 pub fn ClientSession::accept_activation(Self, @services.ActivateSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_close(Self, @services.CloseSessionResponse) -> Result[Unit, String]
+pub fn ClientSession::accept_create_response(Self, @services.CreateSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_created(Self, @uabinary.NodeId, Array[Int32]) -> Result[Unit, String]
 pub fn ClientSession::begin_activation(Self, Int64, Int64, String) -> Result[@services.ActivateSessionRequest, String]
 pub fn ClientSession::begin_close(Self, Int64, Int64, Bool) -> Result[@services.CloseSessionRequest, String]

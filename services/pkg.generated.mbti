@@ -11,6 +11,8 @@ pub fn decode_activate_session_response(Array[Int32], Int32) -> Result[(Activate
 
 pub fn decode_close_session_response(Array[Int32], Int32) -> Result[(CloseSessionResponse, Int32), String]
 
+pub fn decode_create_session_response(Array[Int32], Int32) -> Result[(CreateSessionResponse, Int32), String]
+
 pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
 
 pub fn decode_open_secure_channel_response(Array[Int32], Int32) -> Result[(OpenSecureChannelResponse, Int32), String]
@@ -136,6 +138,16 @@ pub(all) struct CreateSessionRequest {
   max_response_message_size : Int64
 }
 pub fn CreateSessionRequest::anonymous_none(RequestHeader, String, String, String, String, String, Double, Int64) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CreateSessionResponse {
+  response_header : ResponseHeader
+  session_id : @uabinary.NodeId
+  authentication_token : @uabinary.NodeId
+  revised_session_timeout : Double
+  server_nonce : Array[Int32]
+  max_request_message_size : Int64
+}
 
 #derive(Eq, @debug.Debug)
 pub enum MessageSecurityMode {
