@@ -4,8 +4,8 @@ supported_targets = "wasm+wasm-gc+js+native"
 pkgtype(kind: "executable")
 
 import {
-  "Duckweed-yhb/moon-opcua-client/clientcore",
-  "Duckweed-yhb/moon-opcua-client/securechannel",
-  "Duckweed-yhb/moon-opcua-client/services",
-  "Duckweed-yhb/moon-opcua-client/uatcp",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/securechannel",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/uatcp",
 }

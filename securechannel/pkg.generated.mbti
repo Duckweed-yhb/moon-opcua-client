@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Duckweed-yhb/moon-opcua-client/securechannel"
+package "Duckweed/moon-opcua-client/securechannel"
 
 import {
   "moonbitlang/core/debug",

@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Duckweed-yhb/moon-opcua-client/uabinary"
+package "Duckweed/moon-opcua-client/uabinary"
 
 import {
   "moonbitlang/core/debug",

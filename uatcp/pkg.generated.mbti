@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "Duckweed-yhb/moon-opcua-client/uatcp"
+package "Duckweed/moon-opcua-client/uatcp"
 
 import {
   "moonbitlang/core/debug",

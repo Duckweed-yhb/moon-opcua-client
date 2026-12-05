@@ -1,4 +1,4 @@
-name = "Duckweed-yhb/moon-opcua-client"
+name = "Duckweed/moon-opcua-client"
 
 version = "0.1.0"
 
