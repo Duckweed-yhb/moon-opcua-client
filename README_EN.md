@@ -16,10 +16,10 @@
 - OpenSecureChannel request/response, channel tokens, and renewal;
 - final `OPN`, `MSG`, and `CLO` Secure Conversation framing;
 - anonymous SecurityPolicy None CreateSession request encoding;
-- default-view Browse and typed Read request encoding;
+- default-view Browse requests, typed Read requests, and ordered Read response/DataValue decoding;
 - a socket-independent `HEL -> ACK -> OPN -> ChannelOpen` state machine;
 - malformed-frame rejection;
-- 44 tests on each of the native, JavaScript, Wasm, and Wasm-GC backends;
+- 46 tests on each of the native, JavaScript, Wasm, and Wasm-GC backends;
 - Ubuntu and Windows CI for formatting, warning-free checks, builds, and tests.
 
 This is a protocol foundation, not a claim of complete OPC UA support.
@@ -27,7 +27,7 @@ This is a protocol foundation, not a claim of complete OPC UA support.
 ## Planned layers
 
 1. CreateSession response and anonymous ActivateSession request/response.
-2. Browse and Read response decoding.
+2. Browse response decoding, plus timestamp and diagnostic support for Read responses.
 3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
 4. Session activation, closure, and reconnect handling.
 5. open62541 interoperability tests and diagnostics.

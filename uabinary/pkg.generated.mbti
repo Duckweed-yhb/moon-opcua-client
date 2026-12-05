@@ -6,11 +6,15 @@ import {
 }
 
 // Values
+pub fn boolean_variant(Bool) -> Variant
+
 pub fn decode_data_value(Array[Int32], Int32) -> Result[(DataValue, Int32), String]
 
 pub fn decode_node_id(Array[Int32], Int32) -> Result[(NodeId, Int32), String]
 
 pub fn decode_variant(Array[Int32], Int32) -> Result[(Variant, Int32), String]
+
+pub fn double_variant(Double) -> Variant
 
 pub fn encode_data_value(DataValue) -> Array[Int32]
 

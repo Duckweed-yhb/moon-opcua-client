@@ -11,6 +11,18 @@ pub enum Variant {
 }
 
 ///|
+/// Construct a Boolean scalar Variant across package boundaries.
+pub fn boolean_variant(value : Bool) -> Variant {
+  Variant::Boolean(value)
+}
+
+///|
+/// Construct a Double scalar Variant across package boundaries.
+pub fn double_variant(value : Double) -> Variant {
+  Variant::Double(value)
+}
+
+///|
 /// Encode one scalar OPC UA Variant, including its type encoding byte.
 pub fn encode_variant(value : Variant) -> Array[Int32] {
   let writer = @moonua.UaWriter::new()
