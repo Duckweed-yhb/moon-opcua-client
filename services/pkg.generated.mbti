@@ -9,6 +9,8 @@ import {
 // Values
 pub fn decode_activate_session_response(Array[Int32], Int32) -> Result[(ActivateSessionResponse, Int32), String]
 
+pub fn decode_close_session_response(Array[Int32], Int32) -> Result[(CloseSessionResponse, Int32), String]
+
 pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
 
 pub fn decode_open_secure_channel_response(Array[Int32], Int32) -> Result[(OpenSecureChannelResponse, Int32), String]
@@ -24,6 +26,10 @@ pub fn encode_activate_session_request(ActivateSessionRequest) -> Array[Int32]
 pub fn encode_activate_session_response(ActivateSessionResponse) -> Array[Int32]
 
 pub fn encode_browse_request(BrowseRequest) -> Array[Int32]
+
+pub fn encode_close_session_request(CloseSessionRequest) -> Array[Int32]
+
+pub fn encode_close_session_response(CloseSessionResponse) -> Array[Int32]
 
 pub fn encode_create_session_request(CreateSessionRequest) -> Array[Int32]
 
@@ -104,6 +110,17 @@ pub(all) struct ChannelSecurityToken {
   token_id : Int64
   created_at : Int64
   revised_lifetime : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CloseSessionRequest {
+  request_header : RequestHeader
+  delete_subscriptions : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CloseSessionResponse {
+  response_header : ResponseHeader
 }
 
 #derive(Eq, @debug.Debug)
