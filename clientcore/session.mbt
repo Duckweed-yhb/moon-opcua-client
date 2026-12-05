@@ -1,0 +1,257 @@
+///|
+/// Observable phase of the transport-independent Session lifecycle.
+#derive(Eq, Debug)
+pub enum SessionPhase {
+  NoSession
+  CreatePending
+  Created
+  ActivatePending
+  Active
+  ClosePending
+  Closed
+  Failed
+}
+
+///|
+/// Session orchestration state shared by future Native and browser transports.
+pub struct ClientSession {
+  phase : Array[SessionPhase]
+  authentication_token : Array[@uabinary.NodeId?]
+  server_nonce : Array[Array[Int32]]
+  last_error : Array[String?]
+}
+
+///|
+pub fn ClientSession::new() -> ClientSession {
+  {
+    phase: [SessionPhase::NoSession],
+    authentication_token: [None],
+    server_nonce: [[]],
+    last_error: [None],
+  }
+}
+
+///|
+pub fn ClientSession::phase(self : ClientSession) -> SessionPhase {
+  self.phase[0]
+}
+
+///|
+pub fn ClientSession::error(self : ClientSession) -> String? {
+  self.last_error[0]
+}
+
+///|
+/// Mark CreateSession as in flight. Encoding the request remains in services.
+pub fn ClientSession::begin_create(
+  self : ClientSession,
+) -> Result[Unit, String] {
+  if self.phase[0] != SessionPhase::NoSession {
+    return Err("clientcore: CreateSession can only start without a Session")
+  }
+  self.phase[0] = SessionPhase::CreatePending
+  Ok(())
+}
+
+///|
+/// Install the authentication token returned by CreateSession.
+pub fn ClientSession::accept_created(
+  self : ClientSession,
+  authentication_token : @uabinary.NodeId,
+  server_nonce : Array[Int32],
+) -> Result[Unit, String] {
+  if self.phase[0] != SessionPhase::CreatePending {
+    return Err("clientcore: CreateSession response is not expected")
+  }
+  self.authentication_token[0] = Some(authentication_token)
+  self.server_nonce[0] = server_nonce.copy()
+  self.phase[0] = SessionPhase::Created
+  Ok(())
+}
+
+///|
+/// Build an anonymous ActivateSession request using the installed token.
+pub fn ClientSession::begin_activation(
+  self : ClientSession,
+  request_handle : Int64,
+  timeout_hint : Int64,
+  policy_id : String,
+) -> Result[@services.ActivateSessionRequest, String] {
+  if self.phase[0] != SessionPhase::Created {
+    return Err("clientcore: ActivateSession can only start after CreateSession")
+  }
+  let authentication_token = match self.authentication_token[0] {
+    None =>
+      return self.fail_value(
+        "clientcore: Session authentication token is missing",
+      )
+    Some(value) => value
+  }
+  let header : @services.RequestHeader = {
+    authentication_token,
+    timestamp: 0L,
+    request_handle,
+    return_diagnostics: 0L,
+    audit_entry_id: "",
+    timeout_hint,
+  }
+  let request = match
+    @services.ActivateSessionRequest::anonymous(header, policy_id) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  self.phase[0] = SessionPhase::ActivatePending
+  Ok(request)
+}
+
+///|
+/// Validate activation status and install the renewed server nonce.
+pub fn ClientSession::accept_activation(
+  self : ClientSession,
+  response : @services.ActivateSessionResponse,
+) -> Result[Unit, String] {
+  if self.phase[0] != SessionPhase::ActivatePending {
+    return Err("clientcore: ActivateSession response is not expected")
+  }
+  if response.response_header.service_result != 0L {
+    return self.fail(
+      "clientcore: ActivateSession returned bad StatusCode " +
+      response.response_header.service_result.to_string(),
+    )
+  }
+  for result in response.results {
+    if result != 0L {
+      return self.fail(
+        "clientcore: client certificate validation failed with StatusCode " +
+        result.to_string(),
+      )
+    }
+  }
+  self.server_nonce[0] = response.server_nonce.copy()
+  self.phase[0] = SessionPhase::Active
+  Ok(())
+}
+
+///|
+/// Build CloseSession with the active Session authentication token.
+pub fn ClientSession::begin_close(
+  self : ClientSession,
+  request_handle : Int64,
+  timeout_hint : Int64,
+  delete_subscriptions : Bool,
+) -> Result[@services.CloseSessionRequest, String] {
+  if self.phase[0] != SessionPhase::Active {
+    return Err("clientcore: CloseSession requires an active Session")
+  }
+  let authentication_token = match self.authentication_token[0] {
+    None =>
+      return self.fail_value(
+        "clientcore: Session authentication token is missing",
+      )
+    Some(value) => value
+  }
+  self.phase[0] = SessionPhase::ClosePending
+  Ok({
+    request_header: {
+      authentication_token,
+      timestamp: 0L,
+      request_handle,
+      return_diagnostics: 0L,
+      audit_entry_id: "",
+      timeout_hint,
+    },
+    delete_subscriptions,
+  })
+}
+
+///|
+pub fn ClientSession::accept_close(
+  self : ClientSession,
+  response : @services.CloseSessionResponse,
+) -> Result[Unit, String] {
+  if self.phase[0] != SessionPhase::ClosePending {
+    return Err("clientcore: CloseSession response is not expected")
+  }
+  if response.response_header.service_result != 0L {
+    return self.fail(
+      "clientcore: CloseSession returned bad StatusCode " +
+      response.response_header.service_result.to_string(),
+    )
+  }
+  self.authentication_token[0] = None
+  self.server_nonce[0] = []
+  self.phase[0] = SessionPhase::Closed
+  Ok(())
+}
+
+///|
+fn ClientSession::fail(
+  self : ClientSession,
+  reason : String,
+) -> Result[Unit, String] {
+  self.phase[0] = SessionPhase::Failed
+  self.last_error[0] = Some(reason)
+  Err(reason)
+}
+
+///|
+fn[T] ClientSession::fail_value(
+  self : ClientSession,
+  reason : String,
+) -> Result[T, String] {
+  self.phase[0] = SessionPhase::Failed
+  self.last_error[0] = Some(reason)
+  Err(reason)
+}
+
+///|
+test "Session lifecycle reaches Active and closes cleanly" {
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  let authentication_token = @uabinary.numeric_node_id(1, 100L).unwrap()
+  session.accept_created(authentication_token, [1, 2]).unwrap()
+  let activate = session.begin_activation(2L, 5000L, "anonymous").unwrap()
+  assert_eq(activate.request_header.request_handle, 2L)
+  session
+  .accept_activation({
+    response_header: { timestamp: 0L, request_handle: 2L, service_result: 0L, },
+    server_nonce: [3, 4],
+    results: [],
+  })
+  .unwrap()
+  assert_eq(session.phase(), SessionPhase::Active)
+  let close = session.begin_close(3L, 5000L, true).unwrap()
+  assert_true(close.delete_subscriptions)
+  session
+  .accept_close({
+    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+  })
+  .unwrap()
+  assert_eq(session.phase(), SessionPhase::Closed)
+}
+
+///|
+test "Session lifecycle rejects invalid order and bad activation" {
+  let session = ClientSession::new()
+  assert_eq(
+    session.begin_activation(1L, 1000L, "anonymous"),
+    Err("clientcore: ActivateSession can only start after CreateSession"),
+  )
+  session.begin_create().unwrap()
+  let token = @uabinary.numeric_node_id(1, 1L).unwrap()
+  session.accept_created(token, []).unwrap()
+  ignore(session.begin_activation(1L, 1000L, "anonymous"))
+  assert_eq(
+    session.accept_activation({
+      response_header: {
+        timestamp: 0L,
+        request_handle: 1L,
+        service_result: 0x8025_0000L,
+      },
+      server_nonce: [],
+      results: [],
+    }),
+    Err("clientcore: ActivateSession returned bad StatusCode 2149908480"),
+  )
+  assert_eq(session.phase(), SessionPhase::Failed)
+}

@@ -4,6 +4,7 @@ package "Duckweed-yhb/moon-opcua-client/clientcore"
 import {
   "Duckweed-yhb/moon-opcua-client/securechannel",
   "Duckweed-yhb/moon-opcua-client/services",
+  "Duckweed-yhb/moon-opcua-client/uabinary",
   "Duckweed-yhb/moon-opcua-client/uatcp",
   "moonbitlang/core/debug",
 }
@@ -32,6 +33,22 @@ pub fn ClientHandshake::phase(Self) -> HandshakePhase
 pub fn ClientHandshake::reset(Self) -> Unit
 pub fn ClientHandshake::start(Self) -> Result[Array[Int32], String]
 
+pub struct ClientSession {
+  phase : Array[SessionPhase]
+  authentication_token : Array[@uabinary.NodeId?]
+  server_nonce : Array[Array[Int32]]
+  last_error : Array[String?]
+}
+pub fn ClientSession::accept_activation(Self, @services.ActivateSessionResponse) -> Result[Unit, String]
+pub fn ClientSession::accept_close(Self, @services.CloseSessionResponse) -> Result[Unit, String]
+pub fn ClientSession::accept_created(Self, @uabinary.NodeId, Array[Int32]) -> Result[Unit, String]
+pub fn ClientSession::begin_activation(Self, Int64, Int64, String) -> Result[@services.ActivateSessionRequest, String]
+pub fn ClientSession::begin_close(Self, Int64, Int64, Bool) -> Result[@services.CloseSessionRequest, String]
+pub fn ClientSession::begin_create(Self) -> Result[Unit, String]
+pub fn ClientSession::error(Self) -> String?
+pub fn ClientSession::new() -> Self
+pub fn ClientSession::phase(Self) -> SessionPhase
+
 #derive(Eq, @debug.Debug)
 pub enum HandshakePhase {
   Idle
@@ -39,6 +56,18 @@ pub enum HandshakePhase {
   Acknowledged
   OpenSent
   ChannelOpen
+  Failed
+}
+
+#derive(Eq, @debug.Debug)
+pub enum SessionPhase {
+  NoSession
+  CreatePending
+  Created
+  ActivatePending
+  Active
+  ClosePending
+  Closed
   Failed
 }
 

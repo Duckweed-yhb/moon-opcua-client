@@ -5,4 +5,5 @@ import {
   "Duckweed-yhb/moon-opcua-client/securechannel",
   "Duckweed-yhb/moon-opcua-client/services",
   "Duckweed-yhb/moon-opcua-client/uatcp",
+  "Duckweed-yhb/moon-opcua-client/uabinary",
 }

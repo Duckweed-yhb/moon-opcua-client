@@ -20,15 +20,16 @@
 - CloseSession request/response support with optional subscription deletion;
 - default-view Browse requests, typed Read requests, and ordered Read response/DataValue decoding;
 - a socket-independent `HEL -> ACK -> OPN -> ChannelOpen` state machine;
+- a transport-independent `Create -> Activate -> Active -> Close` Session lifecycle;
 - malformed-frame rejection;
-- 52 tests on each of the native, JavaScript, Wasm, and Wasm-GC backends;
+- 54 tests on each of the native, JavaScript, Wasm, and Wasm-GC backends;
 - Ubuntu and Windows CI for formatting, warning-free checks, builds, and tests.
 
 This is a protocol foundation, not a claim of complete OPC UA support.
 
 ## Planned layers
 
-1. CreateSession response and ActivateSession state-machine integration.
+1. CreateSession response decoding and direct Session-state integration.
 2. Browse response decoding, plus timestamp and diagnostic support for Read responses.
 3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
 4. Session state-machine, reconnect, and abnormal-close recovery.
