@@ -151,6 +151,30 @@ pub fn ClientSession::accept_activation(
 }
 
 ///|
+/// Build a common RequestHeader for services issued by the active Session.
+pub fn ClientSession::active_request_header(
+  self : ClientSession,
+  request_handle : Int64,
+  timeout_hint : Int64,
+) -> Result[@services.RequestHeader, String] {
+  if self.phase[0] != SessionPhase::Active {
+    return Err("clientcore: service request requires an active Session")
+  }
+  let authentication_token = match self.authentication_token[0] {
+    None => return Err("clientcore: Session authentication token is missing")
+    Some(value) => value
+  }
+  Ok({
+    authentication_token,
+    timestamp: 0L,
+    request_handle,
+    return_diagnostics: 0L,
+    audit_entry_id: "",
+    timeout_hint,
+  })
+}
+
+///|
 /// Build CloseSession with the active Session authentication token.
 pub fn ClientSession::begin_close(
   self : ClientSession,

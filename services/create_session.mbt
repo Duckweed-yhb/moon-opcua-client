@@ -333,10 +333,17 @@ fn read_session_bytes(
   data : Array[Int32],
   start : Int32,
 ) -> Result[(Array[Int32], Int32), String] {
-  let (count, next) = match read_session_count(data, start, "ByteString") {
+  let (wire_count, next) = match @uatcp.read_u32_le(data, start) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
+  if wire_count == 0xFFFF_FFFFL {
+    return Ok(([], next))
+  }
+  if wire_count > 0x7FFF_FFFFL {
+    return Err("services: oversized ByteString")
+  }
+  let count = wire_count.to_int()
   if next + count > data.length() {
     return Err("services: ByteString exceeds remaining bytes")
   }
@@ -363,9 +370,16 @@ fn skip_session_string(
   data : Array[Int32],
   start : Int32,
 ) -> Result[Int32, String] {
+  let (length, next) = match @uatcp.read_u32_le(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if length == 0xFFFF_FFFFL {
+    return Ok(next)
+  }
   match @uatcp.read_string(data, start) {
     Err(e) => Err(e)
-    Ok((_, next)) => Ok(next)
+    Ok((_, end)) => Ok(end)
   }
 }
 

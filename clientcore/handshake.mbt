@@ -186,6 +186,77 @@ pub fn ClientHandshake::accept_open_response(
 }
 
 ///|
+/// Wrap one service body in a correlated SecurityPolicy None MSG chunk.
+/// This client currently permits one outstanding request at a time.
+pub fn ClientHandshake::send_service(
+  self : ClientHandshake,
+  body : Array[Int32],
+) -> Result[Array[Int32], String] {
+  if self.phase[0] != HandshakePhase::ChannelOpen {
+    return Err("clientcore: service request requires an open SecureChannel")
+  }
+  if self.outstanding_request_id[0] is Some(_) {
+    return Err("clientcore: one service request is already outstanding")
+  }
+  let token = match self.token[0] {
+    None => return Err("clientcore: SecureChannel token is missing")
+    Some(value) => value
+  }
+  let sequence_number = self.sequence.allocate_sequence()
+  let request_id = self.sequence.allocate_request_id()
+  self.outstanding_request_id[0] = Some(request_id)
+  Ok(
+    @securechannel.encode_symmetric_chunk({
+      message_type: "MSG",
+      security_header: {
+        secure_channel_id: token.channel_id,
+        token_id: token.token_id,
+      },
+      sequence_header: { sequence_number, request_id, },
+      body,
+    }),
+  )
+}
+
+///|
+/// Validate one MSG response and return its service body.
+pub fn ClientHandshake::accept_service_response(
+  self : ClientHandshake,
+  frame : Array[Int32],
+) -> Result[Array[Int32], String] {
+  if self.phase[0] != HandshakePhase::ChannelOpen {
+    return Err("clientcore: service response requires an open SecureChannel")
+  }
+  let expected_request_id = match self.outstanding_request_id[0] {
+    None => return Err("clientcore: no outstanding service request")
+    Some(value) => value
+  }
+  let token = match self.token[0] {
+    None => return Err("clientcore: SecureChannel token is missing")
+    Some(value) => value
+  }
+  let chunk = match @securechannel.decode_symmetric_chunk(frame) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if chunk.security_header.secure_channel_id != token.channel_id ||
+    chunk.security_header.token_id != token.token_id {
+    return Err("clientcore: service response uses an unexpected channel token")
+  }
+  if chunk.sequence_header.request_id != expected_request_id {
+    return Err(
+      "clientcore: service response RequestId does not match the request",
+    )
+  }
+  match self.sequence.accept_inbound(chunk.sequence_header.sequence_number) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  self.outstanding_request_id[0] = None
+  Ok(chunk.body)
+}
+
+///|
 /// Reset all connection-local state before reconnecting.
 pub fn ClientHandshake::reset(self : ClientHandshake) -> Unit {
   self.phase[0] = HandshakePhase::Idle
@@ -333,4 +404,70 @@ test "mismatched OPN RequestId is rejected" {
     Err("clientcore: OPN response RequestId does not match the request"),
   )
   assert_eq(client.phase(), HandshakePhase::Failed)
+}
+
+///|
+test "open channel correlates one MSG service exchange" {
+  let client = ClientHandshake::new("opc.tcp://localhost:4840")
+  ignore(client.start())
+  client
+  .accept_transport_response(
+    @uatcp.encode_acknowledge({
+      protocol_version: 0L,
+      receive_buffer_size: 8192L,
+      send_buffer_size: 8192L,
+      max_message_size: 0L,
+      max_chunk_count: 0L,
+    }),
+  )
+  .unwrap()
+  let header = @services.RequestHeader::anonymous(0L, 1L, 1000L).unwrap()
+  let open = client
+    .open_channel(
+      @services.OpenSecureChannelRequest::issue_none(header, 60_000L).unwrap(),
+    )
+    .unwrap()
+  let open_request = @securechannel.decode_open_chunk(open).unwrap()
+  let open_response : @services.OpenSecureChannelResponse = {
+    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    server_protocol_version: 0L,
+    security_token: {
+      channel_id: 9L,
+      token_id: 3L,
+      created_at: 0L,
+      revised_lifetime: 60_000L,
+    },
+    server_nonce: [],
+  }
+  ignore(
+    client
+    .accept_open_response(
+      @securechannel.encode_open_chunk({
+        secure_channel_id: 9L,
+        security_header: {
+          security_policy_uri: @securechannel.security_policy_none_uri(),
+          sender_certificate: None,
+          receiver_certificate_thumbprint: None,
+        },
+        sequence_header: {
+          sequence_number: 10L,
+          request_id: open_request.sequence_header.request_id,
+        },
+        body: @services.encode_open_secure_channel_response(open_response),
+      }),
+    )
+    .unwrap(),
+  )
+  let request = client.send_service([1, 2, 3]).unwrap()
+  let decoded = @securechannel.decode_symmetric_chunk(request).unwrap()
+  let response = @securechannel.encode_symmetric_chunk({
+    message_type: "MSG",
+    security_header: decoded.security_header,
+    sequence_header: {
+      sequence_number: 11L,
+      request_id: decoded.sequence_header.request_id,
+    },
+    body: [4, 5, 6],
+  })
+  assert_eq(client.accept_service_response(response), Ok([4, 5, 6]))
 }

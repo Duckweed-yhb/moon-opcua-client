@@ -229,7 +229,7 @@ pub enum SecurityTokenRequestType {
 }
 
 #derive(Eq, @debug.Debug)
-pub enum TimestampsToReturn {
+pub(all) enum TimestampsToReturn {
   Source
   Server
   Both

@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+- 增加 Windows/Linux Native TCP 传输、UA-TCP 完整帧读写与真实服务器握手示例。
+- 完成 CreateSessionResponse 解码、会话状态机接入和通用 MSG 请求关联。
+- 增加 asyncua 受控服务器与 `live_read`，真实完成 SecureChannel、匿名 Session 激活并读取 `ns=2;s=Demo.Temperature = 23.5`。
+- 修复 FourByte NodeId 消费位置、Nullable String/ByteString 及带时间戳 DataValue 的兼容问题。
+
 ## [0.1.0] - 2026-12-05
 
 - 实现 UA-TCP `HEL`、`ACK`、`ERR`、公共消息头、增量分帧与有界分块重组。

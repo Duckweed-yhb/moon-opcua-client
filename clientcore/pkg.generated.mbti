@@ -24,6 +24,7 @@ pub struct ClientHandshake {
   last_error : Array[String?]
 }
 pub fn ClientHandshake::accept_open_response(Self, Array[Int32]) -> Result[@services.OpenSecureChannelResponse, String]
+pub fn ClientHandshake::accept_service_response(Self, Array[Int32]) -> Result[Array[Int32], String]
 pub fn ClientHandshake::accept_transport_response(Self, Array[Int32]) -> Result[Unit, String]
 pub fn ClientHandshake::channel_token(Self) -> @services.ChannelSecurityToken?
 pub fn ClientHandshake::error(Self) -> String?
@@ -31,6 +32,7 @@ pub fn ClientHandshake::new(String) -> Self
 pub fn ClientHandshake::open_channel(Self, @services.OpenSecureChannelRequest) -> Result[Array[Int32], String]
 pub fn ClientHandshake::phase(Self) -> HandshakePhase
 pub fn ClientHandshake::reset(Self) -> Unit
+pub fn ClientHandshake::send_service(Self, Array[Int32]) -> Result[Array[Int32], String]
 pub fn ClientHandshake::start(Self) -> Result[Array[Int32], String]
 
 pub struct ClientSession {
@@ -43,6 +45,7 @@ pub fn ClientSession::accept_activation(Self, @services.ActivateSessionResponse)
 pub fn ClientSession::accept_close(Self, @services.CloseSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_create_response(Self, @services.CreateSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_created(Self, @uabinary.NodeId, Array[Int32]) -> Result[Unit, String]
+pub fn ClientSession::active_request_header(Self, Int64, Int64) -> Result[@services.RequestHeader, String]
 pub fn ClientSession::begin_activation(Self, Int64, Int64, String) -> Result[@services.ActivateSessionRequest, String]
 pub fn ClientSession::begin_close(Self, Int64, Int64, Bool) -> Result[@services.CloseSessionRequest, String]
 pub fn ClientSession::begin_create(Self) -> Result[Unit, String]

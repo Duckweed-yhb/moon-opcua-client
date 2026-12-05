@@ -1,7 +1,7 @@
 ///|
 /// Timestamp selection for Read responses.
 #derive(Eq, Debug)
-pub enum TimestampsToReturn {
+pub(all) enum TimestampsToReturn {
   Source
   Server
   Both

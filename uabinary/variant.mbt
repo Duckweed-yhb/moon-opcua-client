@@ -98,7 +98,9 @@ pub fn encode_data_value(value : DataValue) -> Array[Int32] {
 }
 
 ///|
-/// Decode a DataValue containing Value and optional StatusCode.
+/// Decode a DataValue containing Value and optional StatusCode. Timestamp and
+/// picosecond metadata are consumed by MoonUA to preserve the correct wire
+/// position; the focused public model does not expose them yet.
 pub fn decode_data_value(
   data : Array[Int32],
   start : Int32,
@@ -107,8 +109,8 @@ pub fn decode_data_value(
     return Err("uabinary: truncated DataValue encoding mask")
   }
   let mask = data[start]
-  if (mask & 0xFC) != 0 {
-    return Err("uabinary: timestamped DataValue is not implemented")
+  if (mask & 0xC0) != 0 {
+    return Err("uabinary: reserved DataValue encoding bits are set")
   }
   let reader = @moonua.UaReader::from_bytes(wire_to_bytes(data, start))
   let decoded = reader.read_data_value() catch {
@@ -188,13 +190,13 @@ test "DataValue preserves value and bad status code" {
 }
 
 ///|
-test "unsupported Variant and DataValue flags fail explicitly" {
+test "unsupported Variant and reserved DataValue flags fail explicitly" {
   assert_eq(
     decode_variant([0x8B], 0),
     Err("uabinary: array or matrix Variant is not implemented"),
   )
   assert_eq(
-    decode_data_value([0x04], 0),
-    Err("uabinary: timestamped DataValue is not implemented"),
+    decode_data_value([0x40], 0),
+    Err("uabinary: reserved DataValue encoding bits are set"),
   )
 }

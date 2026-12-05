@@ -14,7 +14,20 @@ moon add Duckweed/moon-opcua-client@0.1.0
 
 ## 当前实现
 
-仓库目前实现了接入真实 socket 客户端之前所需的、确定且可跨平台测试的协议基础：
+### 真实服务器端到端读取（Native）
+
+```bash
+python -m pip install -r scripts/requirements-interop.txt
+python scripts/run_test_server.py
+# 另一个终端
+moon run examples/live_read --target native
+```
+
+该命令通过真实 TCP 完成 `HEL/ACK -> OpenSecureChannel -> CreateSession ->
+ActivateSession -> Read`，并读取受控服务器的 Double 节点
+`ns=2;s=Demo.Temperature = 23.5`。`examples/live_handshake` 可单独诊断传输和通道握手。
+
+仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
 
 - UA-TCP 8 字节公共消息头，以及 `HEL`、`ACK`、`ERR` 消息编解码；
 - 严格的小端序与 UTF-8 基础操作；
@@ -32,17 +45,16 @@ moon add Duckweed/moon-opcua-client@0.1.0
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native、JavaScript、Wasm、Wasm-GC 四后端各 54 项测试；
+- Native 59 项、JavaScript/Wasm/Wasm-GC 各 58 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
 
 ## 后续计划
 
-1. CreateSession 响应解码并与 Session 状态机直接衔接。
-2. Browse 响应解码，并扩展 Read 响应的时间戳与诊断信息支持。
-3. Native TCP Hello/Acknowledge/OpenSecureChannel 互操作。
-4. 将现有 Session 生命周期编排接入请求关联、断线重连和异常关闭恢复。
+1. Browse 响应解码，并公开 Read 响应的时间戳与诊断信息。
+2. 为真实服务器互操作增加 CI 自动验收。
+3. 增加断线重连、超时和异常关闭恢复。
 5. open62541 互操作测试与诊断信息。
 6. 后续里程碑再扩展 Write 和 Subscription。
 
