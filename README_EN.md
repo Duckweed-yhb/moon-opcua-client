@@ -40,7 +40,7 @@ This is a protocol foundation, not a claim of complete OPC UA support.
 1. CreateSession response decoding and direct Session-state integration.
 2. Browse response decoding, plus timestamp and diagnostic support for Read responses.
 3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
-4. Session state-machine, reconnect, and abnormal-close recovery.
+4. Integrate the existing Session lifecycle with request correlation, reconnect, and abnormal-close recovery.
 5. open62541 interoperability tests and diagnostics.
 6. Write and subscriptions as follow-up milestones.
 
@@ -50,7 +50,7 @@ This is a protocol foundation, not a claim of complete OPC UA support.
 - `securechannel/`: sequence and request-correlation state;
 - `uabinary/`: focused NodeId/Variant/DataValue facade over MoonUA;
 - `services/`: channel, session, Browse, and Read service models;
-- `clientcore/`: deterministic connection orchestration without socket I/O;
+- `clientcore/`: deterministic channel-handshake and Session-lifecycle orchestration without socket I/O;
 - `examples/handshake/`: scripted end-to-end handshake timeline.
 
 ## Non-goals for v0.1
@@ -69,12 +69,17 @@ See [PROVENANCE.md](PROVENANCE.md) for dependency boundaries, specifications, be
 ## Development
 
 ```bash
-moon check
-moon test
+moon check --target native --deny-warn
+moon check --target js --deny-warn
+moon check --target wasm --deny-warn
+moon check --target wasm-gc --deny-warn
+moon test --target native
 moon test --target js
 moon test --target wasm
 moon test --target wasm-gc
 ```
+
+All four targets currently pass 54/54 tests. GitHub Actions runs the same formatting, checking, building, testing, and handshake-example workflow on Ubuntu and Windows.
 
 Run the socket-free handshake timeline:
 
@@ -83,6 +88,8 @@ moon run examples/handshake --target native
 ```
 
 The example scripts a server peer and exercises HEL, ACK, OPN correlation, and channel-token installation. It does not claim live network interoperability; that remains a separate Native transport milestone.
+
+See [DELIVERY.md](DELIVERY.md) for the release and acceptance reproduction checklist, and [CHANGELOG.md](CHANGELOG.md) for version history.
 
 ## License
 

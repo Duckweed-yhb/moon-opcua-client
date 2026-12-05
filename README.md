@@ -42,7 +42,7 @@ moon add Duckweed/moon-opcua-client@0.1.0
 1. CreateSession 响应解码并与 Session 状态机直接衔接。
 2. Browse 响应解码，并扩展 Read 响应的时间戳与诊断信息支持。
 3. Native TCP Hello/Acknowledge/OpenSecureChannel 互操作。
-4. Session 状态机、断线重连和异常关闭恢复。
+4. 将现有 Session 生命周期编排接入请求关联、断线重连和异常关闭恢复。
 5. open62541 互操作测试与诊断信息。
 6. 后续里程碑再扩展 Write 和 Subscription。
 
@@ -52,7 +52,7 @@ moon add Duckweed/moon-opcua-client@0.1.0
 - `securechannel/`：通道内序列号与请求关联状态；
 - `uabinary/`：基于 MoonUA 的 NodeId、Variant、DataValue 聚焦适配层；
 - `services/`：通道、会话、Browse 和 Read 服务模型；
-- `clientcore/`：不依赖 socket 的确定性连接编排；
+- `clientcore/`：不依赖 socket 的确定性通道握手与 Session 生命周期编排；
 - `examples/handshake/`：脚本化的端到端握手时间线。
 
 ## v0.1 非目标
@@ -71,12 +71,17 @@ moon add Duckweed/moon-opcua-client@0.1.0
 ## 开发与测试
 
 ```bash
-moon check
-moon test
+moon check --target native --deny-warn
+moon check --target js --deny-warn
+moon check --target wasm --deny-warn
+moon check --target wasm-gc --deny-warn
+moon test --target native
 moon test --target js
 moon test --target wasm
 moon test --target wasm-gc
 ```
+
+当前四个后端均为 54/54；GitHub Actions 在 Ubuntu 与 Windows 上执行相同的格式、检查、构建、测试和握手示例流程。
 
 运行不依赖 socket 的握手示例：
 
@@ -85,6 +90,8 @@ moon run examples/handshake --target native
 ```
 
 该示例以脚本模拟服务端，覆盖 HEL、ACK、OPN 请求关联和通道令牌安装。它不代表已经完成真实网络互操作；Native TCP 仍是后续独立里程碑。
+
+发布与验收复现清单见 [DELIVERY.md](DELIVERY.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 
