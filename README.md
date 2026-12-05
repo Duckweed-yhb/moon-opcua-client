@@ -18,17 +18,18 @@
 - OpenSecureChannel 请求/响应、通道令牌和续期；
 - 完整终块 `OPN`、`MSG`、`CLO` Secure Conversation 封装；
 - `SecurityPolicy None` 下的匿名 CreateSession 请求编码；
+- 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 默认视图 Browse 请求、带类型的 Read 请求编码，以及保序的 Read 响应/DataValue 解码；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 非法报文拒绝；
-- Native、JavaScript、Wasm、Wasm-GC 四后端各 46 项测试；
+- Native、JavaScript、Wasm、Wasm-GC 四后端各 49 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
 
 ## 后续计划
 
-1. CreateSession 响应与匿名 ActivateSession 请求/响应。
+1. CreateSession 响应，并把 ActivateSession 接入客户端状态机。
 2. Browse 响应解码，并扩展 Read 响应的时间戳与诊断信息支持。
 3. Native TCP Hello/Acknowledge/OpenSecureChannel 互操作。
 4. Session 激活、关闭和断线重连。

@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn decode_activate_session_response(Array[Int32], Int32) -> Result[(ActivateSessionResponse, Int32), String]
+
 pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
 
 pub fn decode_open_secure_channel_response(Array[Int32], Int32) -> Result[(OpenSecureChannelResponse, Int32), String]
@@ -16,6 +18,10 @@ pub fn decode_read_response(Array[Int32], Int32) -> Result[(ReadResponse, Int32)
 pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int32), String]
 
 pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
+
+pub fn encode_activate_session_request(ActivateSessionRequest) -> Array[Int32]
+
+pub fn encode_activate_session_response(ActivateSessionResponse) -> Array[Int32]
 
 pub fn encode_browse_request(BrowseRequest) -> Array[Int32]
 
@@ -40,6 +46,20 @@ pub fn read_value(@uabinary.NodeId) -> ReadValueId
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ActivateSessionRequest {
+  request_header : RequestHeader
+  policy_id : String
+}
+pub fn ActivateSessionRequest::anonymous(RequestHeader, String) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ActivateSessionResponse {
+  response_header : ResponseHeader
+  server_nonce : Array[Int32]
+  results : Array[Int64]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct ApplicationDescription {
   application_uri : String
