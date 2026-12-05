@@ -36,29 +36,43 @@ pub fn string_node_id(
 ///|
 /// Encode a NodeId using the smallest standard numeric representation.
 pub fn encode_node_id(value : NodeId) -> Array[Int32] {
-  let upstream = match value {
+  match value {
     NodeId::Numeric(namespace_index~, identifier~) =>
-      @moonua.NodeId::numeric(
-        namespace_index.reinterpret_as_uint().to_uint16(),
-        identifier.to_uint(),
-      )
-    NodeId::String(namespace_index~, identifier~) =>
-      @moonua.NodeId::string(
-        namespace_index.reinterpret_as_uint().to_uint16(),
-        identifier,
-      )
-  }
-  let writer = @moonua.UaWriter::new()
-  writer.write_node_id(upstream) catch {
-    _ => abort("uabinary: MoonUA rejected a validated NodeId")
-  }
-  let encoded = bytes_to_wire(writer.to_bytes())
-  // moonua 0.3.0 emits an extra zero namespace byte for TwoByte NodeIds.
-  // Normalize it here to OPC UA Part 6: mask + UInt8 identifier.
-  if encoded.length() == 3 && encoded[0] == 0 && encoded[1] == 0 {
-    [encoded[0], encoded[2]]
-  } else {
-    encoded
+      if namespace_index == 0 && identifier <= 0xFFL {
+        [0, identifier.to_int()]
+      } else if namespace_index <= 0xFF && identifier <= 0xFFFFL {
+        [
+          1,
+          namespace_index,
+          (identifier & 0xFFL).to_int(),
+          ((identifier >> 8) & 0xFFL).to_int(),
+        ]
+      } else {
+        [
+          2,
+          namespace_index & 0xFF,
+          (namespace_index >> 8) & 0xFF,
+          (identifier & 0xFFL).to_int(),
+          ((identifier >> 8) & 0xFFL).to_int(),
+          ((identifier >> 16) & 0xFFL).to_int(),
+          ((identifier >> 24) & 0xFFL).to_int(),
+        ]
+      }
+    NodeId::String(namespace_index~, identifier~) => {
+      let bytes = @uatcp.utf8_encode(identifier)
+      let length = bytes.length()
+      let out = [
+        3,
+        namespace_index & 0xFF,
+        (namespace_index >> 8) & 0xFF,
+        length & 0xFF,
+        (length >> 8) & 0xFF,
+        (length >> 16) & 0xFF,
+        (length >> 24) & 0xFF,
+      ]
+      out.append(bytes)
+      out
+    }
   }
 }
 
@@ -75,31 +89,58 @@ pub fn decode_node_id(
   if mask < 0 || mask > 3 {
     return Err("uabinary: unsupported NodeId encoding mask " + mask.to_string())
   }
-  let source = if mask == 0 && start + 2 <= data.length() {
-    // Compensate for moonua 0.3.0's symmetric TwoByte decoder quirk.
-    Bytes::from_array([b'\x00', b'\x00', data[start + 1].to_byte()])
-  } else {
-    wire_to_bytes(data, start)
-  }
-  let reader = @moonua.UaReader::from_bytes(source)
-  let decoded = reader.read_node_id() catch {
-    _ => return Err("uabinary: malformed NodeId")
-  }
-  let value = match decoded.identifier {
-    @moonua.NodeIdIdentifier::Numeric(identifier) =>
-      NodeId::Numeric(
-        namespace_index=decoded.namespace_index.to_int(),
-        identifier=identifier.to_int64(),
+  match mask {
+    0 => {
+      if start + 2 > data.length() {
+        return Err("uabinary: truncated TwoByte NodeId")
+      }
+      Ok(
+        (
+          NodeId::Numeric(
+            namespace_index=0,
+            identifier=data[start + 1].to_int64(),
+          ),
+          start + 2,
+        ),
       )
-    @moonua.NodeIdIdentifier::String(identifier) =>
-      NodeId::String(
-        namespace_index=decoded.namespace_index.to_int(),
-        identifier~,
+    }
+    1 => {
+      if start + 4 > data.length() {
+        return Err("uabinary: truncated FourByte NodeId")
+      }
+      let identifier = data[start + 2].to_int64() |
+        (data[start + 3].to_int64() << 8)
+      Ok(
+        (
+          NodeId::Numeric(namespace_index=data[start + 1], identifier~),
+          start + 4,
+        ),
       )
-    _ => return Err("uabinary: unsupported NodeId form")
+    }
+    2 => {
+      if start + 7 > data.length() {
+        return Err("uabinary: truncated Numeric NodeId")
+      }
+      let namespace_index = data[start + 1] | (data[start + 2] << 8)
+      let identifier = data[start + 3].to_int64() |
+        (data[start + 4].to_int64() << 8) |
+        (data[start + 5].to_int64() << 16) |
+        (data[start + 6].to_int64() << 24)
+      Ok((NodeId::Numeric(namespace_index~, identifier~), start + 7))
+    }
+    3 => {
+      if start + 3 > data.length() {
+        return Err("uabinary: truncated String NodeId namespace")
+      }
+      let namespace_index = data[start + 1] | (data[start + 2] << 8)
+      let (identifier, end) = match @uatcp.read_string(data, start + 3) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      Ok((NodeId::String(namespace_index~, identifier~), end))
+    }
+    _ => abort("unreachable NodeId encoding mask")
   }
-  let consumed = if mask == 0 { 2 } else { reader.position() }
-  Ok((value, start + consumed))
 }
 
 ///|

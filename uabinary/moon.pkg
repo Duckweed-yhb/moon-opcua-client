@@ -2,5 +2,6 @@
 supported_targets = "wasm+wasm-gc+js+native"
 
 import {
+  "Duckweed/moon-opcua-client/uatcp",
   "oilleelssq-wq/moonua",
 }

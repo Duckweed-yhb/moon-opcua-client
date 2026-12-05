@@ -70,6 +70,24 @@ pub fn ClientSession::accept_created(
 }
 
 ///|
+/// Validate and install a decoded CreateSessionResponse from the server.
+pub fn ClientSession::accept_create_response(
+  self : ClientSession,
+  response : @services.CreateSessionResponse,
+) -> Result[Unit, String] {
+  if self.phase[0] != SessionPhase::CreatePending {
+    return Err("clientcore: CreateSession response is not expected")
+  }
+  if response.response_header.service_result != 0L {
+    return self.fail(
+      "clientcore: CreateSession returned bad StatusCode " +
+      response.response_header.service_result.to_string(),
+    )
+  }
+  self.accept_created(response.authentication_token, response.server_nonce)
+}
+
+///|
 /// Build an anonymous ActivateSession request using the installed token.
 pub fn ClientSession::begin_activation(
   self : ClientSession,
@@ -254,4 +272,24 @@ test "Session lifecycle rejects invalid order and bad activation" {
     Err("clientcore: ActivateSession returned bad StatusCode 2149908480"),
   )
   assert_eq(session.phase(), SessionPhase::Failed)
+}
+
+///|
+test "Session lifecycle consumes a decoded CreateSession response" {
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  let session_id = @uabinary.numeric_node_id(1, 40L).unwrap()
+  let token = @uabinary.numeric_node_id(1, 41L).unwrap()
+  session
+  .accept_create_response({
+    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    session_id,
+    authentication_token: token,
+    revised_session_timeout: 60_000.0,
+    server_nonce: [7, 8],
+    max_request_message_size: 1_048_576L,
+  })
+  .unwrap()
+  assert_eq(session.phase(), SessionPhase::Created)
+  ignore(session.begin_activation(2L, 5000L, "anonymous").unwrap())
 }

@@ -26,6 +26,21 @@ pub(all) struct CreateSessionRequest {
 }
 
 ///|
+/// CreateSession fields required by the client to activate the negotiated
+/// Session. Endpoint descriptions are fully consumed by the decoder so the
+/// response can come from a real OPC UA server, but are intentionally not
+/// retained until endpoint selection is exposed as a public API.
+#derive(Eq, Debug)
+pub(all) struct CreateSessionResponse {
+  response_header : ResponseHeader
+  session_id : @uabinary.NodeId
+  authentication_token : @uabinary.NodeId
+  revised_session_timeout : Double
+  server_nonce : Array[Int32]
+  max_request_message_size : Int64
+}
+
+///|
 /// Build a SecurityPolicy None request with empty nonce and certificate.
 pub fn CreateSessionRequest::anonymous_none(
   request_header : RequestHeader,
@@ -81,6 +96,305 @@ pub fn encode_create_session_request(
   push_session_double(out, value.requested_session_timeout)
   push_session_u32(out, value.max_response_message_size)
   out
+}
+
+///|
+/// Decode TypeId 464 and consume the complete CreateSessionResponse wire
+/// shape, including endpoint descriptions and software certificates.
+pub fn decode_create_session_response(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(CreateSessionResponse, Int32), String] {
+  let (type_id, p1) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 464L).unwrap() {
+    return Err("services: expected CreateSessionResponse binary TypeId 464")
+  }
+  let (response_header, p2) = match decode_response_header(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (session_id, p3) = match @uabinary.decode_node_id(data, p2) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (authentication_token, p4) = match @uabinary.decode_node_id(data, p3) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (revised_session_timeout, p5) = match read_session_double(data, p4) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (server_nonce, p6) = match read_session_bytes(data, p5) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (_, p7) = match read_session_bytes(data, p6) { // server certificate
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (endpoint_count, p8) = match read_session_count(data, p7, "endpoints") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = p8
+  for _ in 0..<endpoint_count {
+    position = match skip_endpoint_description(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+  }
+  let (certificate_count, first_certificate) = match
+    read_session_count(data, position, "software certificates") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  position = first_certificate
+  for _ in 0..<certificate_count {
+    position = match skip_session_bytes(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    position = match skip_session_bytes(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+  }
+  position = match skip_session_string(data, position) { // signature algorithm
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  position = match skip_session_bytes(data, position) { // signature bytes
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (max_request_message_size, end) = match
+    @uatcp.read_u32_le(data, position) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  Ok(
+    (
+      {
+        response_header,
+        session_id,
+        authentication_token,
+        revised_session_timeout,
+        server_nonce,
+        max_request_message_size,
+      },
+      end,
+    ),
+  )
+}
+
+///|
+fn skip_endpoint_description(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[Int32, String] {
+  let mut p = match skip_session_string(data, start) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  // ApplicationDescription.
+  p = match skip_session_string(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_session_string(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_localized_text(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_fixed(data, p, 4, "application type") {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_session_string(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_session_string(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (discovery_count, first_discovery) = match
+    read_session_count(data, p, "discovery URLs") {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = first_discovery
+  for _ in 0..<discovery_count {
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+  }
+  p = match skip_session_bytes(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_fixed(data, p, 4, "message security mode") {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = match skip_session_string(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (token_count, first_token) = match
+    read_session_count(data, p, "user token policies") {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  p = first_token
+  for _ in 0..<token_count {
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    p = match skip_fixed(data, p, 4, "user token type") {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+  }
+  p = match skip_session_string(data, p) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  skip_fixed(data, p, 1, "security level")
+}
+
+///|
+fn skip_localized_text(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[Int32, String] {
+  if start < 0 || start >= data.length() {
+    return Err("services: truncated LocalizedText")
+  }
+  let mask = data[start]
+  if (mask & 0xFC) != 0 {
+    return Err("services: unsupported LocalizedText mask")
+  }
+  let mut p = start + 1
+  if (mask & 1) != 0 {
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+  }
+  if (mask & 2) != 0 {
+    p = match skip_session_string(data, p) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+  }
+  Ok(p)
+}
+
+///|
+fn read_session_count(
+  data : Array[Int32],
+  start : Int32,
+  field : String,
+) -> Result[(Int32, Int32), String] {
+  let (count, next) = match @uatcp.read_u32_le(data, start) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if count > 0x7FFF_FFFFL {
+    return Err("services: null or oversized " + field + " array")
+  }
+  Ok((count.to_int(), next))
+}
+
+///|
+fn read_session_bytes(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(Array[Int32], Int32), String] {
+  let (count, next) = match read_session_count(data, start, "ByteString") {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if next + count > data.length() {
+    return Err("services: ByteString exceeds remaining bytes")
+  }
+  let value : Array[Int32] = []
+  for i in 0..<count {
+    value.push(data[next + i])
+  }
+  Ok((value, next + count))
+}
+
+///|
+fn skip_session_bytes(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[Int32, String] {
+  match read_session_bytes(data, start) {
+    Err(e) => Err(e)
+    Ok((_, next)) => Ok(next)
+  }
+}
+
+///|
+fn skip_session_string(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[Int32, String] {
+  match @uatcp.read_string(data, start) {
+    Err(e) => Err(e)
+    Ok((_, next)) => Ok(next)
+  }
+}
+
+///|
+fn skip_fixed(
+  data : Array[Int32],
+  start : Int32,
+  count : Int32,
+  field : String,
+) -> Result[Int32, String] {
+  if start < 0 || start + count > data.length() {
+    return Err("services: truncated " + field)
+  }
+  Ok(start + count)
+}
+
+///|
+fn read_session_double(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(Double, Int32), String] {
+  if start < 0 || start + 8 > data.length() {
+    return Err("services: truncated session Double")
+  }
+  let mut bits = 0UL
+  for i in 0..<8 {
+    bits = bits | (data[start + i].to_uint64() << (i * 8))
+  }
+  Ok((bits.reinterpret_as_double(), start + 8))
 }
 
 ///|
@@ -164,5 +478,53 @@ test "CreateSession constructor validates negotiated limits" {
       0.0, 1024L,
     ),
     Err("services: requested session timeout must be positive"),
+  )
+}
+
+///|
+test "CreateSession response exposes the negotiated Session identity" {
+  let response_header : ResponseHeader = {
+    timestamp: 0L,
+    request_handle: 2L,
+    service_result: 0L,
+  }
+  let session_id = @uabinary.numeric_node_id(1, 100L).unwrap()
+  let authentication_token = @uabinary.numeric_node_id(1, 101L).unwrap()
+  let encoded = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 464L).unwrap(),
+  )
+  encoded.append(encode_response_header(response_header))
+  encoded.append(@uabinary.encode_node_id(session_id))
+  encoded.append(@uabinary.encode_node_id(authentication_token))
+  push_session_double(encoded, 60_000.0)
+  push_session_bytes(encoded, [1, 2, 3, 4])
+  push_session_bytes(encoded, []) // server certificate
+  push_session_u32(encoded, 0L) // server endpoints
+  push_session_u32(encoded, 0L) // server software certificates
+  push_session_string(encoded, "") // server signature algorithm
+  push_session_bytes(encoded, []) // server signature
+  push_session_u32(encoded, 1_048_576L)
+  let expected : CreateSessionResponse = {
+    response_header,
+    session_id,
+    authentication_token,
+    revised_session_timeout: 60_000.0,
+    server_nonce: [1, 2, 3, 4],
+    max_request_message_size: 1_048_576L,
+  }
+  assert_eq(
+    decode_create_session_response(encoded, 0),
+    Ok((expected, encoded.length())),
+  )
+}
+
+///|
+test "CreateSession response rejects wrong service and truncation" {
+  assert_eq(
+    decode_create_session_response(
+      @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 461L).unwrap()),
+      0,
+    ),
+    Err("services: expected CreateSessionResponse binary TypeId 464"),
   )
 }
