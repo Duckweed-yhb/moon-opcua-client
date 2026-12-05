@@ -4,6 +4,14 @@
 
 `moon-opcua-client` 是使用 MoonBit 实现的 OPC UA 客户端核心库，目标是为工业设备、网关、仿真器和数据采集程序提供可复用的 UA-TCP 传输、SecureChannel/Session 状态机及常用服务调用能力。
 
+## 安装
+
+```bash
+moon add Duckweed/moon-opcua-client@0.1.0
+```
+
+模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
+
 ## 当前实现
 
 仓库目前实现了接入真实 socket 客户端之前所需的、确定且可跨平台测试的协议基础：

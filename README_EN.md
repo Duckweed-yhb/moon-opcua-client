@@ -4,6 +4,14 @@
 
 `moon-opcua-client` is a MoonBit-native OPC UA client core. It provides reusable UA-TCP transport, secure-channel/session state machines, and common service calls for industrial devices, gateways, simulators, and data-acquisition applications.
 
+## Installation
+
+```bash
+moon add Duckweed/moon-opcua-client@0.1.0
+```
+
+The module uses the MoonBit 1.0 `moon.pkg` package format and requires `moonc` 1.0.0-rc1 or newer.
+
 ## Current implementation
 
 - UA-TCP 8-byte message headers and `HEL`, `ACK`, and `ERR` codecs;
