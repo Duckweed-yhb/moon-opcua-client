@@ -27,7 +27,7 @@ moon run examples/live_read --target native
 ```
 
 The Native client performs `HEL/ACK -> OpenSecureChannel -> CreateSession ->
-ActivateSession -> Read -> CloseSession` over a real TCP connection, reads
+ActivateSession -> Browse -> Read -> CloseSession` over a real TCP connection, discovers the Temperature node under Objects/Demo, and reads
 `ns=2;s=Demo.Temperature` as the Double value `23.5`, and closes the Session
 cleanly.
 
@@ -38,14 +38,14 @@ cleanly.
 - independent SequenceNumber and RequestId correlation;
 - MoonUA-backed NodeId, Variant, and DataValue codecs;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
-- Browse requests and typed Read request/response handling;
+- Browse requests plus BrowseResponse/ReferenceDescription decoding, and typed Read request/response handling;
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- Native 61 tests and 60 tests on each JS, Wasm, and Wasm-GC backend;
+- Native 64 tests and 63 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live read on Ubuntu.
 
-Not yet implemented: BrowseResponse, Write, Subscription, encrypted security
+Not yet implemented: Browse continuation-point follow-up, Write, Subscription, encrypted security
 policies, reconnection, and production-grade timeout recovery. SecurityPolicy
 None is intended only for local or controlled test networks.
 

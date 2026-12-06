@@ -27,12 +27,12 @@ moon run examples/live_read --target native
 ```
 
 Native 当前为 59/59，其余三个后端为 58/58。`live_read` 已使用 asyncua 1.1.8
-受控服务器验证真实 TCP、SecureChannel、Session 和 Read。
+受控服务器验证真实 TCP、SecureChannel、Session、Browse 节点发现和 Read。
 
 ## 当前交付边界
 
 - 已交付：Native TCP、CreateSessionResponse、匿名会话激活、真实服务器节点读取，以及协议和状态机核心。
-- 尚未交付：BrowseResponse、Write、Subscription、加密安全策略、重连和生产级超时控制。
+- 尚未交付：Browse continuation point 续传、Write、Subscription、加密安全策略、重连和生产级超时控制。
 - `SecurityPolicy None` 只用于协议开发与测试，不应被解释为生产安全部署方案。
 
 [使用说明](README.md) · [英文说明](README_EN.md) · [版本记录](CHANGELOG.md) · [来源说明](PROVENANCE.md)

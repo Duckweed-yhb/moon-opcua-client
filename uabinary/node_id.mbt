@@ -7,6 +7,16 @@ pub enum NodeId {
 }
 
 ///|
+/// ExpandedNodeId used by Browse reference descriptions. Namespace URI and
+/// server index are optional additions to the embedded NodeId.
+#derive(Eq, Debug)
+pub(all) struct ExpandedNodeId {
+  node_id : NodeId
+  namespace_uri : String?
+  server_index : Int64?
+}
+
+///|
 /// Construct a numeric NodeId with range validation.
 pub fn numeric_node_id(
   namespace_index : Int32,
@@ -144,6 +154,69 @@ pub fn decode_node_id(
 }
 
 ///|
+/// Decode an ExpandedNodeId, including optional namespace URI and server index
+/// flags carried in the NodeId encoding byte.
+pub fn decode_expanded_node_id(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(ExpandedNodeId, Int32), String] {
+  if start < 0 || start >= data.length() {
+    return Err("uabinary: truncated ExpandedNodeId encoding mask")
+  }
+  let mask = data[start]
+  let base_mask = mask & 0x3F
+  if base_mask > 3 {
+    return Err(
+      "uabinary: unsupported ExpandedNodeId encoding mask " +
+      base_mask.to_string(),
+    )
+  }
+  let normalized : Array[Int32] = []
+  for i in start..<data.length() {
+    normalized.push(data[i])
+  }
+  normalized[0] = base_mask
+  let (node_id, used) = match decode_node_id(normalized, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = start + used
+  let mut namespace_uri : String? = None
+  if (mask & 0x80) != 0 {
+    let (length, next) = match @uatcp.read_u32_le(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if length == 0xFFFF_FFFFL {
+      position = next
+    } else if length > 0x7FFF_FFFFL {
+      return Err("uabinary: invalid ExpandedNodeId namespace URI length")
+    } else {
+      let n = length.to_int()
+      if next + n > data.length() {
+        return Err("uabinary: truncated ExpandedNodeId namespace URI")
+      }
+      let value = match @uatcp.utf8_decode(data, next, n) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      namespace_uri = Some(value)
+      position = next + n
+    }
+  }
+  let mut server_index : Int64? = None
+  if (mask & 0x40) != 0 {
+    let (value, next) = match @uatcp.read_u32_le(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    server_index = Some(value)
+    position = next
+  }
+  Ok(({ node_id, namespace_uri, server_index, }, position))
+}
+
+///|
 /// Convert the client's transport representation to MoonBit Bytes.
 fn wire_to_bytes(data : Array[Int32], start : Int32) -> Bytes {
   Bytes::from_array(data[start:].map(value => value.to_byte()))
@@ -189,4 +262,20 @@ test "NodeId constructors and decoder reject invalid ranges" {
     decode_node_id([0x05], 0),
     Err("uabinary: unsupported NodeId encoding mask 5"),
   )
+}
+
+///|
+test "ExpandedNodeId decodes namespace URI and server index flags" {
+  // Numeric ns=2;i=500 plus URI "urn:x" and server index 7.
+  let wire = [
+    0xC1, 0x02, 0xF4, 0x01, 0x05, 0x00, 0x00, 0x00, 0x75, 0x72, 0x6E, 0x3A, 0x78,
+    0x07, 0x00, 0x00, 0x00,
+  ]
+  let decoded = decode_expanded_node_id(wire, 0).unwrap()
+  assert_eq(decoded.0, {
+    node_id: numeric_node_id(2, 500L).unwrap(),
+    namespace_uri: Some("urn:x"),
+    server_index: Some(7L),
+  })
+  assert_eq(decoded.1, wire.length())
 }

@@ -26,7 +26,7 @@ moon run examples/live_read --target native
 ```
 
 该命令通过真实 TCP 完成 `HEL/ACK -> OpenSecureChannel -> CreateSession ->
-ActivateSession -> Read -> CloseSession`，读取受控服务器的 Double 节点
+ActivateSession -> Browse -> Read -> CloseSession`，浏览 Objects/Demo 并发现 Temperature，再读取受控服务器的 Double 节点
 `ns=2;s=Demo.Temperature = 23.5` 后主动关闭会话。`examples/live_handshake`
 可单独诊断传输和通道握手。
 
@@ -44,19 +44,19 @@ ActivateSession -> Read -> CloseSession`，读取受控服务器的 Double 节�
 - `SecurityPolicy None` 下的匿名 CreateSession 请求编码及响应解码；
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 可选删除订阅的 CloseSession 请求与响应解码；
-- 默认视图 Browse 请求、带类型的 Read 请求编码，以及保序的 Read 响应/DataValue 解码；
+- 默认视图 Browse 请求与 BrowseResponse/ReferenceDescription 解码（含 ExpandedNodeId、QualifiedName、LocalizedText），以及带类型的 Read 请求和保序的 Read 响应/DataValue 解码；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 61 项、JavaScript/Wasm/Wasm-GC 各 60 项测试；
+- Native 64 项、JavaScript/Wasm/Wasm-GC 各 63 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
 
 ## 后续计划
 
-1. Browse 响应解码，并公开 Read 响应的时间戳与诊断信息。
+1. Browse continuation point 续传，并公开 Read 响应的时间戳与诊断信息。
 2. 增加断线重连、超时和异常关闭恢复。
 3. open62541 互操作测试与诊断信息。
 4. 后续里程碑再扩展 Write 和 Subscription。
@@ -99,7 +99,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 61/61；JavaScript、Wasm、Wasm-GC 各为 60/60。GitHub
+Native 当前为 64/64；JavaScript、Wasm、Wasm-GC 各为 63/63。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点读取。
 

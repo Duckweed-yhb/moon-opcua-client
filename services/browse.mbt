@@ -32,6 +32,45 @@ pub(all) struct BrowseRequest {
 }
 
 ///|
+/// OPC UA LocalizedText used by Browse reference descriptions.
+#derive(Eq, Debug)
+pub(all) struct LocalizedText {
+  locale : String?
+  text : String?
+}
+
+///|
+/// One reference returned by Browse.
+#derive(Eq, Debug)
+pub(all) struct ReferenceDescription {
+  reference_type_id : @uabinary.NodeId
+  is_forward : Bool
+  node_id : @uabinary.ExpandedNodeId
+  browse_name : QualifiedName
+  display_name : LocalizedText
+  node_class : Int64
+  type_definition : @uabinary.ExpandedNodeId
+}
+
+///|
+/// Result for one requested BrowseDescription.
+#derive(Eq, Debug)
+pub(all) struct BrowseResult {
+  status_code : Int64
+  continuation_point : Array[Int32]?
+  references : Array[ReferenceDescription]
+}
+
+///|
+/// BrowseResponse service model. DiagnosticInfo entries are rejected until a
+/// typed diagnostic model is available.
+#derive(Eq, Debug)
+pub(all) struct BrowseResponse {
+  response_header : ResponseHeader
+  results : Array[BrowseResult]
+}
+
+///|
 /// Build a request against the default server view.
 pub fn BrowseRequest::default_view(
   request_header : RequestHeader,
@@ -99,6 +138,229 @@ pub fn encode_browse_request(value : BrowseRequest) -> Array[Int32] {
 }
 
 ///|
+/// Decode TypeId 530 and all BrowseResult / ReferenceDescription entries.
+pub fn decode_browse_response(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(BrowseResponse, Int32), String] {
+  let (type_id, p1) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 530L).unwrap() {
+    return Err("services: expected BrowseResponse binary TypeId 530")
+  }
+  let (response_header, p2) = match decode_response_header(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (count, first_result) = match
+    read_browse_array_length(data, p2, "Browse results", false) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = first_result
+  let results : Array[BrowseResult] = []
+  for _ in 0..<count {
+    let (status_code, p3) = match @uatcp.read_u32_le(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (continuation_point, p4) = match read_browse_bytes(data, p3) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (reference_count, p5) = match
+      read_browse_array_length(data, p4, "Browse references", true) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    position = p5
+    let references : Array[ReferenceDescription] = []
+    for _ in 0..<reference_count {
+      let (reference_type_id, r1) = match
+        @uabinary.decode_node_id(data, position) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      let (is_forward, r2) = match read_browse_bool(data, r1) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      let (node_id, r3) = match @uabinary.decode_expanded_node_id(data, r2) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      let (browse_name, r4) = match read_browse_qualified_name(data, r3) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      let (display_name, r5) = match read_browse_localized_text(data, r4) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      let (node_class, r6) = match @uatcp.read_u32_le(data, r5) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      let (type_definition, r7) = match
+        @uabinary.decode_expanded_node_id(data, r6) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      references.push({
+        reference_type_id,
+        is_forward,
+        node_id,
+        browse_name,
+        display_name,
+        node_class,
+        type_definition,
+      })
+      position = r7
+    }
+    results.push({ status_code, continuation_point, references, })
+  }
+  let (diagnostic_count, end) = match
+    read_browse_array_length(data, position, "Browse diagnostics", true) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if diagnostic_count != 0 {
+    return Err("services: BrowseResponse DiagnosticInfo is not implemented")
+  }
+  Ok(({ response_header, results, }, end))
+}
+
+///|
+fn read_browse_bool(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(Bool, Int32), String] {
+  if start < 0 || start >= data.length() {
+    return Err("services: truncated Browse Boolean")
+  }
+  match data[start] {
+    0 => Ok((false, start + 1))
+    1 => Ok((true, start + 1))
+    _ => Err("services: Browse Boolean must be 0 or 1")
+  }
+}
+
+///|
+fn read_browse_bytes(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(Array[Int32]?, Int32), String] {
+  let (length, next) = match @uatcp.read_u32_le(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if length == 0xFFFF_FFFFL {
+    return Ok((None, next))
+  }
+  if length > 0x7FFF_FFFFL || next + length.to_int() > data.length() {
+    return Err("services: invalid Browse ByteString length")
+  }
+  let out : Array[Int32] = []
+  for i in next..<(next + length.to_int()) {
+    out.push(data[i])
+  }
+  Ok((Some(out), next + length.to_int()))
+}
+
+///|
+fn read_browse_array_length(
+  data : Array[Int32],
+  start : Int32,
+  field : String,
+  null_as_empty : Bool,
+) -> Result[(Int32, Int32), String] {
+  let (length, next) = match @uatcp.read_u32_le(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if length == 0xFFFF_FFFFL && null_as_empty {
+    return Ok((0, next))
+  }
+  if length > 0x7FFF_FFFFL {
+    return Err("services: null or oversized " + field + " array")
+  }
+  Ok((length.to_int(), next))
+}
+
+///|
+fn read_browse_qualified_name(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(QualifiedName, Int32), String] {
+  if start < 0 || start + 2 > data.length() {
+    return Err("services: truncated Browse QualifiedName namespace")
+  }
+  let namespace_index = data[start] | (data[start + 1] << 8)
+  let (name, end) = match @uatcp.read_string(data, start + 2) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  Ok(({ namespace_index, name, }, end))
+}
+
+///|
+fn read_browse_optional_string(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(String?, Int32), String] {
+  let (length, next) = match @uatcp.read_u32_le(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if length == 0xFFFF_FFFFL {
+    return Ok((None, next))
+  }
+  if length > 0x7FFF_FFFFL || next + length.to_int() > data.length() {
+    return Err("services: invalid LocalizedText String length")
+  }
+  match @uatcp.utf8_decode(data, next, length.to_int()) {
+    Err(e) => Err(e)
+    Ok(value) => Ok((Some(value), next + length.to_int()))
+  }
+}
+
+///|
+fn read_browse_localized_text(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(LocalizedText, Int32), String] {
+  if start < 0 || start >= data.length() {
+    return Err("services: truncated LocalizedText mask")
+  }
+  let mask = data[start]
+  if (mask & 0xFC) != 0 {
+    return Err("services: reserved LocalizedText mask bits are set")
+  }
+  let mut position = start + 1
+  let mut locale : String? = None
+  let mut text : String? = None
+  if (mask & 0x01) != 0 {
+    let decoded = match read_browse_optional_string(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    locale = decoded.0
+    position = decoded.1
+  }
+  if (mask & 0x02) != 0 {
+    let decoded = match read_browse_optional_string(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    text = decoded.0
+    position = decoded.1
+  }
+  Ok(({ locale, text, }, position))
+}
+
+///|
 fn push_browse_u32(out : Array[Int32], value : Int64) -> Unit {
   if value < 0L || value > 0xFFFF_FFFFL {
     abort("services: Browse UInt32 field is outside range")
@@ -115,6 +377,13 @@ fn push_browse_i64(out : Array[Int32], value : Int64) -> Unit {
   for shift in [0, 8, 16, 24, 32, 40, 48, 56] {
     out.push(((bits >> shift) & 0xFFUL).to_int())
   }
+}
+
+///|
+fn push_browse_string(out : Array[Int32], value : String) -> Unit {
+  let bytes = @uatcp.utf8_encode(value)
+  push_browse_u32(out, bytes.length().to_int64())
+  out.append(bytes)
 }
 
 ///|
@@ -170,5 +439,64 @@ test "Browse constructor rejects an empty node list" {
   assert_eq(
     BrowseRequest::default_view(header, 0L, []),
     Err("services: Browse requires at least one node"),
+  )
+}
+
+///|
+test "BrowseResponse decodes reference identity and display metadata" {
+  let wire = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 530L).unwrap(),
+  )
+  wire.append(
+    encode_response_header({
+      timestamp: 0L,
+      request_handle: 7L,
+      service_result: 0L,
+    }),
+  )
+  push_browse_u32(wire, 1L) // results
+  push_browse_u32(wire, 0L) // status Good
+  push_browse_u32(wire, 0xFFFF_FFFFL) // no continuation point
+  push_browse_u32(wire, 1L) // one reference
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 35L).unwrap()),
+  )
+  wire.push(1) // forward
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.string_node_id(2, "Demo").unwrap()),
+  )
+  wire.push(2)
+  wire.push(0)
+  push_browse_string(wire, "Demo")
+  wire.push(0x02) // LocalizedText: text only
+  push_browse_string(wire, "Demo")
+  push_browse_u32(wire, 1L) // Object
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 58L).unwrap()),
+  )
+  push_browse_u32(wire, 0L) // diagnostics
+
+  let (response, end) = decode_browse_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(response.results.length(), 1)
+  let reference = response.results[0].references[0]
+  assert_eq(reference.browse_name.name, "Demo")
+  assert_eq(reference.display_name.text, Some("Demo"))
+  assert_eq(reference.node_class, 1L)
+  assert_true(reference.is_forward)
+}
+
+///|
+test "BrowseResponse rejects a wrong service and malformed Boolean" {
+  assert_eq(
+    decode_browse_response(
+      @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 527L).unwrap()),
+      0,
+    ),
+    Err("services: expected BrowseResponse binary TypeId 530"),
+  )
+  assert_eq(
+    read_browse_bool([2], 0),
+    Err("services: Browse Boolean must be 0 or 1"),
   )
 }

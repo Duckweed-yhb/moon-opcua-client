@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- 新增 BrowseResponse、ReferenceDescription、ExpandedNodeId、QualifiedName 与 LocalizedText 解码。
+- 真实服务器示例从 Objects 浏览 Demo 和 Temperature 后再 Read；CI 验证 Browse→Read→CloseSession。
+- 四后端测试更新为 Native 64/64，其余各 63/63。
+
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
 ## [Unreleased]
