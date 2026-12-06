@@ -27,8 +27,9 @@ moon run examples/live_read --target native
 ```
 
 The Native client performs `HEL/ACK -> OpenSecureChannel -> CreateSession ->
-ActivateSession -> Read` over a real TCP connection and reads
-`ns=2;s=Demo.Temperature` as the Double value `23.5`.
+ActivateSession -> Read -> CloseSession` over a real TCP connection, reads
+`ns=2;s=Demo.Temperature` as the Double value `23.5`, and closes the Session
+cleanly.
 
 ## Implemented scope
 
@@ -56,7 +57,7 @@ None is intended only for local or controlled test networks.
 - `services/`: channel, Session, Browse, and Read service models;
 - `clientcore/`: deterministic handshake and Session orchestration;
 - `transport/`: Native TCP transport;
-- `examples/live_read/`: reproducible live Session and Read acceptance case.
+- `examples/live_read/`: reproducible live Session, Read, and clean-close acceptance case.
 
 ## Development
 

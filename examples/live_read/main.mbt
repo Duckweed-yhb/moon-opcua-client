@@ -154,6 +154,29 @@ fn run_connected(
   println("Node: ns=2;s=Demo.Temperature")
   println("Status: Good")
   println("Value: " + value.to_string())
+
+  let close = match session.begin_close(5L, 10_000L, true) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let close_body = match
+    exchange(connection, channel, @services.encode_close_session_request(close)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (closed, close_end) = match
+    @services.decode_close_session_response(close_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if close_end != close_body.length() {
+    return Err("live-read: trailing CloseSessionResponse bytes")
+  }
+  match session.accept_close(closed) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  println("Session closed")
   Ok(())
 }
 

@@ -26,8 +26,9 @@ moon run examples/live_read --target native
 ```
 
 该命令通过真实 TCP 完成 `HEL/ACK -> OpenSecureChannel -> CreateSession ->
-ActivateSession -> Read`，并读取受控服务器的 Double 节点
-`ns=2;s=Demo.Temperature = 23.5`。`examples/live_handshake` 可单独诊断传输和通道握手。
+ActivateSession -> Read -> CloseSession`，读取受控服务器的 Double 节点
+`ns=2;s=Demo.Temperature = 23.5` 后主动关闭会话。`examples/live_handshake`
+可单独诊断传输和通道握手。
 
 仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
 
@@ -70,7 +71,7 @@ ActivateSession -> Read`，并读取受控服务器的 Double 节点
 - `examples/handshake/`：脚本化的端到端握手时间线。
 - `transport/`：Windows/Linux Native TCP 与 UA-TCP 完整帧收发；
 - `examples/live_handshake/`：真实服务器 HEL/ACK/OPN 诊断；
-- `examples/live_read/`：真实服务器会话激活与节点读取验收。
+- `examples/live_read/`：真实服务器会话激活、节点读取与主动关闭验收。
 
 ## v0.1 非目标
 
@@ -109,7 +110,7 @@ moon run examples/handshake --target native
 ```
 
 该示例以脚本模拟服务端，适合协议回归；真实网络互操作请运行前文的
-`examples/live_read`，它会建立匿名 Session 并读取固定 Double 节点。
+`examples/live_read`，它会建立匿名 Session、读取固定 Double 节点并主动关闭会话。
 
 发布与验收复现清单见 [DELIVERY.md](DELIVERY.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
