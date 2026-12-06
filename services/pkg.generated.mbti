@@ -189,11 +189,19 @@ pub(all) struct ReadRequest {
   nodes_to_read : Array[ReadValueId]
 }
 pub fn ReadRequest::new(RequestHeader, Double, TimestampsToReturn, Array[ReadValueId]) -> Result[Self, String]
+pub fn ReadRequest::pair_response(Self, ReadResponse) -> Result[Array[ReadResult], String]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ReadResponse {
   response_header : ResponseHeader
   results : Array[@uabinary.DataValue]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReadResult {
+  node_id : @uabinary.NodeId
+  attribute_id : Int64
+  data_value : @uabinary.DataValue
 }
 
 #derive(Eq, @debug.Debug)

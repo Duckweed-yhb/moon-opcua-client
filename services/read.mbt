@@ -47,6 +47,18 @@ pub(all) struct ReadResponse {
 }
 
 ///|
+/// A decoded value paired with the exact node and attribute that requested it.
+/// Pairing is performed only after cardinality validation, preventing a short
+/// or oversized server response from being silently associated with the wrong
+/// node.
+#derive(Eq, Debug)
+pub(all) struct ReadResult {
+  node_id : @uabinary.NodeId
+  attribute_id : Int64
+  data_value : @uabinary.DataValue
+}
+
+///|
 /// Read the Value attribute (AttributeId 13) without an index range or custom
 /// data encoding.
 pub fn read_value(node_id : @uabinary.NodeId) -> ReadValueId {
@@ -73,6 +85,36 @@ pub fn ReadRequest::new(
     return Err("services: Read requires at least one node")
   }
   Ok({ request_header, max_age, timestamps_to_return, nodes_to_read, })
+}
+
+///|
+/// Match an ordered ReadResponse back to this request.
+///
+/// OPC UA defines positional correspondence between `nodesToRead` and
+/// `results`. This helper makes that invariant explicit and rejects a response
+/// with a different result count before application code consumes any value.
+pub fn ReadRequest::pair_response(
+  self : ReadRequest,
+  response : ReadResponse,
+) -> Result[Array[ReadResult], String] {
+  if response.results.length() != self.nodes_to_read.length() {
+    return Err(
+      "services: ReadResponse result count " +
+      response.results.length().to_string() +
+      " does not match request count " +
+      self.nodes_to_read.length().to_string(),
+    )
+  }
+  let paired : Array[ReadResult] = []
+  for i = 0; i < self.nodes_to_read.length(); i = i + 1 {
+    let request = self.nodes_to_read[i]
+    paired.push({
+      node_id: request.node_id,
+      attribute_id: request.attribute_id,
+      data_value: response.results[i],
+    })
+  }
+  Ok(paired)
 }
 
 ///|
@@ -286,5 +328,44 @@ test "ReadResponse rejects wrong service and unsupported diagnostics" {
   assert_eq(
     decode_read_response(encoded, 0),
     Err("services: ReadResponse DiagnosticInfo is not implemented"),
+  )
+}
+
+///|
+test "Read response pairing preserves node identity and order" {
+  let header = RequestHeader::anonymous(0L, 9L, 5000L).unwrap()
+  let first = @uabinary.string_node_id(2, "Demo.Temperature").unwrap()
+  let second = @uabinary.string_node_id(2, "Demo.Pressure").unwrap()
+  let request = ReadRequest::new(header, 0.0, TimestampsToReturn::Both, [
+    read_value(first),
+    read_value(second),
+  ]).unwrap()
+  let response : ReadResponse = {
+    response_header: { timestamp: 0L, request_handle: 9L, service_result: 0L, },
+    results: [
+      { value: Some(@uabinary.double_variant(23.5)), status_code: None, },
+      { value: Some(@uabinary.double_variant(101.3)), status_code: None, },
+    ],
+  }
+  let paired = request.pair_response(response).unwrap()
+  assert_eq(paired.length(), 2)
+  assert_eq(paired[0].node_id, first)
+  assert_eq(paired[1].node_id, second)
+  assert_eq(paired[0].attribute_id, 13L)
+}
+
+///|
+test "Read response pairing rejects missing results" {
+  let header = RequestHeader::anonymous(0L, 10L, 5000L).unwrap()
+  let request = ReadRequest::new(header, 0.0, TimestampsToReturn::Neither, [
+    read_value(@uabinary.numeric_node_id(0, 2258L).unwrap()),
+  ]).unwrap()
+  let response : ReadResponse = {
+    response_header: { timestamp: 0L, request_handle: 10L, service_result: 0L, },
+    results: [],
+  }
+  assert_eq(
+    request.pair_response(response),
+    Err("services: ReadResponse result count 0 does not match request count 1"),
   )
 }

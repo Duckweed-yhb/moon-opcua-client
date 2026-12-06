@@ -38,9 +38,10 @@ ActivateSession -> Read` over a real TCP connection and reads
 - MoonUA-backed NodeId, Variant, and DataValue codecs;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests and typed Read request/response handling;
+- cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- Native 59 tests and 58 tests on each JS, Wasm, and Wasm-GC backend;
+- Native 61 tests and 60 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live read on Ubuntu.
 
 Not yet implemented: BrowseResponse, Write, Subscription, encrypted security

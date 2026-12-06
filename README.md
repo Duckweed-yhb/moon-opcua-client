@@ -44,10 +44,11 @@ ActivateSession -> Read`，并读取受控服务器的 Double 节点
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 可选删除订阅的 CloseSession 请求与响应解码；
 - 默认视图 Browse 请求、带类型的 Read 请求编码，以及保序的 Read 响应/DataValue 解码；
+- `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 59 项、JavaScript/Wasm/Wasm-GC 各 58 项测试；
+- Native 61 项、JavaScript/Wasm/Wasm-GC 各 60 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
@@ -97,7 +98,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 59/59；JavaScript、Wasm、Wasm-GC 各为 58/58。GitHub
+Native 当前为 61/61；JavaScript、Wasm、Wasm-GC 各为 60/60。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点读取。
 
