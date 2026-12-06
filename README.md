@@ -11,6 +11,8 @@ moon add Duckweed/moon-opcua-client@0.1.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
+Mooncakes `0.1.0` 是已发布的协议核心版本；下面的 Native 真实读取能力已在
+GitHub `main` 完成，将随下一版本发布。
 
 ## 当前实现
 
@@ -38,7 +40,7 @@ ActivateSession -> Read`，并读取受控服务器的 Double 节点
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel 请求/响应、通道令牌和续期；
 - 完整终块 `OPN`、`MSG`、`CLO` Secure Conversation 封装；
-- `SecurityPolicy None` 下的匿名 CreateSession 请求编码；
+- `SecurityPolicy None` 下的匿名 CreateSession 请求编码及响应解码；
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 可选删除订阅的 CloseSession 请求与响应解码；
 - 默认视图 Browse 请求、带类型的 Read 请求编码，以及保序的 Read 响应/DataValue 解码；
@@ -53,10 +55,9 @@ ActivateSession -> Read`，并读取受控服务器的 Double 节点
 ## 后续计划
 
 1. Browse 响应解码，并公开 Read 响应的时间戳与诊断信息。
-2. 为真实服务器互操作增加 CI 自动验收。
-3. 增加断线重连、超时和异常关闭恢复。
-5. open62541 互操作测试与诊断信息。
-6. 后续里程碑再扩展 Write 和 Subscription。
+2. 增加断线重连、超时和异常关闭恢复。
+3. open62541 互操作测试与诊断信息。
+4. 后续里程碑再扩展 Write 和 Subscription。
 
 ## 包结构
 
@@ -66,6 +67,9 @@ ActivateSession -> Read`，并读取受控服务器的 Double 节点
 - `services/`：通道、会话、Browse 和 Read 服务模型；
 - `clientcore/`：不依赖 socket 的确定性通道握手与 Session 生命周期编排；
 - `examples/handshake/`：脚本化的端到端握手时间线。
+- `transport/`：Windows/Linux Native TCP 与 UA-TCP 完整帧收发；
+- `examples/live_handshake/`：真实服务器 HEL/ACK/OPN 诊断；
+- `examples/live_read/`：真实服务器会话激活与节点读取验收。
 
 ## v0.1 非目标
 
@@ -93,7 +97,9 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-当前四个后端均为 54/54；GitHub Actions 在 Ubuntu 与 Windows 上执行相同的格式、检查、构建、测试和握手示例流程。
+Native 当前为 59/59；JavaScript、Wasm、Wasm-GC 各为 58/58。GitHub
+Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
+Ubuntu 启动受控 OPC UA 服务器验证真实节点读取。
 
 运行不依赖 socket 的握手示例：
 
@@ -101,7 +107,8 @@ moon test --target wasm-gc
 moon run examples/handshake --target native
 ```
 
-该示例以脚本模拟服务端，覆盖 HEL、ACK、OPN 请求关联和通道令牌安装。它不代表已经完成真实网络互操作；Native TCP 仍是后续独立里程碑。
+该示例以脚本模拟服务端，适合协议回归；真实网络互操作请运行前文的
+`examples/live_read`，它会建立匿名 Session 并读取固定 Double 节点。
 
 发布与验收复现清单见 [DELIVERY.md](DELIVERY.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 

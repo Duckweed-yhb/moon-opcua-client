@@ -2,7 +2,10 @@
 
 [简体中文](README.md) | English
 
-`moon-opcua-client` is a MoonBit-native OPC UA client core. It provides reusable UA-TCP transport, secure-channel/session state machines, and common service calls for industrial devices, gateways, simulators, and data-acquisition applications.
+`moon-opcua-client` is a MoonBit-native OPC UA client core for industrial
+devices, gateways, simulators, and data-acquisition applications. It provides
+UA-TCP transport, SecurityPolicy None SecureChannel/Session orchestration, and
+focused service codecs without claiming complete OPC UA coverage.
 
 ## Installation
 
@@ -10,65 +13,54 @@
 moon add Duckweed/moon-opcua-client@0.1.0
 ```
 
-The module uses the MoonBit 1.0 `moon.pkg` package format and requires `moonc` 1.0.0-rc1 or newer.
+Mooncakes `0.1.0` is the published protocol-core release. The live Native MVP
+described below is complete on GitHub `main` and will be included in the next
+release. The project requires `moonc` 1.0.0-rc1 or newer.
 
-## Current implementation
+## Live controlled-server read
 
-- UA-TCP 8-byte message headers and `HEL`, `ACK`, and `ERR` codecs;
-- strict little-endian and UTF-8 primitives;
-- bounded incremental framing for partial and sticky TCP reads;
-- bounded `C`/`F` chunk reassembly and `A` abort handling;
-- independent SequenceNumber and RequestId state with rollover checks;
-- MoonUA-backed NodeId, scalar Variant, and DataValue codecs;
-- common service RequestHeader encoding;
-- OpenSecureChannel request/response, channel tokens, and renewal;
-- final `OPN`, `MSG`, and `CLO` Secure Conversation framing;
-- anonymous SecurityPolicy None CreateSession request encoding;
-- anonymous ActivateSession requests plus server-nonce and certificate-result response decoding;
-- CloseSession request/response support with optional subscription deletion;
-- default-view Browse requests, typed Read requests, and ordered Read response/DataValue decoding;
-- a socket-independent `HEL -> ACK -> OPN -> ChannelOpen` state machine;
-- a transport-independent `Create -> Activate -> Active -> Close` Session lifecycle;
-- malformed-frame rejection;
-- 54 tests on each of the native, JavaScript, Wasm, and Wasm-GC backends;
-- Ubuntu and Windows CI for formatting, warning-free checks, builds, and tests.
+```bash
+python -m pip install -r scripts/requirements-interop.txt
+python scripts/run_test_server.py
+# In another terminal:
+moon run examples/live_read --target native
+```
 
-This is a protocol foundation, not a claim of complete OPC UA support.
+The Native client performs `HEL/ACK -> OpenSecureChannel -> CreateSession ->
+ActivateSession -> Read` over a real TCP connection and reads
+`ns=2;s=Demo.Temperature` as the Double value `23.5`.
 
-## Planned layers
+## Implemented scope
 
-1. CreateSession response decoding and direct Session-state integration.
-2. Browse response decoding, plus timestamp and diagnostic support for Read responses.
-3. Native TCP Hello/Acknowledge/OpenSecureChannel interoperability.
-4. Integrate the existing Session lifecycle with request correlation, reconnect, and abnormal-close recovery.
-5. open62541 interoperability tests and diagnostics.
-6. Write and subscriptions as follow-up milestones.
+- bounded UA-TCP framing and Secure Conversation chunk reassembly;
+- HEL/ACK/ERR plus OPN/MSG/CLO message handling;
+- independent SequenceNumber and RequestId correlation;
+- MoonUA-backed NodeId, Variant, and DataValue codecs;
+- OpenSecureChannel and anonymous Create/Activate/Close Session flows;
+- Browse requests and typed Read request/response handling;
+- Windows/Linux Native TCP complete-frame transport;
+- deterministic protocol examples and real-server handshake/read examples;
+- Native 59 tests and 58 tests on each JS, Wasm, and Wasm-GC backend;
+- Ubuntu/Windows CI, including a controlled-server live read on Ubuntu.
 
-## Package layout
+Not yet implemented: BrowseResponse, Write, Subscription, encrypted security
+policies, reconnection, and production-grade timeout recovery. SecurityPolicy
+None is intended only for local or controlled test networks.
 
-- `uatcp/`: transport headers, handshake messages, framing, and chunks;
-- `securechannel/`: sequence and request-correlation state;
-- `uabinary/`: focused NodeId/Variant/DataValue facade over MoonUA;
-- `services/`: channel, session, Browse, and Read service models;
-- `clientcore/`: deterministic channel-handshake and Session-lifecycle orchestration without socket I/O;
-- `examples/handshake/`: scripted end-to-end handshake timeline.
+## Layout
 
-## Non-goals for v0.1
-
-- implementing every OPC UA service;
-- replacing a complete OPC UA server SDK;
-- claiming secure production deployment with `SecurityPolicy None`;
-- duplicating existing binary-codec work without an interoperability reason.
-
-## Ecosystem reuse and provenance
-
-The project depends on `oilleelssq-wq/moonua@0.3.0` (Apache-2.0) for shared OPC UA Binary Encoding primitives. The local `uabinary` package adapts MoonUA's complete model to the smaller client-facing surface and normalizes a documented TwoByte NodeId compatibility difference. UA-TCP, SecureChannel, service messages, and client orchestration remain original implementations in this project.
-
-See [PROVENANCE.md](PROVENANCE.md) for dependency boundaries, specifications, behavioral references, and license notes.
+- `uatcp/`: transport messages, framing, and chunk assembly;
+- `securechannel/`: channel headers, sequencing, and correlation;
+- `uabinary/`: focused MoonUA compatibility facade;
+- `services/`: channel, Session, Browse, and Read service models;
+- `clientcore/`: deterministic handshake and Session orchestration;
+- `transport/`: Native TCP transport;
+- `examples/live_read/`: reproducible live Session and Read acceptance case.
 
 ## Development
 
 ```bash
+moon fmt --check
 moon check --target native --deny-warn
 moon check --target js --deny-warn
 moon check --target wasm --deny-warn
@@ -79,17 +71,9 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-All four targets currently pass 54/54 tests. GitHub Actions runs the same formatting, checking, building, testing, and handshake-example workflow on Ubuntu and Windows.
-
-Run the socket-free handshake timeline:
-
-```bash
-moon run examples/handshake --target native
-```
-
-The example scripts a server peer and exercises HEL, ACK, OPN correlation, and channel-token installation. It does not claim live network interoperability; that remains a separate Native transport milestone.
-
-See [DELIVERY.md](DELIVERY.md) for the release and acceptance reproduction checklist, and [CHANGELOG.md](CHANGELOG.md) for version history.
+See [DELIVERY.md](DELIVERY.md) for reproduction steps and
+[PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
+boundaries.
 
 ## License
 

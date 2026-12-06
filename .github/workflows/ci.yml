@@ -68,3 +68,51 @@ jobs:
 
       - name: Run deterministic handshake example
         run: moon run examples/handshake --target native
+
+  live-interop:
+    name: live OPC UA read (ubuntu-latest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      - name: Update Mooncakes registry
+        run: moon update
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/requirements-interop.txt
+
+      - name: Install controlled-server dependency
+        run: python -m pip install -r scripts/requirements-interop.txt
+
+      - name: Read a node from a live OPC UA server
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/run_test_server.py > /tmp/moon-opcua-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if grep -q "OPC UA test server ready" /tmp/moon-opcua-server.log; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/moon-opcua-server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          grep -q "OPC UA test server ready" /tmp/moon-opcua-server.log
+          moon run examples/live_read --target native | tee /tmp/live-read.log
+          grep -q "Session activated" /tmp/live-read.log
+          grep -q "Node: ns=2;s=Demo.Temperature" /tmp/live-read.log
+          grep -q "Status: Good" /tmp/live-read.log
+          grep -q "Value: 23.5" /tmp/live-read.log
