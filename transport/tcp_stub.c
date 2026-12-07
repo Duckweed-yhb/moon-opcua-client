@@ -203,7 +203,7 @@ void opcua_tcp_sleep(int32_t milliseconds) {
 #else
   struct timespec ts;
   ts.tv_sec = milliseconds / 1000;
-  ts.tv_nsec = (milliseconds % 1000) * 1_000_000L;
+  ts.tv_nsec = (milliseconds % 1000) * 1000000L;
   nanosleep(&ts, NULL);
 #endif
 }

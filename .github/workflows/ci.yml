@@ -42,6 +42,11 @@ jobs:
       - name: Check Wasm-GC without warnings
         run: moon check --target wasm-gc --deny-warn
 
+      # 提前在编译期暴露 GCC/Clang 与 MSVC 的 C 语法差异，避免等到链接阶段才失败。
+      - name: Compile C transport stub (gcc syntax check)
+        if: matrix.os == 'ubuntu-latest'
+        run: gcc -fsyntax-only -Wall -I "$HOME/.moon/include" transport/tcp_stub.c
+
       - name: Build native
         run: moon build --target native
 
