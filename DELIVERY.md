@@ -31,7 +31,7 @@ python scripts/run_reconnect_harness.py
 python scripts/run_socket_edge_harness.py
 ```
 
-Native 当前为 111/111，其余三个后端为 110/110。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 121/121，其余三个后端为 120/120。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
@@ -53,7 +53,9 @@ asyncua 受控服务器链路在本机可复现。
   Read、Write 最小闭环，以及协议和状态机核心；传输超时与中途关闭区分、释放游标
   响应校验；连接阶段超时、退避重连与会话重建；Subscription 创建/监控项/
   DataChange 通知/删除最小闭环；通知序列号去重/陈旧/跳跃判定、Publish deadline
-  与 KeepAlive 空闲追踪、有界通知队列与溢出策略；socket 握手关闭、半帧截断与
+  与 KeepAlive 空闲追踪；KeepAlive 超时联动重连规划（超时记失败、退避重试、
+  预算耗尽/取消终态、恢复重置）；通知队列按监控项分桶与溢出策略；Publish 超时
+  处置策略（Requeue 重发 / FailBack 返回失败）；socket 握手关闭、半帧截断与
   连接超时边界用例。
 - 尚未交付：响应 RequestHandle 关联校验、Read 时间戳/诊断数组、事件/条件通知、
   通知重传与序列号确认闭环、加密/签名/证书安全策略。

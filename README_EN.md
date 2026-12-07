@@ -53,13 +53,15 @@ after the controlled server is killed and restarted.
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
 - connection-stage non-blocking connect with deadline mapped to a distinct error; transport-independent backoff reconnect policy (max attempts, exponential backoff, cancellable) that rebuilds the SecureChannel and Session after reconnect;
 - CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), Publish (826/829) DataChange notification decoding, and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, and bad StatusCodes are preserved verbatim;
-- notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks hand timeout/stale links back to the reconnect policy;
-- bounded notification queue: a full per-item queue discards the oldest item (matching `discardOldest=true`); a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
+- notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks;
+- KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
+- bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
+- Publish timeout disposition policy: `Requeue` keeps the cycle pending for reissue, `FailBack` drops it and returns failure to the caller; the registry rejects negative, duplicate, and unknown request handles;
 - socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 111 Native tests and 110 tests on each JS, Wasm, and Wasm-GC backend;
+- 121 Native tests and 120 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
 
 ### Known boundary (caller precondition violation)

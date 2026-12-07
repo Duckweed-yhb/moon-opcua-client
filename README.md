@@ -59,14 +59,16 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误而非永久阻塞；传输无关的退避重连策略（最大次数、指数退避、可取消），重连后重建 SecureChannel 与 Session；
 - CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）DataChange 通知解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；
-- 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定，超时/失活交回既有重连策略；
-- 有界通知队列：单监控项队列满时丢弃最旧（对应 `discardOldest=true` 语义）；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
+- 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定；
+- KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
+- 有界通知队列按监控项分桶：桶满只丢弃本桶最旧（对应 `discardOldest=true` 语义），不挤占其他桶；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
+- Publish 超时处置策略：`Requeue` 保留待重发，`FailBack` 丢弃并向调用方返回失败；注册表拒绝负、重复与未知请求句柄；
 - socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 111 项、JavaScript/Wasm/Wasm-GC 各 110 项测试；
+- Native 121 项、JavaScript/Wasm/Wasm-GC 各 120 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 ### 已知边界（调用方违约的前置条件）
@@ -125,7 +127,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 111/111；JavaScript、Wasm、Wasm-GC 各为 110/110。GitHub
+Native 当前为 121/121；JavaScript、Wasm、Wasm-GC 各为 120/120。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
 
