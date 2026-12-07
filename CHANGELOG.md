@@ -8,11 +8,14 @@
 
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误；`ReconnectPolicy`/`ReconnectPlanner` 提供最大次数、指数退避与可取消决策，重连后重建 SecureChannel 与 Session；受控 asyncua 服务器被杀掉再拉起后由 `run_reconnect_harness.py` 复现重连链路。
 - Subscription 最小闭环：CreateSubscription（787/790）、CreateMonitoredItems（751/754）、Publish（826/829）DataChange 通知解码、DeleteSubscriptions（847/850）；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数配对，坏状态码原样保留；`live_subscription` 在受控服务器上跑通数值变化通知。
+- 通知序列号追踪：重复序号去重、低于已投递序号判陈旧、跳跃上报缺失区间；Publish deadline 绑定 Native socket 接收超时，超时返回明确错误；KeepAlive 空闲窗口判定，失活交回既有重连策略。
+- 有界通知队列：单监控项队列满时丢弃最旧（对应 `discardOldest=true`）；单次 Publish 通知数超上限整批拒绝，不静默丢弃跨项事件。
+- socket 边界探针与本地桩 harness：复现连接 deadline 超时、握手期对端关闭、半帧截断；桩只演示传输层关闭/截断路径，真实服务器 TLS/安全策略失败模式不在覆盖范围。
 - 文档明确：越界 UInt32、非法 ByteString/字符串长度在编码器侧直接 abort，属调用方违约前置条件，非已处理错误路径，不做静默截断。
 
 ### 测试
 
-- 四后端测试更新为 Native 100/100，JS/Wasm/Wasm-GC 各 99/99。
+- 四后端测试更新为 Native 111/111，JS/Wasm/Wasm-GC 各 110/110。
 - open62541 只读互操作本轮未执行：本机无 docker 与 open62541 二进制；asyncua 1.1.8 受控服务器链路可复现。
 
 ## [0.2.0] - 2026-12-07

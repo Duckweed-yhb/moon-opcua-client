@@ -34,6 +34,9 @@ client milestone.
   Part 4 service parameters.
 - Controlled-server interoperability this round runs against asyncua 1.1.8,
   `SecurityPolicy None`, endpoint `opc.tcp://127.0.0.1:4840`.
+- The socket-edge harness uses a local Python stub that only drives transport-layer
+  close, half-frame truncation, and connect-deadline paths; it does not negotiate a
+  security policy or reply OPN, so TLS/policy-failure modes are out of its scope.
 - [open62541](https://github.com/open62541/open62541), MPL-2.0, is planned as
   an independent interoperability oracle and test server. It was not executed
   this round: the build machine has neither docker nor an open62541 binary.

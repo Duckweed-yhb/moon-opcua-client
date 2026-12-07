@@ -59,11 +59,14 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误而非永久阻塞；传输无关的退避重连策略（最大次数、指数退避、可取消），重连后重建 SecureChannel 与 Session；
 - CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）DataChange 通知解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；
+- 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定，超时/失活交回既有重连策略；
+- 有界通知队列：单监控项队列满时丢弃最旧（对应 `discardOldest=true` 语义）；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
+- socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 100 项、JavaScript/Wasm/Wasm-GC 各 99 项测试；
+- Native 111 项、JavaScript/Wasm/Wasm-GC 各 110 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 ### 已知边界（调用方违约的前置条件）
@@ -79,7 +82,7 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 
 1. 公开 Read 响应的时间戳与诊断信息；补齐响应 RequestHandle 与请求句柄的关联校验。
 2. open62541 互操作测试与诊断信息；本轮本机无 docker 与 open62541 二进制，该项未执行，asyncua 受控服务器链路仍可复现。
-3. Subscription 后续补齐 KeepAlive 通知、事件/条件通知、通知重传与序列号确认闭环；加密、签名与证书安全策略属更晚路线。
+3. Subscription 后续补齐事件/条件通知、通知重传与序列号确认闭环；加密、签名与证书安全策略属更晚路线。
 
 ## 包结构
 
@@ -93,7 +96,8 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - `examples/live_handshake/`：真实服务器 HEL/ACK/OPN 诊断；
 - `examples/live_read/`：真实服务器会话激活、节点读取与主动关闭验收；
 - `examples/live_reconnect/`：受控服务器掉线后带退避重连与会话重建；
-- `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环。
+- `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环；
+- `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针。
 
 ## v0.1 非目标
 
@@ -121,9 +125,18 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 100/100；JavaScript、Wasm、Wasm-GC 各为 99/99。GitHub
+Native 当前为 111/111；JavaScript、Wasm、Wasm-GC 各为 110/110。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
+
+socket 边界用例由本地桩服务端编排：
+
+```bash
+python scripts/run_socket_edge_harness.py
+```
+
+该 harness 复现握手期对端关闭、半帧截断与非路由地址连接超时；桩只演示
+传输层关闭/截断路径，真实服务器的 TLS/安全策略失败模式不在其中。
 
 运行不依赖 socket 的握手示例：
 

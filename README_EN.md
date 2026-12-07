@@ -53,10 +53,13 @@ after the controlled server is killed and restarted.
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
 - connection-stage non-blocking connect with deadline mapped to a distinct error; transport-independent backoff reconnect policy (max attempts, exponential backoff, cancellable) that rebuilds the SecureChannel and Session after reconnect;
 - CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), Publish (826/829) DataChange notification decoding, and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, and bad StatusCodes are preserved verbatim;
+- notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks hand timeout/stale links back to the reconnect policy;
+- bounded notification queue: a full per-item queue discards the oldest item (matching `discardOldest=true`); a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
+- socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 100 Native tests and 99 tests on each JS, Wasm, and Wasm-GC backend;
+- 111 Native tests and 110 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
 
 ### Known boundary (caller precondition violation)
@@ -69,7 +72,7 @@ truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
 rejected explicitly by the decoders.
 
 Not yet implemented: response RequestHandle correlation, read response
-timestamps/diagnostics, KeepAlive and event/condition notifications,
+timestamps/diagnostics, event/condition notifications,
 notification retransmission and acknowledgement closure, encrypted/signed
 security policies, and certificates. SecurityPolicy None is
 intended only for local or controlled test networks.
@@ -88,7 +91,8 @@ reproducible.
 - `transport/`: Native TCP transport;
 - `examples/live_read/`: reproducible live Session, Read, and clean-close acceptance case;
 - `examples/live_reconnect/`: backoff reconnect and Session rebuild after the controlled server drops;
-- `examples/live_subscription/`: subscription, monitored item, DataChange notification, and delete-subscription closed loop.
+- `examples/live_subscription/`: subscription, monitored item, DataChange notification, and delete-subscription closed loop;
+- `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe.
 
 ## Development
 
