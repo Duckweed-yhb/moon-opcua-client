@@ -7,15 +7,14 @@
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.1.0
+moon add Duckweed/moon-opcua-client@0.2.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-发布状态以现场 `moon view Duckweed/moon-opcua-client@0.2.0` 为准：源码
-`moon.mod` 已准备为 `0.2.0`，但 Mooncakes 注册表当前只公开 `0.1.0`（2026-12-05
-发布）；上文安装命令代表的是已发布版本，下面描述的 Native 真实链路能力已在
-GitHub `main` 完成，尚未随包发布。
+`0.2.0` 已于 2026-12-07 发布到 Mooncakes，可用 `moon view
+Duckweed/moon-opcua-client@0.2.0` 现场核对。下面描述的 Native 真实链路随该版本
+一并发布。
 
 ## 当前实现
 

@@ -10,14 +10,12 @@ focused service codecs without claiming complete OPC UA coverage.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.1.0
+moon add Duckweed/moon-opcua-client@0.2.0
 ```
 
-Publish state must be verified live with `moon view Duckweed/moon-opcua-client@0.2.0`.
-The source `moon.mod` is prepared as `0.2.0`, but the Mooncakes registry currently
-publishes only `0.1.0` (released 2026-12-05). The install command above refers to the
-published version; the live Native chain described below is complete on GitHub `main`
-and has not been packaged yet. The project requires `moonc` 1.0.0-rc1 or newer.
+`0.2.0` was published to Mooncakes on 2026-12-07; verify with `moon view
+Duckweed/moon-opcua-client@0.2.0`. The Native chain described below ships in
+this version. The project requires `moonc` 1.0.0-rc1 or newer.
 
 ## Live controlled-server read and write
 

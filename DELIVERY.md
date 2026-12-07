@@ -30,10 +30,8 @@ Native 当前为 87/87，其余三个后端为 86/86。`live_read` 已使用 asy
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭。
 
-仓库当前版本已准备为 `0.2.0`；截至本次收尾，`moon view
-Duckweed/moon-opcua-client@0.2.0` 仍返回 404，注册表只公开 `0.1.0`，上面的
-`0.1.0` 安装命令只代表已公开版本。正式发布后应再次执行
-`moon view Duckweed/moon-opcua-client@0.2.0` 核验索引和公开 API。
+仓库当前版本为 `0.2.0`，已于 2026-12-07 发布到 Mooncakes；上面的安装命令对应
+该版本。可用 `moon view Duckweed/moon-opcua-client@0.2.0` 核对索引与公开 API。
 
 ## 当前交付边界
 
