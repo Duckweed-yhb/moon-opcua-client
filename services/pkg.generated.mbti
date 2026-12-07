@@ -9,6 +9,8 @@ import {
 // Values
 pub fn decode_activate_session_response(Array[Int32], Int32) -> Result[(ActivateSessionResponse, Int32), String]
 
+pub fn decode_browse_next_response(Array[Int32], Int32) -> Result[(BrowseNextResponse, Int32), String]
+
 pub fn decode_browse_response(Array[Int32], Int32) -> Result[(BrowseResponse, Int32), String]
 
 pub fn decode_close_session_response(Array[Int32], Int32) -> Result[(CloseSessionResponse, Int32), String]
@@ -106,6 +108,13 @@ pub(all) struct BrowseNextRequest {
   continuation_points : Array[Array[Int32]]
 }
 pub fn BrowseNextRequest::new(RequestHeader, Bool, Array[Array[Int32]]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowseNextResponse {
+  response_header : ResponseHeader
+  results : Array[BrowseResult]
+}
+pub fn BrowseNextResponse::pending_continuations(Self) -> Array[(Int32, Array[Int32])]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct BrowseRequest {

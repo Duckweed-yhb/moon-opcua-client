@@ -8,6 +8,17 @@ pub enum BrowseDirection {
 }
 
 ///|
+/// Decode-time resource caps for Browse/BrowseNext payloads. A malicious or
+/// faulty server must not be able to drive unbounded array allocation.
+let max_browse_results : Int32 = 100_000
+
+///|
+let max_browse_references : Int32 = 100_000
+
+///|
+let max_continuation_point_bytes : Int32 = 65_535
+
+///|
 /// One node and reference filter in a Browse request.
 #derive(Eq, Debug)
 pub(all) struct BrowseDescription {
@@ -102,6 +113,33 @@ pub(all) struct BrowseResponse {
 /// BrowseDescription rather than treated as an unordered token bag.
 pub fn BrowseResponse::pending_continuations(
   self : BrowseResponse,
+) -> Array[(Int32, Array[Int32])] {
+  let out : Array[(Int32, Array[Int32])] = []
+  for i in 0..<self.results.length() {
+    match self.results[i].continuation_point {
+      Some(bytes) if !bytes.is_empty() => out.push((i, bytes.copy()))
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
+/// BrowseNextResponse service model (Part 4 §5.8.3). It reuses the same
+/// BrowseResult layout as BrowseResponse; diagnostic entries are rejected
+/// until a typed diagnostic model is available.
+#derive(Eq, Debug)
+pub(all) struct BrowseNextResponse {
+  response_header : ResponseHeader
+  results : Array[BrowseResult]
+}
+
+///|
+/// Return continuation points with their result index, matching the original
+/// BrowseDescription order. The index keeps each server cursor bound to the
+/// node that produced it instead of treating tokens as an unordered bag.
+pub fn BrowseNextResponse::pending_continuations(
+  self : BrowseNextResponse,
 ) -> Array[(Int32, Array[Int32])] {
   let out : Array[(Int32, Array[Int32])] = []
   for i in 0..<self.results.length() {
@@ -213,10 +251,68 @@ pub fn decode_browse_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  let (count, first_result) = match
-    read_browse_array_length(data, p2, "Browse results", false) {
+  let (results, position) = match decode_browse_result_array(data, p2) {
     Err(e) => return Err(e)
     Ok(value) => value
+  }
+  let (diagnostic_count, end) = match
+    read_browse_array_length(data, position, "Browse diagnostics", true) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if diagnostic_count != 0 {
+    return Err("services: BrowseResponse DiagnosticInfo is not implemented")
+  }
+  Ok(({ response_header, results, }, end))
+}
+
+///|
+/// Decode TypeId 531 and the BrowseNextResult list. Results keep the order of
+/// the continuation points supplied in the BrowseNextRequest.
+pub fn decode_browse_next_response(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(BrowseNextResponse, Int32), String] {
+  let (type_id, p1) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 531L).unwrap() {
+    return Err("services: expected BrowseNextResponse binary TypeId 531")
+  }
+  let (response_header, p2) = match decode_response_header(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (results, position) = match decode_browse_result_array(data, p2) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (diagnostic_count, end) = match
+    read_browse_array_length(data, position, "BrowseNext diagnostics", true) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if diagnostic_count != 0 {
+    return Err("services: BrowseNextResponse DiagnosticInfo is not implemented")
+  }
+  Ok(({ response_header, results, }, end))
+}
+
+///|
+/// Shared BrowseResult list decoder for BrowseResponse (530) and
+/// BrowseNextResponse (531). Enforces per-list and per-result reference caps.
+fn decode_browse_result_array(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(Array[BrowseResult], Int32), String] {
+  let (count, first_result) = match
+    read_browse_array_length(data, start, "Browse results", false) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if count > max_browse_results {
+    return Err("services: Browse result count exceeds configured maximum")
   }
   let mut position = first_result
   let results : Array[BrowseResult] = []
@@ -233,6 +329,9 @@ pub fn decode_browse_response(
       read_browse_array_length(data, p4, "Browse references", true) {
       Err(e) => return Err(e)
       Ok(value) => value
+    }
+    if reference_count > max_browse_references {
+      return Err("services: Browse reference count exceeds configured maximum")
     }
     position = p5
     let references : Array[ReferenceDescription] = []
@@ -280,15 +379,7 @@ pub fn decode_browse_response(
     }
     results.push({ status_code, continuation_point, references, })
   }
-  let (diagnostic_count, end) = match
-    read_browse_array_length(data, position, "Browse diagnostics", true) {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
-  if diagnostic_count != 0 {
-    return Err("services: BrowseResponse DiagnosticInfo is not implemented")
-  }
-  Ok(({ response_header, results, }, end))
+  Ok((results, position))
 }
 
 ///|
@@ -318,7 +409,8 @@ fn read_browse_bytes(
   if length == 0xFFFF_FFFFL {
     return Ok((None, next))
   }
-  if length > 0x7FFF_FFFFL || next + length.to_int() > data.length() {
+  if length > max_continuation_point_bytes.to_int64() ||
+    next + length.to_int() > data.length() {
     return Err("services: invalid Browse ByteString length")
   }
   let out : Array[Int32] = []
@@ -589,4 +681,121 @@ test "BrowseNext validates and encodes continuation points" {
   assert_eq(type_id, @uabinary.numeric_node_id(0, 533L).unwrap())
   assert_true(BrowseNextRequest::new(header, false, []) is Err(_))
   assert_true(BrowseNextRequest::new(header, true, [[]]) is Err(_))
+}
+
+///|
+fn browse_next_reference_wire() -> Array[Int32] {
+  let wire : Array[Int32] = []
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 35L).unwrap()),
+  )
+  wire.push(1) // forward
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.string_node_id(2, "Demo.Next").unwrap()),
+  )
+  wire.push(2)
+  wire.push(0)
+  push_browse_string(wire, "Next")
+  wire.push(0x02) // LocalizedText: text only
+  push_browse_string(wire, "Next")
+  push_browse_u32(wire, 1L) // Object
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 58L).unwrap()),
+  )
+  wire
+}
+
+///|
+test "BrowseNextResponse decodes continued references and indexed CP" {
+  let wire = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 531L).unwrap(),
+  )
+  wire.append(
+    encode_response_header({
+      timestamp: 0L,
+      request_handle: 8L,
+      service_result: 0L,
+    }),
+  )
+  push_browse_u32(wire, 1L) // results
+  push_browse_u32(wire, 0L) // status Good
+  push_browse_u32(wire, 2L) // continuation point bytes
+  wire.append([9, 9])
+  push_browse_u32(wire, 1L) // one reference
+  wire.append(browse_next_reference_wire())
+  push_browse_u32(wire, 0L) // diagnostics
+
+  let (response, end) = decode_browse_next_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(response.results.length(), 1)
+  assert_eq(response.results[0].continuation_point, Some([9, 9]))
+  assert_eq(response.pending_continuations(), [(0, [9, 9])])
+  assert_eq(response.results[0].references[0].browse_name.name, "Next")
+}
+
+///|
+test "BrowseNextResponse rejects another service TypeId" {
+  assert_eq(
+    decode_browse_next_response(
+      @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 530L).unwrap()),
+      0,
+    ),
+    Err("services: expected BrowseNextResponse binary TypeId 531"),
+  )
+}
+
+///|
+test "BrowseNextResponse rejects truncated result list and oversized counts" {
+  // TypeId + header only: the results length UInt32 is missing.
+  let header_only = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 531L).unwrap(),
+  )
+  header_only.append(
+    encode_response_header({
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+    }),
+  )
+  assert_true(decode_browse_next_response(header_only, 0) is Err(_))
+
+  // Declared result count above the decode-time resource cap.
+  let too_many = header_only.copy()
+  push_browse_u32(too_many, 200_000L)
+  assert_eq(
+    decode_browse_next_response(too_many, 0),
+    Err("services: Browse result count exceeds configured maximum"),
+  )
+
+  // Declared reference count above the per-result reference cap.
+  let many_refs = header_only.copy()
+  push_browse_u32(many_refs, 1L) // one result
+  push_browse_u32(many_refs, 0L) // status Good
+  push_browse_u32(many_refs, 0xFFFF_FFFFL) // null CP
+  push_browse_u32(many_refs, 200_000L)
+  assert_eq(
+    decode_browse_next_response(many_refs, 0),
+    Err("services: Browse reference count exceeds configured maximum"),
+  )
+}
+
+///|
+test "BrowseNextResponse rejects an oversized continuation point" {
+  let wire = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 531L).unwrap(),
+  )
+  wire.append(
+    encode_response_header({
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+    }),
+  )
+  push_browse_u32(wire, 1L) // result
+  push_browse_u32(wire, 0L) // status
+  push_browse_u32(wire, 65_536L) // CP byte length above the 64 KiB cap
+  assert_eq(
+    decode_browse_next_response(wire, 0),
+    Err("services: invalid Browse ByteString length"),
+  )
 }
