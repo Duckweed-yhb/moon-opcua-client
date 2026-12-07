@@ -255,7 +255,10 @@ fn run_connected(
     if rel_end != rel_body.length() {
       return Err("live-read: trailing BrowseNext release response bytes")
     }
-    ignore(rel_response)
+    match paginator.accept_release(rel_response) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
   }
 
   println(

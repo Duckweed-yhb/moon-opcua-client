@@ -107,10 +107,16 @@ pub fn TcpConnection::read_frame(
     let chunk = tcp_read_ffi(self.fd, 65_535, status)
     if chunk.length() == 0 {
       if status[0] == 0 {
+        if self.framer.buffered_bytes() > 0 {
+          return Err("transport: peer closed mid-frame")
+        }
         return Err("transport: TCP peer closed the connection")
       }
       if status[0] == -2 {
         return Err("transport: receive buffer allocation failed")
+      }
+      if status[0] == -3 {
+        return Err("transport: receive timed out")
       }
       return Err("transport: TCP read failed")
     }

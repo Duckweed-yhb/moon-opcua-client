@@ -241,6 +241,35 @@ pub fn BrowsePaginator::accept_next(
 }
 
 ///|
+/// Validate the BrowseNext response for a release request. A release clears
+/// server-side cursors; a non-zero service or per-result StatusCode means the
+/// server did not free the resources, which the caller must surface instead
+/// of treating the walk as clean.
+pub fn BrowsePaginator::accept_release(
+  self : BrowsePaginator,
+  response : @services.BrowseNextResponse,
+) -> Result[Unit, String] {
+  if response.response_header.service_result != 0L {
+    return self.fail(
+      "clientcore: release service returned bad StatusCode " +
+      response.response_header.service_result.to_string(),
+    )
+  }
+  for i in 0..<response.results.length() {
+    let result = response.results[i]
+    if result.status_code != 0L {
+      return self.fail(
+        "clientcore: release result " +
+        i.to_string() +
+        " failed with StatusCode " +
+        result.status_code.to_string(),
+      )
+    }
+  }
+  Ok(())
+}
+
+///|
 /// Build a BrowseNextRequest that explicitly releases every pending
 /// continuation point. Released cursors are dropped locally; the host still
 /// exchanges the release request and decodes its response.
@@ -440,6 +469,62 @@ test "release request drops pending continuation points" {
   assert_eq(
     paginator.release_request(header),
     Err("clientcore: no continuation point to release"),
+  )
+}
+
+///|
+test "release acceptance accepts a clean release response" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], Some([8])))
+  .unwrap()
+  let header = @services.RequestHeader::anonymous(0L, 3L, 1000L).unwrap()
+  ignore(paginator.release_request(header).unwrap())
+  let release_ok : @services.BrowseNextResponse = {
+    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+    results: [{ status_code: 0L, continuation_point: None, references: [], }],
+  }
+  assert_eq(paginator.accept_release(release_ok), Ok(()))
+}
+
+///|
+test "release acceptance rejects a failed service result" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], Some([8])))
+  .unwrap()
+  let release_failed : @services.BrowseNextResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 3L,
+      service_result: 0x8025_0000L,
+    },
+    results: [],
+  }
+  assert_eq(
+    paginator.accept_release(release_failed),
+    Err("clientcore: release service returned bad StatusCode 2149908480"),
+  )
+}
+
+///|
+test "release acceptance rejects a per-result bad status" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], Some([8])))
+  .unwrap()
+  let release_bad_result : @services.BrowseNextResponse = {
+    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+    results: [
+      { status_code: 0x804A_0000L, continuation_point: None, references: [], },
+    ],
+  }
+  assert_eq(
+    paginator.accept_release(release_bad_result),
+    Err("clientcore: release result 0 failed with StatusCode 2152333312"),
   )
 }
 

@@ -13,11 +13,30 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <errno.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
+
+/* Default 10 s socket timeouts so a stalled peer cannot hang the client
+ * indefinitely. Connect itself remains blocking; see DELIVERY notes. */
+static void opcua_set_timeouts(int64_t fd) {
+#ifdef _WIN32
+    DWORD timeout_ms = 10000;
+    setsockopt((SOCKET)fd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout_ms,
+               sizeof(timeout_ms));
+    setsockopt((SOCKET)fd, SOL_SOCKET, SO_SNDTIMEO, (const char *)&timeout_ms,
+               sizeof(timeout_ms));
+#else
+    struct timeval tv;
+    tv.tv_sec = 10;
+    tv.tv_usec = 0;
+    setsockopt((int)fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt((int)fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+#endif
+}
 
 static int32_t opcua_net_init(void) {
 #ifdef _WIN32
@@ -61,6 +80,7 @@ int64_t opcua_tcp_connect(moonbit_string_t host, int32_t port) {
 #endif
     if (connect(socket_fd, ai->ai_addr, (int)ai->ai_addrlen) == 0) {
       result = (int64_t)socket_fd;
+      opcua_set_timeouts(result);
       break;
     }
 #ifdef _WIN32
@@ -103,7 +123,16 @@ moonbit_string_t opcua_tcp_read(int64_t fd, int32_t max, int32_t *status) {
   int32_t received = (int32_t)recv((int)fd, buffer, (size_t)max, 0);
 #endif
   if (received <= 0) {
-    *status = received == 0 ? 0 : -1;
+    if (received == 0) {
+      *status = 0;
+    } else {
+#ifdef _WIN32
+      int last_error = WSAGetLastError();
+      *status = last_error == WSAETIMEDOUT ? -3 : -1;
+#else
+      *status = (errno == EAGAIN || errno == EWOULDBLOCK) ? -3 : -1;
+#endif
+    }
     free(buffer);
     return moonbit_make_string(0, 0);
   }

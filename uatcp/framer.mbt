@@ -124,6 +124,26 @@ test "incremental framer emits only complete frames" {
 }
 
 ///|
+test "framer rejects a header below the minimum frame size" {
+  let framer = Framer::new(32, 64).unwrap()
+  // MSG chunk F with a declared size of 7 (below the 8-byte header minimum).
+  let too_small = [0x4D, 0x53, 0x47, 0x46, 0x07, 0x00, 0x00, 0x00]
+  assert_eq(
+    framer.feed(too_small),
+    Err("uatcp: message size is outside the UA-TCP range"),
+  )
+  assert_eq(framer.buffered_bytes(), 0)
+}
+
+///|
+test "framer rejects an unknown message type" {
+  let framer = Framer::new(32, 64).unwrap()
+  let unknown = [0x58, 0x58, 0x58, 0x46, 0x10, 0x00, 0x00, 0x00]
+  assert_true(framer.feed(unknown) is Err(_))
+  assert_eq(framer.buffered_bytes(), 0)
+}
+
+///|
 test "framer enforces declared frame and buffer limits" {
   let framer = Framer::new(32, 64).unwrap()
   let oversized = [0x4D, 0x53, 0x47, 0x46, 0x40, 0x00, 0x00, 0x00]

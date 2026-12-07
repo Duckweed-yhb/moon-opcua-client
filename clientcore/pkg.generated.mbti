@@ -23,6 +23,7 @@ pub struct BrowsePaginator {
   failed : Array[String?]
 }
 pub fn BrowsePaginator::accept_next(Self, @services.BrowseNextResponse) -> Result[Unit, String]
+pub fn BrowsePaginator::accept_release(Self, @services.BrowseNextResponse) -> Result[Unit, String]
 pub fn BrowsePaginator::begin_browse(Self, @services.BrowseResponse) -> Result[Unit, String]
 pub fn BrowsePaginator::error(Self) -> String?
 pub fn BrowsePaginator::has_more(Self) -> Bool
