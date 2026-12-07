@@ -29,6 +29,10 @@ moon run examples/live_read --target native
 Native 当前为 66/66，其余三个后端为 65/65。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、Browse 节点发现和 Read。
 
+仓库当前版本已准备为 `0.2.0`；在 Mooncakes 发布完成前，上面的 `0.1.0`
+安装命令仍只代表已公开的协议核心版本。发布后应执行
+`moon view Duckweed/moon-opcua-client@0.2.0` 核验索引和公开 API。
+
 ## 当前交付边界
 
 - 已交付：Native TCP、CreateSessionResponse、匿名会话激活、真实服务器节点读取，以及协议和状态机核心。

@@ -2,11 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 - 新增带严格 continuation point 校验的 BrowseNextRequest（TypeId 533）编码，支持继续浏览或显式释放服务端游标。
 - BrowseResponse 新增带原结果索引的 continuation point 提取，为 BrowseNext 请求关联打下边界清晰的基础。
 - 新增 BrowseResponse、ReferenceDescription、ExpandedNodeId、QualifiedName 与 LocalizedText 解码。
 - 真实服务器示例从 Objects 浏览 Demo 和 Temperature 后再 Read；CI 验证 Browse→Read→CloseSession。
-- 四后端测试更新为 Native 64/64，其余各 63/63。
+- 四后端测试更新为 Native 66/66，其余各 65/65。
 
 - 增加 Windows/Linux Native TCP 传输、UA-TCP 完整帧读写与真实服务器握手示例。
 - 完成 CreateSessionResponse 解码、会话状态机接入和通用 MSG 请求关联。

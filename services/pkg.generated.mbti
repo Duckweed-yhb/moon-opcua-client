@@ -29,6 +29,8 @@ pub fn encode_activate_session_request(ActivateSessionRequest) -> Array[Int32]
 
 pub fn encode_activate_session_response(ActivateSessionResponse) -> Array[Int32]
 
+pub fn encode_browse_next_request(BrowseNextRequest) -> Array[Int32]
+
 pub fn encode_browse_request(BrowseRequest) -> Array[Int32]
 
 pub fn encode_close_session_request(CloseSessionRequest) -> Array[Int32]
@@ -98,6 +100,14 @@ pub enum BrowseDirection {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct BrowseNextRequest {
+  request_header : RequestHeader
+  release_continuation_points : Bool
+  continuation_points : Array[Array[Int32]]
+}
+pub fn BrowseNextRequest::new(RequestHeader, Bool, Array[Array[Int32]]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
 pub(all) struct BrowseRequest {
   request_header : RequestHeader
   view_id : @uabinary.NodeId
@@ -113,6 +123,7 @@ pub(all) struct BrowseResponse {
   response_header : ResponseHeader
   results : Array[BrowseResult]
 }
+pub fn BrowseResponse::pending_continuations(Self) -> Array[(Int32, Array[Int32])]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct BrowseResult {
