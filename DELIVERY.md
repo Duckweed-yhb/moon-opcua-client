@@ -73,9 +73,10 @@ asyncua 受控服务器链路在本机可复现。
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 尚未交付：响应 RequestHandle 关联校验、Read 时间戳/诊断数组、事件/条件通知、
-  通知重传与序列号确认闭环、加密/签名/证书安全策略；未知 subscription id 被
-  服务端拒绝的真实 asyncua 端到端复现本轮未执行，协议层 DeleteSubscriptions
-  坏状态码保留与 Publish 订阅归属守卫由受控单测覆盖。
+  通知重传与序列号确认闭环、加密/签名/证书安全策略；监控项分桶当前为线性查找，
+  未做索引优化；未知 subscription id 被服务端拒绝的真实 asyncua 端到端复现本轮
+  未执行，协议层 DeleteSubscriptions 坏状态码保留与 Publish 订阅归属守卫由受控
+  单测覆盖。
 - 编码器对越界 UInt32、非法 ByteString/字符串长度直接 abort，属调用方违约的
   前置条件，不是已处理的运行时错误路径，也不会静默截断。
 - `SecurityPolicy None` 只用于协议开发与测试，不应被解释为生产安全部署方案。
