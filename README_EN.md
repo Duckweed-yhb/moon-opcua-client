@@ -33,6 +33,13 @@ continuation-point paging, discovers Temperature under Objects/Demo, reads the
 Double value `23.5` on `ns=2;s=Demo.Temperature`, writes `25.75`, reads it back to
 verify consistency, and closes the Session cleanly.
 
+`moon run examples/live_subscription --target native` exercises the
+CreateSubscription → CreateMonitoredItems → Publish (DataChange decoding) →
+DeleteSubscriptions loop on the controlled server. `moon run
+examples/live_reconnect --target native`, driven by
+`scripts/run_reconnect_harness.py`, reproduces reconnect and Session rebuild
+after the controlled server is killed and restarted.
+
 ## Implemented scope
 
 - bounded UA-TCP framing and Secure Conversation chunk reassembly;
@@ -44,16 +51,32 @@ verify consistency, and closes the Session cleanly.
 - BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;
 - WriteRequest (TypeId 673) / WriteResponse (TypeId 676) codecs, with `WriteRequest::pair_response` checking result count and pairing per-node StatusCodes to the original write items;
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
+- connection-stage non-blocking connect with deadline mapped to a distinct error; transport-independent backoff reconnect policy (max attempts, exponential backoff, cancellable) that rebuilds the SecureChannel and Session after reconnect;
+- CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), Publish (826/829) DataChange notification decoding, and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, and bad StatusCodes are preserved verbatim;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 87 Native tests and 86 tests on each JS, Wasm, and Wasm-GC backend;
+- 100 Native tests and 99 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
 
-Not yet implemented: Subscription, response RequestHandle correlation, read
-response timestamps/diagnostics, encrypted/signed security policies, certificates,
-reconnection, and connection-stage timeout recovery. SecurityPolicy None is
+### Known boundary (caller precondition violation)
+
+Encoders `abort` directly on out-of-range UInt32 fields and illegal
+ByteString/string lengths. This is documented behavior for a caller violating a
+precondition, not a handled runtime error path returned to the caller; the
+library does not silently truncate out-of-range values. Within legal ranges,
+truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
+rejected explicitly by the decoders.
+
+Not yet implemented: response RequestHandle correlation, read response
+timestamps/diagnostics, KeepAlive and event/condition notifications,
+notification retransmission and acknowledgement closure, encrypted/signed
+security policies, and certificates. SecurityPolicy None is
 intended only for local or controlled test networks.
+
+open62541 interoperability was not executed this round: this machine has neither
+docker nor an open62541 binary. The asyncua controlled-server chain remains
+reproducible.
 
 ## Layout
 
@@ -63,7 +86,9 @@ intended only for local or controlled test networks.
 - `services/`: channel, Session, Browse, and Read service models;
 - `clientcore/`: deterministic handshake and Session orchestration;
 - `transport/`: Native TCP transport;
-- `examples/live_read/`: reproducible live Session, Read, and clean-close acceptance case.
+- `examples/live_read/`: reproducible live Session, Read, and clean-close acceptance case;
+- `examples/live_reconnect/`: backoff reconnect and Session rebuild after the controlled server drops;
+- `examples/live_subscription/`: subscription, monitored item, DataChange notification, and delete-subscription closed loop.
 
 ## Development
 

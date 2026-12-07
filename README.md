@@ -33,6 +33,12 @@ CloseSession`：先按分页游标走完 Demo 分支浏览，发现 Temperature 
 服务器的 Double 节点 `ns=2;s=Demo.Temperature = 23.5`，回写 `25.75` 并再次读取
 校验一致性，最后主动关闭会话。`examples/live_handshake` 可单独诊断传输和通道握手。
 
+`moon run examples/live_subscription --target native` 在受控服务器上跑通
+CreateSubscription → CreateMonitoredItems → Publish（DataChange 通知解码）→
+DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
+配合 `scripts/run_reconnect_harness.py` 复现受控服务器被杀掉再拉起后的自动重连与
+会话重建。
+
 仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
 
 - UA-TCP 8 字节公共消息头，以及 `HEL`、`ACK`、`ERR` 消息编解码；
@@ -51,21 +57,29 @@ CloseSession`：先按分页游标走完 Demo 分支浏览，发现 Temperature 
 - BrowseNextResponse（TypeId 536）解码，带结果数、引用数和 continuation point 字节上限；分页编排器保留原结果索引关联游标，支持正常续传与显式释放，限制最大页数与累计引用数，遇到无效或过期游标安全失败且不丢弃已收集引用；
 - WriteRequest（TypeId 673）/WriteResponse（TypeId 676）编解码，`WriteRequest::pair_response` 校验结果数量后把逐节点 StatusCode 与原始写入项配对；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
+- 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误而非永久阻塞；传输无关的退避重连策略（最大次数、指数退避、可取消），重连后重建 SecureChannel 与 Session；
+- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）DataChange 通知解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 87 项、JavaScript/Wasm/Wasm-GC 各 86 项测试；
+- Native 100 项、JavaScript/Wasm/Wasm-GC 各 99 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
+
+### 已知边界（调用方违约的前置条件）
+
+编码器对越界 UInt32 字段、非法 ByteString/字符串长度这类调用方入参直接 `abort`，
+这属于调用方违反前置条件时的已知行为，不是本库已处理并返回错误的运行时错误路径；
+库不会对越界数值做静默截断。合法范围内的报文截断、错误 TypeId、非法数组长度与
+资源上限由解码器显式拒绝。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
 
 ## 后续计划
 
 1. 公开 Read 响应的时间戳与诊断信息；补齐响应 RequestHandle 与请求句柄的关联校验。
-2. 增加断线重连、连接阶段超时和异常关闭恢复。
-3. open62541 互操作测试与诊断信息。
-4. 后续里程碑再扩展 Subscription；加密、签名与证书安全策略属更晚路线。
+2. open62541 互操作测试与诊断信息；本轮本机无 docker 与 open62541 二进制，该项未执行，asyncua 受控服务器链路仍可复现。
+3. Subscription 后续补齐 KeepAlive 通知、事件/条件通知、通知重传与序列号确认闭环；加密、签名与证书安全策略属更晚路线。
 
 ## 包结构
 
@@ -77,7 +91,9 @@ CloseSession`：先按分页游标走完 Demo 分支浏览，发现 Temperature 
 - `examples/handshake/`：脚本化的端到端握手时间线。
 - `transport/`：Windows/Linux Native TCP 与 UA-TCP 完整帧收发；
 - `examples/live_handshake/`：真实服务器 HEL/ACK/OPN 诊断；
-- `examples/live_read/`：真实服务器会话激活、节点读取与主动关闭验收。
+- `examples/live_read/`：真实服务器会话激活、节点读取与主动关闭验收；
+- `examples/live_reconnect/`：受控服务器掉线后带退避重连与会话重建；
+- `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环。
 
 ## v0.1 非目标
 
@@ -105,7 +121,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 87/87；JavaScript、Wasm、Wasm-GC 各为 86/86。GitHub
+Native 当前为 100/100；JavaScript、Wasm、Wasm-GC 各为 99/99。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
 

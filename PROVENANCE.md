@@ -21,14 +21,22 @@ the project's focused API while delegating Variant, DataValue, and StatusCode
 work to MoonUA. NodeId wire encoding and decoding is implemented locally to
 enforce the exact Part 6 byte lengths needed by real Session tokens, including
 TwoByte, FourByte, Numeric, and String forms. The facade deliberately exposes
-only the subset required by the current Browse, Read, and Write client milestone.
+only the subset required by the current Browse, Read, Write, and Subscription
+client milestone.
 
 ## Specifications and behavioral references
 
 - OPC UA Part 4 (Services) and Part 6 (Mappings) define protocol fields and
   wire behavior. Specifications are used as documentation, not copied code.
+- Service TypeIds (CreateSubscription 787/790, CreateMonitoredItems 751/754,
+  Publish 826/829, DeleteSubscriptions 847/850, DataChangeNotification 809)
+  are cross-checked against asyncua `ua/object_ids.py`; field order follows
+  Part 4 service parameters.
+- Controlled-server interoperability this round runs against asyncua 1.1.8,
+  `SecurityPolicy None`, endpoint `opc.tcp://127.0.0.1:4840`.
 - [open62541](https://github.com/open62541/open62541), MPL-2.0, is planned as
-  an independent interoperability oracle and test server.
+  an independent interoperability oracle and test server. It was not executed
+  this round: the build machine has neither docker nor an open62541 binary.
 - [Eclipse Milo](https://github.com/eclipse/milo), EPL-2.0, is a behavioral
   reference for client concepts. No Milo source code is copied or translated.
 
