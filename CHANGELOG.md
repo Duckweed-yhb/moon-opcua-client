@@ -14,6 +14,8 @@
 - KeepAlive 超时联动重连规划：`SubscriptionLiveness` 把空闲超时接到 `ReconnectPlanner`，超时记一次失败并按退避重试；重连期间再次超时继续计入预算，耗尽与取消为终态；链路恢复后重置预算并允许发请求。
 - 通知队列按监控项分桶：桶满只丢弃本桶最旧，不挤占其他桶；`PendingPublishRegistry` 明确 Publish 超时处置，`Requeue` 把条目连同原始 body 与归属标签按顺序移入有界重排队列，重连后由宿主按序回放，`FailBack` 返回明确失败；拒绝负、重复与未知请求句柄，重排队列超上限时该条目转为 FailBack 并报容量错误。核心只保序、保 body、保标签，新句柄分配、请求头重建、重编码与 deadline 重新 arm 归宿主。
 - KeepAlive 超时到重连的端到端示例 `live_liveness`：Publish 循环把活动时间接入 `SubscriptionLiveness`，空闲超时后按退避关闭链路并重新 connect，重建 SecureChannel、Session、订阅与监控项，监督器 recovered 后继续接收 DataChange；`run_liveness_harness.py` 在受控服务器掉线后断言重建订阅与恢复通知。重连耗尽与取消路径由受控时钟单测覆盖。
+- 超时请求宿主侧重放闭环示例 `live_requeue`：旧通道上在途探测失败按 Requeue 策略连同原始 body 与归属标签入有序队列；断线后 `channel.reset()`/`session.reset()` 清理旧状态，重新 connect 并重建 SecureChannel/Session；`take_requeue` 取出条目后分配新 RequestHandle 与新请求头、用旧 body 重编码、重新武装 deadline，`entry_tag` 校验新句柄绑定的标签，响应归属命中后取回原本超时的读取结果；`run_requeue_harness.py` 在受控 asyncua 服务器掉线再拉起后断言新句柄与旧句柄不同、标签命中、deadline 重新计时、回放值与基线一致。注册表新增 `new_requeue` 工厂，避免跨包直接构造策略枚举。
+- 文档明确：通道在途（outstanding）标志的触发条件、重连路径 `channel.reset()` 覆盖范围、非重连复用通道未覆盖路径与用户可见影响；失败/超时后标志未清理、下一个请求撞上时报 `clientcore: one service request is already outstanding`。
 - 文档明确：越界 UInt32、非法 ByteString/字符串长度在编码器侧直接 abort，属调用方违约前置条件，非已处理错误路径，不做静默截断。
 
 ### 修复
@@ -22,8 +24,8 @@
 
 ### 测试
 
-- 四后端测试更新为 Native 125/125，JS/Wasm/Wasm-GC 各 124/124。
-- asyncua 1.1.8 回归：`run_reconnect_harness.py` 掉线重连 PASS；`run_liveness_harness.py` 空闲超时→重连重建订阅→恢复通知 PASS；`live_read` 浏览/读取/回写/关闭回归 PASS。
+- 四后端测试更新为 Native 126/126，JS/Wasm/Wasm-GC 各 125/125。
+- asyncua 1.1.8 回归：`run_reconnect_harness.py` 掉线重连 PASS；`run_liveness_harness.py` 空闲超时→重连重建订阅→恢复通知 PASS；`run_requeue_harness.py` 超时入队→重连重建→新句柄重放→标签归属命中→回放值 23.5 PASS；`live_read` 浏览/读取/回写/关闭回归 PASS。
 - 未知 subscription id 被服务端拒绝的真实 asyncua 端到端复现本轮未执行；协议层 DeleteSubscriptions 坏状态码保留与 Publish 订阅归属守卫由受控单测覆盖。open62541 只读互操作本轮未执行：本机无 docker 与 open62541 二进制。
 
 ## [0.2.0] - 2026-12-07

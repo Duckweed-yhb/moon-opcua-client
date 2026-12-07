@@ -29,17 +29,21 @@ moon run examples/live_subscription --target native
 python scripts/run_reconnect_harness.py
 # KeepAlive 空闲超时→重连重建订阅编排（自动起停受控服务器）：
 python scripts/run_liveness_harness.py
+# 超时请求入队→重连后重放归属编排（自动起停受控服务器）：
+python scripts/run_requeue_harness.py
 # socket 边界编排（本地桩服务端，自动起停）：
 python scripts/run_socket_edge_harness.py
 ```
 
-Native 当前为 125/125，其余三个后端为 124/124。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 126/126，其余三个后端为 125/125。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
 验证服务器被杀掉再拉起后的退避重连与会话重建；`run_liveness_harness.py`
 验证 KeepAlive 空闲超时后按退避重连、重建通道/会话/订阅/监控项并收到恢复后的
-DataChange；`run_socket_edge_harness.py`
+DataChange；`run_requeue_harness.py` 验证在途探测在断开链路上失败并入重排队列，
+重连重建后分配新句柄与请求头、用原始 body 重编码、重新武装 deadline，响应按
+归属标签命中并取回原本超时的读取结果；`run_socket_edge_harness.py`
 用本地桩复现握手期对端关闭、半帧截断与非路由地址连接超时。
 
 桩服务端只演示传输层关闭/截断与连接 deadline 路径；真实服务器会先协商安全
@@ -60,8 +64,14 @@ asyncua 受控服务器链路在本机可复现。
   与 KeepAlive 空闲追踪；KeepAlive 超时联动重连规划（超时记失败、退避重试、
   预算耗尽/取消终态、恢复重置）；通知队列按监控项分桶与溢出策略；Publish 超时
   处置策略（Requeue 按序保留待重发条目并带归属标签，重连后由宿主回放；
-  FailBack 返回明确失败；队列超上限转为 FailBack 并报容量错误）；socket 握手
+  FailBack 返回明确失败；队列超上限转为 FailBack 并报容量错误）；宿主侧重放
+  闭环已接到真实重连路径：取出条目后分配新 RequestHandle、重建请求头、用旧
+  body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；socket 握手
   关闭、半帧截断与连接超时边界用例。
+- 通道在途标志：重连重建路径在重新 connect 后、重建通道前调用 `channel.reset()`
+  清掉卡住的 outstanding 标志；非重连场景失败后直接复用同一通道实例、不重置就
+  再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
+  覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 尚未交付：响应 RequestHandle 关联校验、Read 时间戳/诊断数组、事件/条件通知、
   通知重传与序列号确认闭环、加密/签名/证书安全策略；未知 subscription id 被
   服务端拒绝的真实 asyncua 端到端复现本轮未执行，协议层 DeleteSubscriptions

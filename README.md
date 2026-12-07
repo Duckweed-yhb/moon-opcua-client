@@ -39,7 +39,11 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 配合 `scripts/run_reconnect_harness.py` 复现受控服务器被杀掉再拉起后的自动重连与
 会话重建；`moon run examples/live_liveness --target native` 配合
 `scripts/run_liveness_harness.py` 复现 KeepAlive 空闲超时后按退避重连、重建订阅
-与监控项，并在链路恢复后继续收到 DataChange。
+与监控项，并在链路恢复后继续收到 DataChange；`moon run
+examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
+复现旧通道上超时的请求按 Requeue 策略入有序队列，断线重连、重建会话后由宿主
+分配新句柄与新请求头、用原始 body 重编码、重新武装 deadline，响应按归属标签
+命中并取回原本超时的那条结果。
 
 仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
 
@@ -64,13 +68,13 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定；
 - KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
 - 有界通知队列按监控项分桶：桶满只丢弃本桶最旧（对应 `discardOldest=true` 语义），不挤占其他桶；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
-- Publish 超时处置策略：`Requeue` 把待重发请求连同原始 body、归属标签按顺序移入有界重排队列，重连后由宿主按序回放；`FailBack` 丢弃并向调用方返回明确失败。注册表拒绝负、重复与未知请求句柄；重排队列超上限时该条目转为 `FailBack` 并返回容量错误。核心只保序、保 body、保归属标签，新句柄分配、请求头重建、重编码与 deadline 重新 arm 归宿主处理；
+- Publish 超时处置策略：`Requeue` 把待重发请求连同原始 body、归属标签按顺序移入有界重排队列，重连后由宿主按序回放；`FailBack` 丢弃并向调用方返回明确失败。注册表拒绝负、重复与未知请求句柄；重排队列超上限时该条目转为 `FailBack` 并返回容量错误。核心只保序、保 body、保归属标签，新句柄分配、请求头重建、重编码与 deadline 重新 arm 归宿主处理；`live_requeue` 示例把这段宿主侧重放闭环接到真实重连路径上：从队列取出条目后分配新 RequestHandle、重建请求头、用旧 body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；
 - socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 125 项、JavaScript/Wasm/Wasm-GC 各 124 项测试；
+- Native 126 项、JavaScript/Wasm/Wasm-GC 各 125 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 ### 已知边界（调用方违约的前置条件）
@@ -81,6 +85,34 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 资源上限由解码器显式拒绝。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
+
+### 通道 outstanding 标志观察（`one service request is already outstanding`）
+
+本客户端同一时刻只允许一个在途 service 请求。`send_service` 发出 MSG 请求时会把
+通道上的 `outstanding_request_id` 置为本次请求的 RequestId；只有在响应按
+RequestId 配对成功、经 `accept_service_response` 消费后，该标志才会被清回
+`None`。
+
+- **触发条件**：一次请求在写帧或读帧阶段失败（TCP 断开、对端关闭、接收超时），
+  响应没有回来，卡住的 `Some(RequestId)` 不会被自动清掉；此时若在**同一个
+  `ClientHandshake` 实例**上再次调用 `send_service`，会直接返回
+  `clientcore: one service request is already outstanding`，而不是再等一次
+  网络超时。`open_channel`（OPN）置的是同一类在途标志，OPN 失败后未重置也会受
+  同样约束。
+- **当前是否算缺陷 / 覆盖范围**：在重连并重建通道的路径上，这个标志已被覆盖——
+  `live_reconnect`、`live_liveness`、`live_requeue` 在重新 connect 之后、重建
+  SecureChannel 之前都会调用 `channel.reset()`，`reset()` 把 phase、sequence、
+  outstanding、acknowledge、token、error 一并重置，卡住的在途标志随之清掉。
+  仍未覆盖的是**非重连路径**：失败后不重置、直接复用同一通道实例继续发请求，
+  标志依然卡住，本库不会自动清；调用方需要在失败后先 `channel.reset()` 重建通道，
+  或者关闭后新建一个通道实例。
+- **中间态的一次报错**：重连分支里，若在 `reset()` 之前又用旧通道发过一次探测，
+  那次探测可能先撞上一次 outstanding 错误；该错误由重连规划器记录为一次失败并
+  继续退避重试，`reset()` 在随后真正重建通道的那次尝试里清标志，不阻断最终恢复。
+- **用户可见影响**：失败后的下一个请求立即以
+  `clientcore: one service request is already outstanding` 失败；现象上是
+  “刚失败又立刻报在途请求冲突”，根因是旧通道实例的在途标志没有清理，而不是服务端
+  拒绝了新请求。
 
 ## 后续计划
 
@@ -102,6 +134,7 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - `examples/live_reconnect/`：受控服务器掉线后带退避重连与会话重建；
 - `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环；
 - `examples/live_liveness/`：KeepAlive 空闲超时触发退避重连、重建订阅与监控项并确认恢复；
+- `examples/live_requeue/`：超时请求入重排队列，断线重连后分配新句柄、重编码、重新武装 deadline 并按标签归属回放；
 - `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针。
 
 ## v0.1 非目标
@@ -130,7 +163,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 125/125；JavaScript、Wasm、Wasm-GC 各为 124/124。GitHub
+Native 当前为 126/126；JavaScript、Wasm、Wasm-GC 各为 125/125。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
 
@@ -143,17 +176,23 @@ python scripts/run_socket_edge_harness.py
 该 harness 复现握手期对端关闭、半帧截断与非路由地址连接超时；桩只演示
 传输层关闭/截断路径，真实服务器的 TLS/安全策略失败模式不在其中。
 
-掉线重建与 KeepAlive 监督回归由自管服务器的 Python harness 编排：
+掉线重建、KeepAlive 监督与超时重放回归由自管服务器的 Python harness 编排：
 
 ```bash
 python scripts/run_reconnect_harness.py
 python scripts/run_liveness_harness.py
+python scripts/run_requeue_harness.py
 ```
 
 `run_liveness_harness.py` 先建立基线 DataChange，终止受控服务器使空闲窗口
 到期触发重连，再恢复实例，断言客户端重建订阅与监控项并收到恢复后的通知。
-受控服务器被终止时 TCP 链路断开；“连接保持打开但服务器静默不响应 Publish”
-的纯静默场景由 `SubscriptionLiveness` 的受控时钟单测覆盖。
+`run_requeue_harness.py` 先完成基线读取，终止受控服务器使在途探测在断开的链路上
+失败并入重排队列，再恢复实例，断言客户端重连重建后取出条目、分配新句柄、重新
+武装 deadline、按归属标签命中并取回原本超时的读取结果。
+
+这两个 harness 终止受控服务器时 TCP 链路断开，探测失败于传输/对端关闭错误；
+“连接保持打开但服务器静默不响应 Publish”的纯静默场景由
+`SubscriptionLiveness` 与 `PendingPublishRegistry` 的受控时钟单测覆盖。
 
 运行不依赖 socket 的握手示例：
 

@@ -42,7 +42,13 @@ after the controlled server is killed and restarted. `moon run
 examples/live_liveness --target native`, driven by
 `scripts/run_liveness_harness.py`, reproduces a KeepAlive idle timeout that
 triggers backoff reconnect, subscription and monitored-item rebuild, and
-resumed DataChange delivery after the link recovers.
+resumed DataChange delivery after the link recovers. `moon run
+examples/live_requeue --target native`, driven by
+`scripts/run_requeue_harness.py`, reproduces a request that times out on the
+old channel being moved into the ordered requeue queue, then after reconnect
+and Session rebuild the host assigns a fresh handle and request header,
+re-encodes the retained body, re-arms the deadline, and attributes the
+response back through the ownership tag to the original timed-out request.
 
 ## Implemented scope
 
@@ -60,12 +66,12 @@ resumed DataChange delivery after the link recovers.
 - notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks;
 - KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
 - bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
-- Publish timeout disposition policy: `Requeue` moves the pending request with its original body and ownership tag into an ordered bounded requeue queue that the host replays in order after reconnect; `FailBack` drops it and returns an explicit failure to the caller. The registry rejects negative, duplicate, and unknown request handles; when the requeue queue is full the entry falls back and returns a capacity error. The core preserves order, body, and ownership tag only; new handle allocation, request-header rebuild, re-encoding, and deadline re-arming belong to the host;
+- Publish timeout disposition policy: `Requeue` moves the pending request with its original body and ownership tag into an ordered bounded requeue queue that the host replays in order after reconnect; `FailBack` drops it and returns an explicit failure to the caller. The registry rejects negative, duplicate, and unknown request handles; when the requeue queue is full the entry falls back and returns a capacity error. The core preserves order, body, and ownership tag only; new handle allocation, request-header rebuild, re-encoding, and deadline re-arming belong to the host; the `live_requeue` example wires that host-side replay onto the real reconnect path: after draining the queue it assigns a fresh RequestHandle, rebuilds the header, re-encodes the old body, re-arms the deadline, and attributes the response through `entry_tag` on the new handle;
 - socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 125 Native tests and 124 tests on each JS, Wasm, and Wasm-GC backend;
+- 126 Native tests and 125 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
 
 ### Known boundary (caller precondition violation)
@@ -87,6 +93,21 @@ open62541 interoperability was not executed this round: this machine has neither
 docker nor an open62541 binary. The asyncua controlled-server chain remains
 reproducible.
 
+### Outstanding-flag note (`one service request is already outstanding`)
+
+Only one service request may be in flight at a time. `send_service` records the
+RequestId as outstanding; the flag is cleared only when a correlated response is
+consumed by `accept_service_response`, or by `channel.reset()`. If a write or
+read fails before a response arrives, the flag stays set on that channel
+instance; issuing another `send_service` on the **same** instance then returns
+`clientcore: one service request is already outstanding`. The reconnect paths
+(`live_reconnect`, `live_liveness`, `live_requeue`) call `channel.reset()`
+before rebuilding the channel, so this path is covered. A non-reconnecting
+caller that reuses the same channel after a failure without resetting it is not
+auto-recovered: the caller must reset/rebuild the channel or create a new
+instance. A probe sent on the old channel before `reset()` may surface this error
+once; the reconnect planner records it as one failure and retries.
+
 ## Layout
 
 - `uatcp/`: transport messages, framing, and chunk assembly;
@@ -99,6 +120,7 @@ reproducible.
 - `examples/live_reconnect/`: backoff reconnect and Session rebuild after the controlled server drops;
 - `examples/live_subscription/`: subscription, monitored item, DataChange notification, and delete-subscription closed loop;
 - `examples/live_liveness/`: KeepAlive idle timeout triggering backoff reconnect, subscription and monitored-item rebuild, and resumed delivery;
+- `examples/live_requeue/`: timed-out request queued for replay; after reconnect a fresh handle/header are assigned, the body is re-encoded, the deadline re-armed, and the response attributed by tag;
 - `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe.
 
 ## Development
