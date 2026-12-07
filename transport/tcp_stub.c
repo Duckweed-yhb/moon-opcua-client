@@ -181,6 +181,21 @@ int64_t opcua_tcp_connect_timeout(moonbit_string_t host, int32_t port,
   return result;
 }
 
+int64_t opcua_tcp_now_ms(void) {
+#ifdef _WIN32
+  FILETIME ft;
+  GetSystemTimeAsFileTime(&ft);
+  ULARGE_INTEGER u;
+  u.LowPart = ft.dwLowDateTime;
+  u.HighPart = ft.dwHighDateTime;
+  return (int64_t)(u.QuadPart / 10000);
+#else
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
+}
+
 void opcua_tcp_sleep(int32_t milliseconds) {
   if (milliseconds <= 0) return;
 #ifdef _WIN32
@@ -248,5 +263,25 @@ void opcua_tcp_close(int64_t fd) {
   closesocket((SOCKET)fd);
 #else
   close((int)fd);
+#endif
+}
+
+/* Apply a per-socket receive timeout in milliseconds. A non-positive value
+ * restores the default 10 s wait. Returns 0 on success, -1 on failure. */
+int32_t opcua_tcp_set_recv_timeout(int64_t fd, int32_t timeout_ms) {
+  int32_t ms = timeout_ms <= 0 ? 10000 : timeout_ms;
+#ifdef _WIN32
+  DWORD timeout = (DWORD)ms;
+  return setsockopt((SOCKET)fd, SOL_SOCKET, SO_RCVTIMEO,
+                    (const char *)&timeout, sizeof(timeout)) == 0
+             ? 0
+             : -1;
+#else
+  struct timeval tv;
+  tv.tv_sec = ms / 1000;
+  tv.tv_usec = (ms % 1000) * 1000;
+  return setsockopt((int)fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) == 0
+             ? 0
+             : -1;
 #endif
 }

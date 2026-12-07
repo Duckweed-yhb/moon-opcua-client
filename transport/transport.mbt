@@ -17,6 +17,9 @@ extern "C" fn tcp_write_ffi(fd : Int64, data : String) -> Int32 = "opcua_tcp_wri
 extern "C" fn tcp_sleep_ffi(ms : Int32) -> Unit = "opcua_tcp_sleep"
 
 ///|
+extern "C" fn tcp_now_ffi() -> Int64 = "opcua_tcp_now_ms"
+
+///|
 #borrow(status)
 extern "C" fn tcp_read_ffi(
   fd : Int64,
@@ -26,6 +29,9 @@ extern "C" fn tcp_read_ffi(
 
 ///|
 extern "C" fn tcp_close_ffi(fd : Int64) -> Unit = "opcua_tcp_close"
+
+///|
+extern "C" fn tcp_set_recv_timeout_ffi(fd : Int64, ms : Int32) -> Int32 = "opcua_tcp_set_recv_timeout"
 
 ///|
 pub struct TcpConnection {
@@ -89,6 +95,13 @@ pub fn sleep_ms(ms : Int32) -> Unit {
   if ms > 0 {
     tcp_sleep_ffi(ms)
   }
+}
+
+///|
+/// Monotonic-ish millisecond clock for Native deadline and KeepAlive checks.
+/// Socket-free callers must inject their own clock on JS/Wasm backends.
+pub fn now_ms() -> Int64 {
+  tcp_now_ffi()
 }
 
 ///|
@@ -182,6 +195,23 @@ pub fn TcpConnection::close(self : TcpConnection) -> Unit {
     tcp_close_ffi(self.fd)
     self.closed[0] = true
   }
+}
+
+///|
+/// Apply a per-socket receive deadline in milliseconds. A non-positive value
+/// restores the default 10 s wait. Used to bind a service `timeout_hint` to
+/// the real socket read instead of leaving it as an encoded header only.
+pub fn TcpConnection::set_receive_timeout(
+  self : TcpConnection,
+  timeout_ms : Int32,
+) -> Result[Unit, String] {
+  if timeout_ms < 0 {
+    return Err("transport: receive timeout cannot be negative")
+  }
+  if tcp_set_recv_timeout_ffi(self.fd, timeout_ms) != 0 {
+    return Err("transport: failed to set receive timeout")
+  }
+  Ok(())
 }
 
 ///|

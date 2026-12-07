@@ -85,6 +85,31 @@ pub enum HandshakePhase {
   Failed
 }
 
+pub struct NotificationTracker {
+  subscription_id : Int64
+  last_sequence : Array[Int64?]
+  last_activity_at : Array[Int64]
+  keepalive_timeout_ms : Array[Int64]
+  publish_deadline_ms : Array[Int64?]
+}
+pub fn NotificationTracker::arm_publish(Self, Int64, Int64) -> Result[Unit, String]
+pub fn NotificationTracker::clear_publish_deadline(Self) -> Unit
+pub fn NotificationTracker::keepalive_expired(Self, Int64) -> Bool
+pub fn NotificationTracker::last_sequence(Self) -> Int64?
+pub fn NotificationTracker::new(Int64, Int64) -> Result[Self, String]
+pub fn NotificationTracker::publish_timed_out(Self, Int64) -> Bool
+pub fn NotificationTracker::record(Self, Int64, Int64) -> Result[NotifyOutcome, String]
+pub fn NotificationTracker::subscription_id(Self) -> Int64
+pub fn NotificationTracker::touch_activity(Self, Int64) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub enum NotifyOutcome {
+  Accepted
+  Duplicate
+  Stale(Int64)
+  SkippedAhead(Int64)
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct PagedBrowseLimits {
   max_pages : Int32

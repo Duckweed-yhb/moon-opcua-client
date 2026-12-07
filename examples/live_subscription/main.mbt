@@ -56,6 +56,13 @@ fn run() -> Result[Unit, String] {
     return Err("subscription: CreateSubscription rejected")
   }
   let subscription_id = sub_response.subscription_id
+  // KeepAlive idle window: revised publishing interval 500 ms with a 3-count
+  // keep-alive budget; three missed cycles count as a dead subscription.
+  let tracker = match
+    @clientcore.NotificationTracker::new(subscription_id, 3_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
   println("Subscription created: id=" + subscription_id.to_string())
 
   // 2. CreateMonitoredItems (TypeId 751 -> 754).
@@ -124,13 +131,29 @@ fn run() -> Result[Unit, String] {
       request_header: pub_header,
       acknowledgements: [],
     }
+    let now = @transport.now_ms()
+    match tracker.arm_publish(now, pub_header.timeout_hint) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
+    match connection.set_receive_timeout(pub_header.timeout_hint.to_int()) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
     let pub_body = match
       exchange(
         connection,
         channel,
         @services.encode_publish_request(pub_request),
       ) {
-      Err(e) => return Err("subscription: Publish transport: " + e)
+      Err(e) => {
+        let reason = if tracker.publish_timed_out(@transport.now_ms()) {
+          "subscription: Publish timed out: " + e
+        } else {
+          "subscription: Publish transport: " + e
+        }
+        return Err(reason)
+      }
       Ok(value) => value
     }
     let (pub_response, pub_end) = match
@@ -144,6 +167,20 @@ fn run() -> Result[Unit, String] {
     match pub_response.matches_subscription(subscription_id) {
       Err(e) => return Err(e)
       Ok(matched) => ignore(matched)
+    }
+    tracker.clear_publish_deadline()
+    match
+      tracker.record(
+        pub_response.notification.sequence_number,
+        @transport.now_ms(),
+      ) {
+      Err(e) => return Err(e)
+      Ok(@clientcore.NotifyOutcome::Duplicate) => continue
+      Ok(@clientcore.NotifyOutcome::Stale(_)) =>
+        return Err("subscription: received a stale notification")
+      Ok(@clientcore.NotifyOutcome::SkippedAhead(missed)) =>
+        println("Publish skipped ahead: " + missed.to_string() + " missed")
+      Ok(@clientcore.NotifyOutcome::Accepted) => ()
     }
     if pub_response.notification.items.length() > 0 {
       notified = true
