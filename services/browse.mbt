@@ -32,6 +32,32 @@ pub(all) struct BrowseRequest {
 }
 
 ///|
+/// BrowseNextRequest for consuming or releasing server continuation points.
+#derive(Eq, Debug)
+pub(all) struct BrowseNextRequest {
+  request_header : RequestHeader
+  release_continuation_points : Bool
+  continuation_points : Array[Array[Int32]]
+}
+
+///|
+pub fn BrowseNextRequest::new(
+  request_header : RequestHeader,
+  release_continuation_points : Bool,
+  continuation_points : Array[Array[Int32]],
+) -> Result[BrowseNextRequest, String] {
+  if continuation_points.is_empty() {
+    return Err("services: BrowseNext requires at least one continuation point")
+  }
+  for point in continuation_points {
+    if point.is_empty() {
+      return Err("services: BrowseNext continuation point must not be empty")
+    }
+  }
+  Ok({ request_header, release_continuation_points, continuation_points, })
+}
+
+///|
 /// OPC UA LocalizedText used by Browse reference descriptions.
 #derive(Eq, Debug)
 pub(all) struct LocalizedText {
@@ -150,6 +176,22 @@ pub fn encode_browse_request(value : BrowseRequest) -> Array[Int32] {
     out.push(if description.include_subtypes { 1 } else { 0 })
     push_browse_u32(out, description.node_class_mask)
     push_browse_u32(out, description.result_mask)
+  }
+  out
+}
+
+///|
+/// Encode TypeId 533 and BrowseNextRequest.
+pub fn encode_browse_next_request(value : BrowseNextRequest) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 533L).unwrap(),
+  )
+  out.append(encode_request_header(value.request_header))
+  out.push(if value.release_continuation_points { 1 } else { 0 })
+  push_browse_u32(out, value.continuation_points.length().to_int64())
+  for point in value.continuation_points {
+    push_browse_u32(out, point.length().to_int64())
+    out.append(point)
   }
   out
 }
@@ -536,4 +578,15 @@ test "BrowseResponse preserves indexed continuation points for BrowseNext" {
   assert_eq(pending.length(), 1)
   assert_eq(pending[0].0, 1)
   assert_eq(pending[0].1, [1, 2, 3])
+}
+
+///|
+test "BrowseNext validates and encodes continuation points" {
+  let header = RequestHeader::anonymous(0L, 7L, 5000L).unwrap()
+  let request = BrowseNextRequest::new(header, false, [[1, 2], [3]]).unwrap()
+  let wire = encode_browse_next_request(request)
+  let (type_id, _) = @uabinary.decode_node_id(wire, 0).unwrap()
+  assert_eq(type_id, @uabinary.numeric_node_id(0, 533L).unwrap())
+  assert_true(BrowseNextRequest::new(header, false, []) is Err(_))
+  assert_true(BrowseNextRequest::new(header, true, [[]]) is Err(_))
 }

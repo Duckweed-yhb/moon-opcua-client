@@ -26,7 +26,7 @@ python scripts/run_test_server.py
 moon run examples/live_read --target native
 ```
 
-Native 当前为 64/64，其余三个后端为 63/63。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 66/66，其余三个后端为 65/65。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、Browse 节点发现和 Read。
 
 ## 当前交付边界

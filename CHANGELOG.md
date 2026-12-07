@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 新增带严格 continuation point 校验的 BrowseNextRequest（TypeId 533）编码，支持继续浏览或显式释放服务端游标。
 - BrowseResponse 新增带原结果索引的 continuation point 提取，为 BrowseNext 请求关联打下边界清晰的基础。
 - 新增 BrowseResponse、ReferenceDescription、ExpandedNodeId、QualifiedName 与 LocalizedText 解码。
 - 真实服务器示例从 Objects 浏览 Demo 和 Temperature 后再 Read；CI 验证 Browse→Read→CloseSession。

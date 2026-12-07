@@ -38,14 +38,14 @@ cleanly.
 - independent SequenceNumber and RequestId correlation;
 - MoonUA-backed NodeId, Variant, and DataValue codecs;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
-- Browse requests plus BrowseResponse/ReferenceDescription decoding, and typed Read request/response handling;
+- Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- Native 64 tests and 63 tests on each JS, Wasm, and Wasm-GC backend;
+- 66 Native tests and 65 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live read on Ubuntu.
 
-Not yet implemented: Browse continuation-point follow-up, Write, Subscription, encrypted security
+Not yet implemented: BrowseNextResponse and live paged browsing, Write, Subscription, encrypted security
 policies, reconnection, and production-grade timeout recovery. SecurityPolicy
 None is intended only for local or controlled test networks.
 
