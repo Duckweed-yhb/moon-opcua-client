@@ -38,7 +38,11 @@ CreateSubscription → CreateMonitoredItems → Publish (DataChange decoding) �
 DeleteSubscriptions loop on the controlled server. `moon run
 examples/live_reconnect --target native`, driven by
 `scripts/run_reconnect_harness.py`, reproduces reconnect and Session rebuild
-after the controlled server is killed and restarted.
+after the controlled server is killed and restarted. `moon run
+examples/live_liveness --target native`, driven by
+`scripts/run_liveness_harness.py`, reproduces a KeepAlive idle timeout that
+triggers backoff reconnect, subscription and monitored-item rebuild, and
+resumed DataChange delivery after the link recovers.
 
 ## Implemented scope
 
@@ -56,12 +60,12 @@ after the controlled server is killed and restarted.
 - notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks;
 - KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
 - bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
-- Publish timeout disposition policy: `Requeue` keeps the cycle pending for reissue, `FailBack` drops it and returns failure to the caller; the registry rejects negative, duplicate, and unknown request handles;
+- Publish timeout disposition policy: `Requeue` moves the pending request with its original body and ownership tag into an ordered bounded requeue queue that the host replays in order after reconnect; `FailBack` drops it and returns an explicit failure to the caller. The registry rejects negative, duplicate, and unknown request handles; when the requeue queue is full the entry falls back and returns a capacity error. The core preserves order, body, and ownership tag only; new handle allocation, request-header rebuild, re-encoding, and deadline re-arming belong to the host;
 - socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 121 Native tests and 120 tests on each JS, Wasm, and Wasm-GC backend;
+- 125 Native tests and 124 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
 
 ### Known boundary (caller precondition violation)
@@ -94,6 +98,7 @@ reproducible.
 - `examples/live_read/`: reproducible live Session, Read, and clean-close acceptance case;
 - `examples/live_reconnect/`: backoff reconnect and Session rebuild after the controlled server drops;
 - `examples/live_subscription/`: subscription, monitored item, DataChange notification, and delete-subscription closed loop;
+- `examples/live_liveness/`: KeepAlive idle timeout triggering backoff reconnect, subscription and monitored-item rebuild, and resumed delivery;
 - `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe.
 
 ## Development

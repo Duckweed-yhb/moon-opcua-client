@@ -37,7 +37,9 @@ CloseSession`：先按分页游标走完 Demo 分支浏览，发现 Temperature 
 CreateSubscription → CreateMonitoredItems → Publish（DataChange 通知解码）→
 DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 配合 `scripts/run_reconnect_harness.py` 复现受控服务器被杀掉再拉起后的自动重连与
-会话重建。
+会话重建；`moon run examples/live_liveness --target native` 配合
+`scripts/run_liveness_harness.py` 复现 KeepAlive 空闲超时后按退避重连、重建订阅
+与监控项，并在链路恢复后继续收到 DataChange。
 
 仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
 
@@ -62,13 +64,13 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定；
 - KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
 - 有界通知队列按监控项分桶：桶满只丢弃本桶最旧（对应 `discardOldest=true` 语义），不挤占其他桶；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
-- Publish 超时处置策略：`Requeue` 保留待重发，`FailBack` 丢弃并向调用方返回失败；注册表拒绝负、重复与未知请求句柄；
+- Publish 超时处置策略：`Requeue` 把待重发请求连同原始 body、归属标签按顺序移入有界重排队列，重连后由宿主按序回放；`FailBack` 丢弃并向调用方返回明确失败。注册表拒绝负、重复与未知请求句柄；重排队列超上限时该条目转为 `FailBack` 并返回容量错误。核心只保序、保 body、保归属标签，新句柄分配、请求头重建、重编码与 deadline 重新 arm 归宿主处理；
 - socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 121 项、JavaScript/Wasm/Wasm-GC 各 120 项测试；
+- Native 125 项、JavaScript/Wasm/Wasm-GC 各 124 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 ### 已知边界（调用方违约的前置条件）
@@ -99,6 +101,7 @@ DeleteSubscriptions 闭环；`moon run examples/live_reconnect --target native`
 - `examples/live_read/`：真实服务器会话激活、节点读取与主动关闭验收；
 - `examples/live_reconnect/`：受控服务器掉线后带退避重连与会话重建；
 - `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环；
+- `examples/live_liveness/`：KeepAlive 空闲超时触发退避重连、重建订阅与监控项并确认恢复；
 - `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针。
 
 ## v0.1 非目标
@@ -127,7 +130,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 121/121；JavaScript、Wasm、Wasm-GC 各为 120/120。GitHub
+Native 当前为 125/125；JavaScript、Wasm、Wasm-GC 各为 124/124。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
 Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
 
@@ -139,6 +142,18 @@ python scripts/run_socket_edge_harness.py
 
 该 harness 复现握手期对端关闭、半帧截断与非路由地址连接超时；桩只演示
 传输层关闭/截断路径，真实服务器的 TLS/安全策略失败模式不在其中。
+
+掉线重建与 KeepAlive 监督回归由自管服务器的 Python harness 编排：
+
+```bash
+python scripts/run_reconnect_harness.py
+python scripts/run_liveness_harness.py
+```
+
+`run_liveness_harness.py` 先建立基线 DataChange，终止受控服务器使空闲窗口
+到期触发重连，再恢复实例，断言客户端重建订阅与监控项并收到恢复后的通知。
+受控服务器被终止时 TCP 链路断开；“连接保持打开但服务器静默不响应 Publish”
+的纯静默场景由 `SubscriptionLiveness` 的受控时钟单测覆盖。
 
 运行不依赖 socket 的握手示例：
 
