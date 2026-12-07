@@ -320,6 +320,89 @@ fn run_connected(
   println("Status: Good")
   println("Value: " + value.to_string())
 
+  // Write a new value back, then read it again to close the Write loop over
+  // the real transport. The controlled server marks Temperature writable.
+  let written : Double = 25.75
+  let write_header = match session.active_request_header(handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle = handle + 1L
+  let write_payload : @uabinary.DataValue = {
+    value: Some(@uabinary.double_variant(written)),
+    status_code: None,
+  }
+  let write = @services.WriteRequest::new(write_header, [
+    @services.write_value(node, write_payload),
+  ]).unwrap()
+  let write_body = match
+    exchange(connection, channel, @services.encode_write_request(write)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (write_response, write_end) = match
+    @services.decode_write_response(write_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if write_end != write_body.length() {
+    return Err("live-read: trailing WriteResponse bytes")
+  }
+  let write_statuses = match write.pair_response(write_response) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if write_response.response_header.service_result != 0L ||
+    write_statuses[0] != 0L {
+    return Err(
+      "live-read: Write rejected with StatusCode " +
+      write_statuses[0].to_string(),
+    )
+  }
+  println("Wrote: " + written.to_string())
+
+  let reread_header = match session.active_request_header(handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle = handle + 1L
+  let reread = @services.ReadRequest::new(
+    reread_header,
+    0.0,
+    @services.TimestampsToReturn::Neither,
+    [@services.read_value(node)],
+  ).unwrap()
+  let reread_body = match
+    exchange(connection, channel, @services.encode_read_request(reread)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (reread_response, reread_end) = match
+    @services.decode_read_response(reread_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if reread_end != reread_body.length() {
+    return Err("live-read: trailing ReadResponse bytes")
+  }
+  if reread_response.response_header.service_result != 0L ||
+    reread_response.results.length() != 1 {
+    return Err("live-read: server did not return one reread result")
+  }
+  let reread_value = match reread_response.results[0].value {
+    Some(@uabinary.Variant::Double(value)) => value
+    _ => return Err("live-read: reread expected a Double value")
+  }
+  if reread_value != written {
+    return Err(
+      "live-read: read-back mismatch, expected " +
+      written.to_string() +
+      " got " +
+      reread_value.to_string(),
+    )
+  }
+  println("Read back: " + reread_value.to_string())
+
   let close = match session.begin_close(handle, 10_000L, true) {
     Err(e) => return Err(e)
     Ok(v) => v

@@ -27,6 +27,8 @@ pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int3
 
 pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
 
+pub fn decode_write_response(Array[Int32], Int32) -> Result[(WriteResponse, Int32), String]
+
 pub fn encode_activate_session_request(ActivateSessionRequest) -> Array[Int32]
 
 pub fn encode_activate_session_response(ActivateSessionResponse) -> Array[Int32]
@@ -53,9 +55,15 @@ pub fn encode_request_header(RequestHeader) -> Array[Int32]
 
 pub fn encode_response_header(ResponseHeader) -> Array[Int32]
 
+pub fn encode_write_request(WriteRequest) -> Array[Int32]
+
+pub fn encode_write_response(WriteResponse) -> Array[Int32]
+
 pub fn forward_browse(@uabinary.NodeId) -> BrowseDescription
 
 pub fn read_value(@uabinary.NodeId) -> ReadValueId
+
+pub fn write_value(@uabinary.NodeId, @uabinary.DataValue) -> WriteValue
 
 // Errors
 
@@ -294,6 +302,28 @@ pub(all) enum TimestampsToReturn {
   Server
   Both
   Neither
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WriteRequest {
+  request_header : RequestHeader
+  nodes_to_write : Array[WriteValue]
+}
+pub fn WriteRequest::new(RequestHeader, Array[WriteValue]) -> Result[Self, String]
+pub fn WriteRequest::pair_response(Self, WriteResponse) -> Result[Array[Int64], String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WriteResponse {
+  response_header : ResponseHeader
+  results : Array[Int64]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WriteValue {
+  node_id : @uabinary.NodeId
+  attribute_id : Int64
+  index_range : String
+  value : @uabinary.DataValue
 }
 
 // Type aliases
