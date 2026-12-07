@@ -42,6 +42,17 @@ pub fn ClientSession::error(self : ClientSession) -> String? {
 }
 
 ///|
+/// Drop the current Session token and return to NoSession before rebuilding
+/// a Session on a fresh SecureChannel after a reconnect. Old authentication
+/// tokens are cleared so they cannot leak into the new Session.
+pub fn ClientSession::reset(self : ClientSession) -> Unit {
+  self.phase[0] = SessionPhase::NoSession
+  self.authentication_token[0] = None
+  self.server_nonce[0] = []
+  self.last_error[0] = None
+}
+
+///|
 /// Mark CreateSession as in flight. Encoding the request remains in services.
 pub fn ClientSession::begin_create(
   self : ClientSession,

@@ -73,6 +73,7 @@ pub fn ClientSession::begin_create(Self) -> Result[Unit, String]
 pub fn ClientSession::error(Self) -> String?
 pub fn ClientSession::new() -> Self
 pub fn ClientSession::phase(Self) -> SessionPhase
+pub fn ClientSession::reset(Self) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub enum HandshakePhase {
@@ -90,6 +91,50 @@ pub(all) struct PagedBrowseLimits {
   max_references : Int32
 }
 pub fn PagedBrowseLimits::new(Int32, Int32) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub enum ReconnectPhase {
+  Idle
+  Connected
+  WaitingRetry
+  Exhausted
+  Cancelled
+}
+
+pub struct ReconnectPlanner {
+  policy : ReconnectPolicy
+  phase : Array[ReconnectPhase]
+  attempts_used : Array[Int32]
+  backoff_ms : Array[Int64]
+  last_error : Array[String?]
+  cancelled : Array[Bool]
+}
+pub fn ReconnectPlanner::attempts_used(Self) -> Int32
+pub fn ReconnectPlanner::can_issue_request(Self) -> Bool
+pub fn ReconnectPlanner::cancel(Self, String) -> Unit
+pub fn ReconnectPlanner::error(Self) -> String?
+pub fn ReconnectPlanner::is_cancelled(Self) -> Bool
+pub fn ReconnectPlanner::new(ReconnectPolicy) -> Self
+pub fn ReconnectPlanner::next_backoff_ms(Self) -> Int64
+pub fn ReconnectPlanner::phase(Self) -> ReconnectPhase
+pub fn ReconnectPlanner::record_failure(Self, String) -> RetryDecision
+pub fn ReconnectPlanner::record_success(Self) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReconnectPolicy {
+  max_attempts : Int32
+  initial_backoff_ms : Int64
+  max_backoff_ms : Int64
+  backoff_factor : Double
+}
+pub fn ReconnectPolicy::new(Int32, Int64, Int64, Double) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub enum RetryDecision {
+  Retry(Int64)
+  Exhausted(String)
+  Cancelled(String)
+}
 
 #derive(Eq, @debug.Debug)
 pub enum SessionPhase {

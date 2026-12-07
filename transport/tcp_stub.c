@@ -14,9 +14,12 @@
 #else
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -51,13 +54,25 @@ static int32_t opcua_net_init(void) {
 #endif
 }
 
-int64_t opcua_tcp_connect(moonbit_string_t host, int32_t port) {
+/* Non-blocking connect with a deadline. status: 0 connected, -1 generic
+ * failure, -3 connect timeout. A non-positive timeout_ms keeps the legacy
+ * blocking behavior. */
+int64_t opcua_tcp_connect_timeout(moonbit_string_t host, int32_t port,
+                                  int32_t timeout_ms, int32_t *status) {
+  *status = -1;
   if (opcua_net_init() != 1) return -1;
   int32_t length = (int32_t)Moonbit_array_length(host);
   char hostname[256];
-  if (length == 0 || length >= (int32_t)sizeof(hostname) || port < 1 || port > 65535) return -1;
+  if (length == 0 || length >= (int32_t)sizeof(hostname) || port < 1 ||
+      port > 65535) {
+    *status = -1;
+    return -1;
+  }
   for (int32_t i = 0; i < length; i++) {
-    if (host[i] == 0 || host[i] > 127) return -1;
+    if (host[i] == 0 || host[i] > 127) {
+      *status = -1;
+      return -1;
+    }
     hostname[i] = (char)host[i];
   }
   hostname[length] = 0;
@@ -68,29 +83,114 @@ int64_t opcua_tcp_connect(moonbit_string_t host, int32_t port) {
   hints.ai_protocol = IPPROTO_TCP;
   char service[6];
   snprintf(service, sizeof(service), "%d", port);
-  if (getaddrinfo(hostname, service, &hints, &addresses) != 0) return -1;
+  if (getaddrinfo(hostname, service, &hints, &addresses) != 0) {
+    *status = -1;
+    return -1;
+  }
   int64_t result = -1;
+  int32_t timed_out = 0;
   for (struct addrinfo *ai = addresses; ai != NULL; ai = ai->ai_next) {
 #ifdef _WIN32
     SOCKET socket_fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
     if (socket_fd == INVALID_SOCKET) continue;
+    u_long nb = 1;
+    ioctlsocket(socket_fd, FIONBIO, &nb);
 #else
     int socket_fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
     if (socket_fd < 0) continue;
+    int flags = fcntl(socket_fd, F_GETFL, 0);
+    fcntl(socket_fd, F_SETFL, flags | O_NONBLOCK);
 #endif
+    int connected = 0;
     if (connect(socket_fd, ai->ai_addr, (int)ai->ai_addrlen) == 0) {
+      connected = 1;
+    } else {
+#ifdef _WIN32
+      int last_error = WSAGetLastError();
+      if (last_error != WSAEWOULDBLOCK) {
+        closesocket(socket_fd);
+        continue;
+      }
+      fd_set write_set, except_set;
+      FD_ZERO(&write_set);
+      FD_ZERO(&except_set);
+      FD_SET(socket_fd, &write_set);
+      FD_SET(socket_fd, &except_set);
+      struct timeval tv;
+      tv.tv_sec = timeout_ms / 1000;
+      tv.tv_usec = (timeout_ms % 1000) * 1000;
+      int sel = select(0, NULL, &write_set, &except_set, &tv);
+      if (sel == 0) {
+        timed_out = 1;
+        closesocket(socket_fd);
+        continue;
+      }
+      if (sel < 0 || FD_ISSET(socket_fd, &except_set)) {
+        closesocket(socket_fd);
+        continue;
+      }
+      int so_error = 0;
+      int so_len = (int)sizeof(so_error);
+      getsockopt(socket_fd, SOL_SOCKET, SO_ERROR, (char *)&so_error, &so_len);
+      if (so_error != 0) {
+        closesocket(socket_fd);
+        continue;
+      }
+#else
+      if (errno != EINPROGRESS) {
+        close(socket_fd);
+        continue;
+      }
+      struct pollfd poll_fd;
+      poll_fd.fd = socket_fd;
+      poll_fd.events = POLLOUT;
+      int pr = poll(&poll_fd, 1, timeout_ms);
+      if (pr == 0) {
+        timed_out = 1;
+        close(socket_fd);
+        continue;
+      }
+      if (pr < 0 || !(poll_fd.revents & POLLOUT)) {
+        close(socket_fd);
+        continue;
+      }
+      int so_error = 0;
+      socklen_t so_len = (socklen_t)sizeof(so_error);
+      getsockopt(socket_fd, SOL_SOCKET, SO_ERROR, &so_error, &so_len);
+      if (so_error != 0) {
+        close(socket_fd);
+        continue;
+      }
+#endif
+      connected = 1;
+    }
+    if (connected) {
+#ifdef _WIN32
+      u_long nb0 = 0;
+      ioctlsocket(socket_fd, FIONBIO, &nb0);
+#else
+      fcntl(socket_fd, F_SETFL, flags);
+#endif
       result = (int64_t)socket_fd;
       opcua_set_timeouts(result);
       break;
     }
-#ifdef _WIN32
-    closesocket(socket_fd);
-#else
-    close(socket_fd);
-#endif
   }
   freeaddrinfo(addresses);
+  *status = timed_out ? -3 : (result < 0 ? -1 : 0);
   return result;
+}
+
+void opcua_tcp_sleep(int32_t milliseconds) {
+  if (milliseconds <= 0) return;
+#ifdef _WIN32
+  Sleep((DWORD)milliseconds);
+#else
+  struct timespec ts;
+  ts.tv_sec = milliseconds / 1000;
+  ts.tv_nsec = (milliseconds % 1000) * 1_000_000L;
+  nanosleep(&ts, NULL);
+#endif
 }
 
 int32_t opcua_tcp_write(int64_t fd, moonbit_string_t data) {

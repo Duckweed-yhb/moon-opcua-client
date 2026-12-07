@@ -1,12 +1,20 @@
 ///|
 /// Native TCP byte transport. The FFI layout is adapted from the author's
 /// moon-mqtt transport and deliberately contains no MQTT-specific semantics.
-#borrow(host)
-extern "C" fn tcp_connect_ffi(host : String, port : Int32) -> Int64 = "opcua_tcp_connect"
+#borrow(host, status)
+extern "C" fn tcp_connect_timeout_ffi(
+  host : String,
+  port : Int32,
+  timeout_ms : Int32,
+  status : FixedArray[Int32],
+) -> Int64 = "opcua_tcp_connect_timeout"
 
 ///|
 #borrow(data)
 extern "C" fn tcp_write_ffi(fd : Int64, data : String) -> Int32 = "opcua_tcp_write"
+
+///|
+extern "C" fn tcp_sleep_ffi(ms : Int32) -> Unit = "opcua_tcp_sleep"
 
 ///|
 #borrow(status)
@@ -30,16 +38,36 @@ pub struct TcpConnection {
 }
 
 ///|
-/// Connect to a native OPC UA TCP endpoint.
+/// Connect with the default 10 s connect deadline.
 pub fn connect(host : String, port : Int32) -> Result[TcpConnection, String] {
+  connect_with_timeout(host, port, 10_000)
+}
+
+///|
+/// Connect to a native OPC UA TCP endpoint with an explicit connect deadline.
+/// A timeout returns a distinct error instead of blocking forever.
+pub fn connect_with_timeout(
+  host : String,
+  port : Int32,
+  timeout_ms : Int32,
+) -> Result[TcpConnection, String] {
   if host.length() == 0 {
     return Err("transport: host cannot be empty")
   }
   if port < 1 || port > 65535 {
     return Err("transport: port must be in 1..65535")
   }
-  let fd = tcp_connect_ffi(host, port)
+  if timeout_ms < 0 {
+    return Err("transport: connect timeout must be non-negative")
+  }
+  let status : FixedArray[Int32] = [0]
+  let fd = tcp_connect_timeout_ffi(host, port, timeout_ms, status)
   if fd < 0L {
+    if status[0] == -3 {
+      return Err(
+        "transport: TCP connect timed out for " + host + ":" + port.to_string(),
+      )
+    }
     return Err(
       "transport: TCP connect failed for " + host + ":" + port.to_string(),
     )
@@ -52,6 +80,15 @@ pub fn connect(host : String, port : Int32) -> Result[TcpConnection, String] {
     pending: [],
     closed: [false],
   })
+}
+
+///|
+/// Suspend the Native host for the given backoff delay. Socket-free callers
+/// must not depend on this on JS/Wasm backends.
+pub fn sleep_ms(ms : Int32) -> Unit {
+  if ms > 0 {
+    tcp_sleep_ffi(ms)
+  }
 }
 
 ///|
@@ -167,11 +204,30 @@ test "connection validates endpoint before entering the FFI" {
     connect_error("localhost", 65536),
     "transport: port must be in 1..65535",
   )
+  assert_eq(
+    connect_timeout_error("localhost", 4840, -1),
+    "transport: connect timeout must be non-negative",
+  )
 }
 
 ///|
 fn connect_error(host : String, port : Int32) -> String {
   match connect(host, port) {
+    Err(e) => e
+    Ok(connection) => {
+      connection.close()
+      "unexpected connection success"
+    }
+  }
+}
+
+///|
+fn connect_timeout_error(
+  host : String,
+  port : Int32,
+  timeout_ms : Int32,
+) -> String {
+  match connect_with_timeout(host, port, timeout_ms) {
     Err(e) => e
     Ok(connection) => {
       connection.close()
