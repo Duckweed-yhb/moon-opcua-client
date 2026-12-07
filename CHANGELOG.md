@@ -4,16 +4,30 @@
 
 ## [0.2.0] - 2026-12-07
 
+### 新增
+
+- BrowseNextResponse（TypeId 536）解码，带结果数、引用数和 continuation point 字节上限；解码器覆盖截断、错误类型 ID、非法数组长度与资源上限。
+- 传输无关的分页 Browse 编排器 `BrowsePaginator`：保留原结果索引关联游标，支持正常续传与显式释放，限制最大页数与累计引用数，无效/过期游标安全失败且不丢弃已收集引用；释放响应服务级与逐结果状态码非零即判失败。
+- WriteRequest（TypeId 673）/WriteResponse（TypeId 676）编解码，`WriteRequest::pair_response` 校验结果数量并配对逐节点 StatusCode。
+- 受控 asyncua 服务器内置分页浏览场景；`live_read` 真实链路走通 Browse→BrowseNext→Read→Write→Read back→CloseSession。
+- Native 套接字 10 秒收发超时，超时错误单独映射；分帧器区分对端中途关闭与正常关闭，拒绝低于最小帧长和未知消息类型的头部。
+
+### 既有基础
+
 - 新增带严格 continuation point 校验的 BrowseNextRequest（TypeId 533）编码，支持继续浏览或显式释放服务端游标。
 - BrowseResponse 新增带原结果索引的 continuation point 提取，为 BrowseNext 请求关联打下边界清晰的基础。
 - 新增 BrowseResponse、ReferenceDescription、ExpandedNodeId、QualifiedName 与 LocalizedText 解码。
-- 真实服务器示例从 Objects 浏览 Demo 和 Temperature 后再 Read；CI 验证 Browse→Read→CloseSession。
-- 四后端测试更新为 Native 66/66，其余各 65/65。
-
 - 增加 Windows/Linux Native TCP 传输、UA-TCP 完整帧读写与真实服务器握手示例。
 - 完成 CreateSessionResponse 解码、会话状态机接入和通用 MSG 请求关联。
 - 增加 asyncua 受控服务器与 `live_read`，真实完成 SecureChannel、匿名 Session 激活并读取 `ns=2;s=Demo.Temperature = 23.5`。
 - 修复 FourByte NodeId 消费位置、Nullable String/ByteString 及带时间戳 DataValue 的兼容问题。
+
+### 测试
+
+- 四后端测试更新为 Native 87/87，其余 JS/Wasm/Wasm-GC 各 86/86；Ubuntu、Windows CI 覆盖格式、零警告检查、构建与测试，Ubuntu 受控服务器跑真实浏览、读取、回写与关闭。
+
+> 注：`0.2.0` 仅为源码准备版本；收尾时 `moon view
+> Duckweed/moon-opcua-client@0.2.0` 返回 404，注册表公开版本仍为 `0.1.0`。
 
 ## [0.1.0] - 2026-12-05
 

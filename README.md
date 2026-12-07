@@ -11,12 +11,15 @@ moon add Duckweed/moon-opcua-client@0.1.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
-Mooncakes `0.1.0` 是已发布的协议核心版本；下面的 Native 真实读取能力已在
-GitHub `main` 完成，将随下一版本发布。
+
+发布状态以现场 `moon view Duckweed/moon-opcua-client@0.2.0` 为准：源码
+`moon.mod` 已准备为 `0.2.0`，但 Mooncakes 注册表当前只公开 `0.1.0`（2026-12-05
+发布）；上文安装命令代表的是已发布版本，下面描述的 Native 真实链路能力已在
+GitHub `main` 完成，尚未随包发布。
 
 ## 当前实现
 
-### 真实服务器端到端读取（Native）
+### 真实服务器端到端读写（Native）
 
 ```bash
 python -m pip install -r scripts/requirements-interop.txt
@@ -26,9 +29,10 @@ moon run examples/live_read --target native
 ```
 
 该命令通过真实 TCP 完成 `HEL/ACK -> OpenSecureChannel -> CreateSession ->
-ActivateSession -> Browse -> Read -> CloseSession`，浏览 Objects/Demo 并发现 Temperature，再读取受控服务器的 Double 节点
-`ns=2;s=Demo.Temperature = 23.5` 后主动关闭会话。`examples/live_handshake`
-可单独诊断传输和通道握手。
+ActivateSession -> Browse -> BrowseNext -> Read -> Write -> Read back ->
+CloseSession`：先按分页游标走完 Demo 分支浏览，发现 Temperature 后读取受控
+服务器的 Double 节点 `ns=2;s=Demo.Temperature = 23.5`，回写 `25.75` 并再次读取
+校验一致性，最后主动关闭会话。`examples/live_handshake` 可单独诊断传输和通道握手。
 
 仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
 
@@ -45,22 +49,24 @@ ActivateSession -> Browse -> Read -> CloseSession`，浏览 Objects/Demo 并发�
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 可选删除订阅的 CloseSession 请求与响应解码；
 - 默认视图 Browse 请求与 BrowseResponse/ReferenceDescription 解码（含 ExpandedNodeId、QualifiedName、LocalizedText），以及带类型的 Read 请求和保序的 Read 响应/DataValue 解码；
-- Browse continuation point 的索引保留，以及 BrowseNextRequest 的继续/释放请求编码；
+- BrowseNextResponse（TypeId 536）解码，带结果数、引用数和 continuation point 字节上限；分页编排器保留原结果索引关联游标，支持正常续传与显式释放，限制最大页数与累计引用数，遇到无效或过期游标安全失败且不丢弃已收集引用；
+- WriteRequest（TypeId 673）/WriteResponse（TypeId 676）编解码，`WriteRequest::pair_response` 校验结果数量后把逐节点 StatusCode 与原始写入项配对；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
+- Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 66 项、JavaScript/Wasm/Wasm-GC 各 65 项测试；
+- Native 87 项、JavaScript/Wasm/Wasm-GC 各 86 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
 
 当前版本定位是 OPC UA 客户端协议基础，并不宣称已经完整支持 OPC UA。
 
 ## 后续计划
 
-1. BrowseNextResponse 解码与真实服务器分页续传，并公开 Read 响应的时间戳与诊断信息。
-2. 增加断线重连、超时和异常关闭恢复。
+1. 公开 Read 响应的时间戳与诊断信息；补齐响应 RequestHandle 与请求句柄的关联校验。
+2. 增加断线重连、连接阶段超时和异常关闭恢复。
 3. open62541 互操作测试与诊断信息。
-4. 后续里程碑再扩展 Write 和 Subscription。
+4. 后续里程碑再扩展 Subscription；加密、签名与证书安全策略属更晚路线。
 
 ## 包结构
 
@@ -100,9 +106,9 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 66/66；JavaScript、Wasm、Wasm-GC 各为 65/65。GitHub
+Native 当前为 87/87；JavaScript、Wasm、Wasm-GC 各为 86/86。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
-Ubuntu 启动受控 OPC UA 服务器验证真实节点读取。
+Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
 
 运行不依赖 socket 的握手示例：
 

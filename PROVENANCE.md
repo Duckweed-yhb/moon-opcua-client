@@ -21,7 +21,7 @@ the project's focused API while delegating Variant, DataValue, and StatusCode
 work to MoonUA. NodeId wire encoding and decoding is implemented locally to
 enforce the exact Part 6 byte lengths needed by real Session tokens, including
 TwoByte, FourByte, Numeric, and String forms. The facade deliberately exposes
-only the subset required by the current Browse and Read client milestone.
+only the subset required by the current Browse, Read, and Write client milestone.
 
 ## Specifications and behavioral references
 

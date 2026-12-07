@@ -13,11 +13,13 @@ focused service codecs without claiming complete OPC UA coverage.
 moon add Duckweed/moon-opcua-client@0.1.0
 ```
 
-Mooncakes `0.1.0` is the published protocol-core release. The live Native MVP
-described below is complete on GitHub `main` and will be included in the next
-release. The project requires `moonc` 1.0.0-rc1 or newer.
+Publish state must be verified live with `moon view Duckweed/moon-opcua-client@0.2.0`.
+The source `moon.mod` is prepared as `0.2.0`, but the Mooncakes registry currently
+publishes only `0.1.0` (released 2026-12-05). The install command above refers to the
+published version; the live Native chain described below is complete on GitHub `main`
+and has not been packaged yet. The project requires `moonc` 1.0.0-rc1 or newer.
 
-## Live controlled-server read
+## Live controlled-server read and write
 
 ```bash
 python -m pip install -r scripts/requirements-interop.txt
@@ -27,9 +29,11 @@ moon run examples/live_read --target native
 ```
 
 The Native client performs `HEL/ACK -> OpenSecureChannel -> CreateSession ->
-ActivateSession -> Browse -> Read -> CloseSession` over a real TCP connection, discovers the Temperature node under Objects/Demo, and reads
-`ns=2;s=Demo.Temperature` as the Double value `23.5`, and closes the Session
-cleanly.
+ActivateSession -> Browse -> BrowseNext -> Read -> Write -> Read back ->
+CloseSession` over a real TCP connection. It walks the Demo branch through
+continuation-point paging, discovers Temperature under Objects/Demo, reads the
+Double value `23.5` on `ns=2;s=Demo.Temperature`, writes `25.75`, reads it back to
+verify consistency, and closes the Session cleanly.
 
 ## Implemented scope
 
@@ -39,15 +43,19 @@ cleanly.
 - MoonUA-backed NodeId, Variant, and DataValue codecs;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
+- BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;
+- WriteRequest (TypeId 673) / WriteResponse (TypeId 676) codecs, with `WriteRequest::pair_response` checking result count and pairing per-node StatusCodes to the original write items;
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
+- 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 66 Native tests and 65 tests on each JS, Wasm, and Wasm-GC backend;
-- Ubuntu/Windows CI, including a controlled-server live read on Ubuntu.
+- 87 Native tests and 86 tests on each JS, Wasm, and Wasm-GC backend;
+- Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
 
-Not yet implemented: BrowseNextResponse and live paged browsing, Write, Subscription, encrypted security
-policies, reconnection, and production-grade timeout recovery. SecurityPolicy
-None is intended only for local or controlled test networks.
+Not yet implemented: Subscription, response RequestHandle correlation, read
+response timestamps/diagnostics, encrypted/signed security policies, certificates,
+reconnection, and connection-stage timeout recovery. SecurityPolicy None is
+intended only for local or controlled test networks.
 
 ## Layout
 

@@ -70,7 +70,7 @@ jobs:
         run: moon run examples/handshake --target native
 
   live-interop:
-    name: live OPC UA read (ubuntu-latest)
+    name: live OPC UA read/write (ubuntu-latest)
     runs-on: ubuntu-latest
 
     steps:
@@ -118,4 +118,6 @@ jobs:
           grep -q "Node: ns=2;s=Demo.Temperature" /tmp/live-read.log
           grep -q "Status: Good" /tmp/live-read.log
           grep -q "Value: 23.5" /tmp/live-read.log
+          grep -q "Wrote: 25.75" /tmp/live-read.log
+          grep -q "Read back: 25.75" /tmp/live-read.log
           grep -q "Session closed" /tmp/live-read.log
