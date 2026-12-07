@@ -184,19 +184,49 @@ pub enum TimeoutDisposition {
 ///|
 /// Tracks outstanding Publish cycles and applies the configured timeout
 /// disposition. Transport-independent: the host owns the socket and clock.
+
+///|
+/// One pending service request kept for either replay after reconnect or
+/// fail-back to the caller. `tag` attributes a later response back to the
+/// original request; `body` is the encoded service request preserved for
+/// re-issue.
+#derive(Eq, Debug)
+pub(all) struct RequeueEntry {
+  handle : Int64
+  tag : String
+  body : Array[Int32]
+}
+
+///|
+/// Tracks outstanding Publish cycles and applies the configured timeout
+/// disposition. Transport-independent: the host owns the socket and clock.
 pub struct PendingPublishRegistry {
   policy : PublishTimeoutPolicy
-  outstanding : Array[Int64]
+  outstanding : Array[RequeueEntry]
+  requeue : Array[RequeueEntry]
+  max_requeue : Int32
   requeued : Array[Int32]
   failed_back : Array[Int32]
 }
 
 ///|
-/// Create a registry under the given timeout policy.
+/// Create a registry under the given timeout policy. `max_requeue` bounds the
+/// ordered replay queue; it must be at least one.
 pub fn PendingPublishRegistry::new(
   policy : PublishTimeoutPolicy,
-) -> PendingPublishRegistry {
-  { policy, outstanding: [], requeued: [0], failed_back: [0], }
+  max_requeue : Int32,
+) -> Result[PendingPublishRegistry, String] {
+  if max_requeue < 1 {
+    return Err("clientcore: requeue capacity must be at least 1")
+  }
+  Ok({
+    policy,
+    outstanding: [],
+    requeue: [],
+    max_requeue,
+    requeued: [0],
+    failed_back: [0],
+  })
 }
 
 ///|
@@ -206,7 +236,7 @@ fn PendingPublishRegistry::find_outstanding(
   handle : Int64,
 ) -> Int32 {
   for i in 0..<self.outstanding.length() {
-    if self.outstanding[i] == handle {
+    if self.outstanding[i].handle == handle {
       return i
     }
   }
@@ -214,11 +244,13 @@ fn PendingPublishRegistry::find_outstanding(
 }
 
 ///|
-/// Record that a Publish cycle with the given request handle is outstanding.
-/// Rejects negative and duplicate handles.
+/// Record that a Publish cycle is outstanding, carrying its encoded request
+/// body and attribution tag. Rejects negative and duplicate handles.
 pub fn PendingPublishRegistry::mark_outstanding(
   self : PendingPublishRegistry,
   handle : Int64,
+  body : Array[Int32],
+  tag : String,
 ) -> Result[Unit, String] {
   if handle < 0L {
     return Err("clientcore: publish request handle cannot be negative")
@@ -226,7 +258,7 @@ pub fn PendingPublishRegistry::mark_outstanding(
   if self.find_outstanding(handle) >= 0 {
     return Err("clientcore: publish request handle is already outstanding")
   }
-  self.outstanding.push(handle)
+  self.outstanding.push({ handle, tag, body, })
   Ok(())
 }
 
@@ -244,6 +276,12 @@ pub fn PendingPublishRegistry::on_timeout(
   }
   match self.policy {
     PublishTimeoutPolicy::Requeue => {
+      if self.requeue.length() >= self.max_requeue {
+        return Err("clientcore: requeue queue full")
+      }
+      let entry = self.outstanding[idx]
+      ignore(self.outstanding.remove(idx))
+      self.requeue.push(entry)
       self.requeued[0] = self.requeued[0] + 1
       Ok(TimeoutDisposition::Requeued(handle))
     }
@@ -253,6 +291,36 @@ pub fn PendingPublishRegistry::on_timeout(
       Ok(TimeoutDisposition::FailedBack(handle))
     }
   }
+}
+
+///|
+/// Drain the ordered replay queue after a successful reconnect. The host
+/// re-arms each entry with a fresh request handle, re-issues it in this order,
+/// and attributes the response back through the entry tag.
+pub fn PendingPublishRegistry::take_requeue(
+  self : PendingPublishRegistry,
+) -> Array[RequeueEntry] {
+  let out : Array[RequeueEntry] = []
+  for entry in self.requeue {
+    out.push(entry)
+  }
+  while self.requeue.length() > 0 {
+    ignore(self.requeue.remove(0))
+  }
+  out
+}
+
+///|
+/// Attribution tag recorded for an outstanding handle, if present.
+pub fn PendingPublishRegistry::entry_tag(
+  self : PendingPublishRegistry,
+  handle : Int64,
+) -> String? {
+  let idx = self.find_outstanding(handle)
+  if idx < 0 {
+    return None
+  }
+  Some(self.outstanding[idx].tag)
 }
 
 ///|
@@ -273,6 +341,14 @@ pub fn PendingPublishRegistry::pending_count(
   self : PendingPublishRegistry,
 ) -> Int32 {
   self.outstanding.length()
+}
+
+///|
+/// Cycles waiting in the ordered replay queue.
+pub fn PendingPublishRegistry::requeue_pending(
+  self : PendingPublishRegistry,
+) -> Int32 {
+  self.requeue.length()
 }
 
 ///|
@@ -360,22 +436,48 @@ test "accepted batch enqueues in order across buckets" {
 }
 
 ///|
-test "requeue policy keeps the outstanding cycle after timeout" {
-  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue)
-  registry.mark_outstanding(10L).unwrap()
-  match registry.on_timeout(10L).unwrap() {
-    TimeoutDisposition::Requeued(handle) => assert_eq(handle, 10L)
-    _ => abort("expected requeued")
-  }
-  assert_eq(registry.pending_count(), 1)
-  assert_eq(registry.requeued_count(), 1)
-  assert_eq(registry.failed_back_count(), 0)
+test "requeue replay preserves order and attributes responses by tag" {
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 5).unwrap()
+  registry.mark_outstanding(10L, [1], "a").unwrap()
+  registry.mark_outstanding(20L, [2], "b").unwrap()
+  registry.mark_outstanding(30L, [3], "c").unwrap()
+  ignore(registry.on_timeout(10L).unwrap())
+  ignore(registry.on_timeout(20L).unwrap())
+  ignore(registry.on_timeout(30L).unwrap())
+  assert_eq(registry.pending_count(), 0)
+  assert_eq(registry.requeue_pending(), 3)
+  let replay = registry.take_requeue()
+  assert_eq(replay.map(fn(e) { e.tag }), ["a", "b", "c"])
+  assert_eq(replay.map(fn(e) { e.handle }), [10L, 20L, 30L])
+  assert_eq(registry.requeue_pending(), 0)
+  // The host re-arms the first entry under a fresh handle after reconnect;
+  // the response arriving on that new handle keeps the original tag.
+  let first = replay[0]
+  registry.mark_outstanding(11L, first.body, first.tag).unwrap()
+  assert_eq(registry.entry_tag(11L), Some("a"))
+  registry.complete(11L)
+  assert_eq(registry.entry_tag(11L), None)
 }
 
 ///|
-test "fail-back policy drops the cycle and counts the returned failure" {
-  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::FailBack)
-  registry.mark_outstanding(10L).unwrap()
+test "a re-armed cycle that times out again stays in the replay queue" {
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 5).unwrap()
+  registry.mark_outstanding(10L, [1], "a").unwrap()
+  ignore(registry.on_timeout(10L).unwrap())
+  let replay = registry.take_requeue()
+  registry.mark_outstanding(11L, replay[0].body, replay[0].tag).unwrap()
+  match registry.on_timeout(11L).unwrap() {
+    TimeoutDisposition::Requeued(handle) => assert_eq(handle, 11L)
+    _ => abort("expected requeued")
+  }
+  assert_eq(registry.requeued_count(), 2)
+  assert_eq(registry.requeue_pending(), 1)
+}
+
+///|
+test "fail-back drops the cycle and counts the returned failure" {
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::FailBack, 5).unwrap()
+  registry.mark_outstanding(10L, [1], "a").unwrap()
   match registry.on_timeout(10L).unwrap() {
     TimeoutDisposition::FailedBack(handle) => assert_eq(handle, 10L)
     _ => abort("expected failed back")
@@ -386,15 +488,42 @@ test "fail-back policy drops the cycle and counts the returned failure" {
 }
 
 ///|
+test "mixed requeue and fail-back dispositions are counted separately" {
+  let requeue = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 5).unwrap()
+  let back = PendingPublishRegistry::new(PublishTimeoutPolicy::FailBack, 5).unwrap()
+  requeue.mark_outstanding(10L, [1], "a").unwrap()
+  back.mark_outstanding(20L, [2], "b").unwrap()
+  ignore(requeue.on_timeout(10L).unwrap())
+  ignore(back.on_timeout(20L).unwrap())
+  assert_eq(requeue.requeued_count(), 1)
+  assert_eq(requeue.failed_back_count(), 0)
+  assert_eq(back.failed_back_count(), 1)
+  assert_eq(back.requeued_count(), 0)
+}
+
+///|
+test "requeue queue rejects overflow beyond its capacity" {
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 1).unwrap()
+  registry.mark_outstanding(10L, [1], "a").unwrap()
+  registry.mark_outstanding(20L, [2], "b").unwrap()
+  ignore(registry.on_timeout(10L).unwrap())
+  match registry.on_timeout(20L) {
+    Err(e) => assert_eq(e, "clientcore: requeue queue full")
+    Ok(_) => abort("expected requeue overflow rejection")
+  }
+  assert_eq(registry.requeue_pending(), 1)
+}
+
+///|
 test "registry rejects negative, duplicate, and unknown handles" {
-  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue)
-  match registry.mark_outstanding(-1L) {
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 5).unwrap()
+  match registry.mark_outstanding(-1L, [1], "a") {
     Err(e) =>
       assert_eq(e, "clientcore: publish request handle cannot be negative")
     Ok(_) => abort("expected negative handle rejection")
   }
-  registry.mark_outstanding(10L).unwrap()
-  match registry.mark_outstanding(10L) {
+  registry.mark_outstanding(10L, [1], "a").unwrap()
+  match registry.mark_outstanding(10L, [1], "a") {
     Err(e) =>
       assert_eq(e, "clientcore: publish request handle is already outstanding")
     Ok(_) => abort("expected duplicate handle rejection")
@@ -408,8 +537,16 @@ test "registry rejects negative, duplicate, and unknown handles" {
 
 ///|
 test "complete removes a completed cycle" {
-  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::FailBack)
-  registry.mark_outstanding(10L).unwrap()
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::FailBack, 5).unwrap()
+  registry.mark_outstanding(10L, [1], "a").unwrap()
   registry.complete(10L)
   assert_eq(registry.pending_count(), 0)
+}
+
+///|
+test "constructor rejects a requeue capacity below one" {
+  match PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 0) {
+    Err(e) => assert_eq(e, "clientcore: requeue capacity must be at least 1")
+    Ok(_) => abort("expected capacity rejection")
+  }
 }

@@ -147,17 +147,22 @@ pub fn PagedBrowseLimits::new(Int32, Int32) -> Result[Self, String]
 
 pub struct PendingPublishRegistry {
   policy : PublishTimeoutPolicy
-  outstanding : Array[Int64]
+  outstanding : Array[RequeueEntry]
+  requeue : Array[RequeueEntry]
+  max_requeue : Int32
   requeued : Array[Int32]
   failed_back : Array[Int32]
 }
 pub fn PendingPublishRegistry::complete(Self, Int64) -> Unit
+pub fn PendingPublishRegistry::entry_tag(Self, Int64) -> String?
 pub fn PendingPublishRegistry::failed_back_count(Self) -> Int32
-pub fn PendingPublishRegistry::mark_outstanding(Self, Int64) -> Result[Unit, String]
-pub fn PendingPublishRegistry::new(PublishTimeoutPolicy) -> Self
+pub fn PendingPublishRegistry::mark_outstanding(Self, Int64, Array[Int32], String) -> Result[Unit, String]
+pub fn PendingPublishRegistry::new(PublishTimeoutPolicy, Int32) -> Result[Self, String]
 pub fn PendingPublishRegistry::on_timeout(Self, Int64) -> Result[TimeoutDisposition, String]
 pub fn PendingPublishRegistry::pending_count(Self) -> Int32
+pub fn PendingPublishRegistry::requeue_pending(Self) -> Int32
 pub fn PendingPublishRegistry::requeued_count(Self) -> Int32
+pub fn PendingPublishRegistry::take_requeue(Self) -> Array[RequeueEntry]
 
 #derive(Eq, @debug.Debug)
 pub enum PublishTimeoutPolicy {
@@ -207,6 +212,13 @@ pub(all) struct ReconnectPolicy {
   backoff_factor : Double
 }
 pub fn ReconnectPolicy::new(Int32, Int64, Int64, Double) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RequeueEntry {
+  handle : Int64
+  tag : String
+  body : Array[Int32]
+}
 
 #derive(Eq, @debug.Debug)
 pub enum RetryDecision {
