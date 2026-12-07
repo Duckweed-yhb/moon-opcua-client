@@ -1,14 +1,10 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
 - 新增 BrowseResponse、ReferenceDescription、ExpandedNodeId、QualifiedName 与 LocalizedText 解码。
 - 真实服务器示例从 Objects 浏览 Demo 和 Temperature 后再 Read；CI 验证 Browse→Read→CloseSession。
 - 四后端测试更新为 Native 64/64，其余各 63/63。
-
-本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
-
-## [Unreleased]
 
 - 增加 Windows/Linux Native TCP 传输、UA-TCP 完整帧读写与真实服务器握手示例。
 - 完成 CreateSessionResponse 解码、会话状态机接入和通用 MSG 请求关联。

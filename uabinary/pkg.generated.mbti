@@ -10,6 +10,8 @@ pub fn boolean_variant(Bool) -> Variant
 
 pub fn decode_data_value(Array[Int32], Int32) -> Result[(DataValue, Int32), String]
 
+pub fn decode_expanded_node_id(Array[Int32], Int32) -> Result[(ExpandedNodeId, Int32), String]
+
 pub fn decode_node_id(Array[Int32], Int32) -> Result[(NodeId, Int32), String]
 
 pub fn decode_variant(Array[Int32], Int32) -> Result[(Variant, Int32), String]
@@ -33,6 +35,13 @@ pub fn string_node_id(Int32, String) -> Result[NodeId, String]
 pub(all) struct DataValue {
   value : Variant?
   status_code : Int64?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExpandedNodeId {
+  node_id : NodeId
+  namespace_uri : String?
+  server_index : Int64?
 }
 
 #derive(Eq, @debug.Debug)

@@ -9,6 +9,8 @@ import {
 // Values
 pub fn decode_activate_session_response(Array[Int32], Int32) -> Result[(ActivateSessionResponse, Int32), String]
 
+pub fn decode_browse_response(Array[Int32], Int32) -> Result[(BrowseResponse, Int32), String]
+
 pub fn decode_close_session_response(Array[Int32], Int32) -> Result[(CloseSessionResponse, Int32), String]
 
 pub fn decode_create_session_response(Array[Int32], Int32) -> Result[(CreateSessionResponse, Int32), String]
@@ -107,6 +109,19 @@ pub(all) struct BrowseRequest {
 pub fn BrowseRequest::default_view(RequestHeader, Int64, Array[BrowseDescription]) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
+pub(all) struct BrowseResponse {
+  response_header : ResponseHeader
+  results : Array[BrowseResult]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowseResult {
+  status_code : Int64
+  continuation_point : Array[Int32]?
+  references : Array[ReferenceDescription]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct ChannelSecurityToken {
   channel_id : Int64
   token_id : Int64
@@ -147,6 +162,12 @@ pub(all) struct CreateSessionResponse {
   revised_session_timeout : Double
   server_nonce : Array[Int32]
   max_request_message_size : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LocalizedText {
+  locale : String?
+  text : String?
 }
 
 #derive(Eq, @debug.Debug)
@@ -210,6 +231,17 @@ pub(all) struct ReadValueId {
   attribute_id : Int64
   index_range : String
   data_encoding : QualifiedName
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReferenceDescription {
+  reference_type_id : @uabinary.NodeId
+  is_forward : Bool
+  node_id : @uabinary.ExpandedNodeId
+  browse_name : QualifiedName
+  display_name : LocalizedText
+  node_class : Int64
+  type_definition : @uabinary.ExpandedNodeId
 }
 
 #derive(Eq, @debug.Debug)
