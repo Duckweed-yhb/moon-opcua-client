@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- BrowseResponse 新增带原结果索引的 continuation point 提取，为 BrowseNext 请求关联打下边界清晰的基础。
 - 新增 BrowseResponse、ReferenceDescription、ExpandedNodeId、QualifiedName 与 LocalizedText 解码。
 - 真实服务器示例从 Objects 浏览 Demo 和 Temperature 后再 Read；CI 验证 Browse→Read→CloseSession。
 - 四后端测试更新为 Native 64/64，其余各 63/63。

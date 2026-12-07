@@ -71,6 +71,23 @@ pub(all) struct BrowseResponse {
 }
 
 ///|
+/// Return continuation points with their result index. Keeping the index is
+/// required because BrowseNext responses must be paired with the original
+/// BrowseDescription rather than treated as an unordered token bag.
+pub fn BrowseResponse::pending_continuations(
+  self : BrowseResponse,
+) -> Array[(Int32, Array[Int32])] {
+  let out : Array[(Int32, Array[Int32])] = []
+  for i in 0..<self.results.length() {
+    match self.results[i].continuation_point {
+      Some(bytes) if !bytes.is_empty() => out.push((i, bytes.copy()))
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
 /// Build a request against the default server view.
 pub fn BrowseRequest::default_view(
   request_header : RequestHeader,
@@ -499,4 +516,24 @@ test "BrowseResponse rejects a wrong service and malformed Boolean" {
     read_browse_bool([2], 0),
     Err("services: Browse Boolean must be 0 or 1"),
   )
+}
+
+///|
+test "BrowseResponse preserves indexed continuation points for BrowseNext" {
+  let header : ResponseHeader = {
+    timestamp: 0L,
+    request_handle: 1L,
+    service_result: 0L,
+  }
+  let response : BrowseResponse = {
+    response_header: header,
+    results: [
+      { status_code: 0L, continuation_point: None, references: [], },
+      { status_code: 0L, continuation_point: Some([1, 2, 3]), references: [], },
+    ],
+  }
+  let pending = response.pending_continuations()
+  assert_eq(pending.length(), 1)
+  assert_eq(pending[0].0, 1)
+  assert_eq(pending[0].1, [1, 2, 3])
 }
