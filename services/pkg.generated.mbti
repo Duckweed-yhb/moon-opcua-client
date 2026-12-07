@@ -15,11 +15,19 @@ pub fn decode_browse_response(Array[Int32], Int32) -> Result[(BrowseResponse, In
 
 pub fn decode_close_session_response(Array[Int32], Int32) -> Result[(CloseSessionResponse, Int32), String]
 
+pub fn decode_create_monitored_items_response(Array[Int32], Int32) -> Result[(CreateMonitoredItemsResponse, Int32), String]
+
 pub fn decode_create_session_response(Array[Int32], Int32) -> Result[(CreateSessionResponse, Int32), String]
+
+pub fn decode_create_subscription_response(Array[Int32], Int32) -> Result[(CreateSubscriptionResponse, Int32), String]
+
+pub fn decode_delete_subscriptions_response(Array[Int32], Int32) -> Result[(DeleteSubscriptionsResponse, Int32), String]
 
 pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
 
 pub fn decode_open_secure_channel_response(Array[Int32], Int32) -> Result[(OpenSecureChannelResponse, Int32), String]
+
+pub fn decode_publish_response(Array[Int32], Int32) -> Result[(PublishResponse, Int32), String]
 
 pub fn decode_read_response(Array[Int32], Int32) -> Result[(ReadResponse, Int32), String]
 
@@ -41,11 +49,27 @@ pub fn encode_close_session_request(CloseSessionRequest) -> Array[Int32]
 
 pub fn encode_close_session_response(CloseSessionResponse) -> Array[Int32]
 
+pub fn encode_create_monitored_items_request(CreateMonitoredItemsRequest) -> Array[Int32]
+
+pub fn encode_create_monitored_items_response(CreateMonitoredItemsResponse) -> Array[Int32]
+
 pub fn encode_create_session_request(CreateSessionRequest) -> Array[Int32]
+
+pub fn encode_create_subscription_request(CreateSubscriptionRequest) -> Array[Int32]
+
+pub fn encode_create_subscription_response(CreateSubscriptionResponse) -> Array[Int32]
+
+pub fn encode_delete_subscriptions_request(DeleteSubscriptionsRequest) -> Array[Int32]
+
+pub fn encode_delete_subscriptions_response(DeleteSubscriptionsResponse) -> Array[Int32]
 
 pub fn encode_open_secure_channel_request(OpenSecureChannelRequest) -> Array[Int32]
 
 pub fn encode_open_secure_channel_response(OpenSecureChannelResponse) -> Array[Int32]
+
+pub fn encode_publish_request(PublishRequest) -> Array[Int32]
+
+pub fn encode_publish_response(PublishResponse) -> Array[Int32]
 
 pub fn encode_read_request(ReadRequest) -> Array[Int32]
 
@@ -169,6 +193,22 @@ pub(all) struct CloseSessionResponse {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct CreateMonitoredItemsRequest {
+  request_header : RequestHeader
+  subscription_id : Int64
+  timestamps_to_return : TimestampsToReturn
+  items : Array[MonitoredItem]
+}
+pub fn CreateMonitoredItemsRequest::new(RequestHeader, Int64, TimestampsToReturn, Array[MonitoredItem]) -> Result[Self, String]
+pub fn CreateMonitoredItemsRequest::pair_response(Self, CreateMonitoredItemsResponse) -> Result[Array[MonitoredItemResult], String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CreateMonitoredItemsResponse {
+  response_header : ResponseHeader
+  results : Array[MonitoredItemResult]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct CreateSessionRequest {
   request_header : RequestHeader
   client_description : ApplicationDescription
@@ -193,6 +233,46 @@ pub(all) struct CreateSessionResponse {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct CreateSubscriptionRequest {
+  request_header : RequestHeader
+  requested_publishing_interval : Double
+  requested_lifetime_count : Int64
+  requested_max_keep_alive_count : Int64
+  max_notifications_per_publish : Int64
+  publishing_enabled : Bool
+  priority : Int32
+}
+pub fn CreateSubscriptionRequest::new(RequestHeader, Double, Int64, Int64, Int64, Bool, Int32) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CreateSubscriptionResponse {
+  response_header : ResponseHeader
+  subscription_id : Int64
+  revised_publishing_interval : Double
+  revised_lifetime_count : Int64
+  revised_max_keep_alive_count : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DataChangeNotification {
+  sequence_number : Int64
+  items : Array[MonitoredItemNotification]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DeleteSubscriptionsRequest {
+  request_header : RequestHeader
+  subscription_ids : Array[Int64]
+}
+pub fn DeleteSubscriptionsRequest::new(RequestHeader, Array[Int64]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DeleteSubscriptionsResponse {
+  response_header : ResponseHeader
+  results : Array[Int64]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct LocalizedText {
   locale : String?
   text : String?
@@ -203,6 +283,29 @@ pub enum MessageSecurityMode {
   None
   Sign
   SignAndEncrypt
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MonitoredItem {
+  client_handle : Int64
+  node_id : @uabinary.NodeId
+  sampling_interval : Double
+  queue_size : Int64
+  discard_oldest : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MonitoredItemNotification {
+  client_handle : Int64
+  value : @uabinary.DataValue
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MonitoredItemResult {
+  status_code : Int64
+  monitored_item_id : Int64
+  revised_sampling_interval : Double
+  revised_queue_size : Int64
 }
 
 #derive(Eq, @debug.Debug)
@@ -223,6 +326,23 @@ pub(all) struct OpenSecureChannelResponse {
   security_token : ChannelSecurityToken
   server_nonce : Array[Int32]
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PublishRequest {
+  request_header : RequestHeader
+  acknowledgements : Array[SubscriptionAcknowledgement]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PublishResponse {
+  response_header : ResponseHeader
+  subscription_id : Int64
+  available_sequence_numbers : Array[Int64]
+  more_notifications : Bool
+  notification : DataChangeNotification
+  results : Array[Int64]
+}
+pub fn PublishResponse::matches_subscription(Self, Int64) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct QualifiedName {
@@ -294,6 +414,12 @@ pub(all) struct ResponseHeader {
 pub enum SecurityTokenRequestType {
   Issue
   Renew
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SubscriptionAcknowledgement {
+  subscription_id : Int64
+  sequence_number : Int64
 }
 
 #derive(Eq, @debug.Debug)
