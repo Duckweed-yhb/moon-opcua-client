@@ -14,6 +14,26 @@ import {
 // Errors
 
 // Types and methods
+pub struct BrowsePaginator {
+  limits : PagedBrowseLimits
+  pages : Array[Int32]
+  pending : Array[Array[Int32]]
+  references : Array[@services.ReferenceDescription]
+  released : Array[Bool]
+  failed : Array[String?]
+}
+pub fn BrowsePaginator::accept_next(Self, @services.BrowseNextResponse) -> Result[Unit, String]
+pub fn BrowsePaginator::begin_browse(Self, @services.BrowseResponse) -> Result[Unit, String]
+pub fn BrowsePaginator::error(Self) -> String?
+pub fn BrowsePaginator::has_more(Self) -> Bool
+pub fn BrowsePaginator::new(PagedBrowseLimits) -> Self
+pub fn BrowsePaginator::next_continuation(Self, @services.RequestHeader) -> Result[@services.BrowseNextRequest, String]
+pub fn BrowsePaginator::pages_used(Self) -> Int32
+pub fn BrowsePaginator::pending_count(Self) -> Int32
+pub fn BrowsePaginator::reference_count(Self) -> Int32
+pub fn BrowsePaginator::references(Self) -> Array[@services.ReferenceDescription]
+pub fn BrowsePaginator::release_request(Self, @services.RequestHeader) -> Result[@services.BrowseNextRequest, String]
+
 pub struct ClientHandshake {
   phase : Array[HandshakePhase]
   endpoint_url : String
@@ -62,6 +82,13 @@ pub enum HandshakePhase {
   ChannelOpen
   Failed
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PagedBrowseLimits {
+  max_pages : Int32
+  max_references : Int32
+}
+pub fn PagedBrowseLimits::new(Int32, Int32) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
 pub enum SessionPhase {
