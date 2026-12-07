@@ -16,7 +16,8 @@ import {
 // Types and methods
 pub struct BoundedNotificationQueue {
   limits : NotificationLimits
-  buffer : Array[@services.MonitoredItemNotification]
+  handles : Array[Int64]
+  buckets : Array[Array[@services.MonitoredItemNotification]]
   dropped_oldest : Array[Int32]
 }
 pub fn BoundedNotificationQueue::accept_batch(Self, Array[@services.MonitoredItemNotification]) -> Result[Int32, String]
@@ -98,6 +99,14 @@ pub enum HandshakePhase {
 }
 
 #derive(Eq, @debug.Debug)
+pub enum LivenessOutcome {
+  Healthy
+  ReconnectScheduled(Int64)
+  ReconnectExhausted(String)
+  ReconnectCancelled(String)
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct NotificationLimits {
   max_queue_size : Int32
   max_notifications_per_publish : Int32
@@ -135,6 +144,26 @@ pub(all) struct PagedBrowseLimits {
   max_references : Int32
 }
 pub fn PagedBrowseLimits::new(Int32, Int32) -> Result[Self, String]
+
+pub struct PendingPublishRegistry {
+  policy : PublishTimeoutPolicy
+  outstanding : Array[Int64]
+  requeued : Array[Int32]
+  failed_back : Array[Int32]
+}
+pub fn PendingPublishRegistry::complete(Self, Int64) -> Unit
+pub fn PendingPublishRegistry::failed_back_count(Self) -> Int32
+pub fn PendingPublishRegistry::mark_outstanding(Self, Int64) -> Result[Unit, String]
+pub fn PendingPublishRegistry::new(PublishTimeoutPolicy) -> Self
+pub fn PendingPublishRegistry::on_timeout(Self, Int64) -> Result[TimeoutDisposition, String]
+pub fn PendingPublishRegistry::pending_count(Self) -> Int32
+pub fn PendingPublishRegistry::requeued_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub enum PublishTimeoutPolicy {
+  Requeue
+  FailBack
+}
 
 #derive(Eq, @debug.Debug)
 pub enum QueuePush {
@@ -196,6 +225,28 @@ pub enum SessionPhase {
   ClosePending
   Closed
   Failed
+}
+
+pub struct SubscriptionLiveness {
+  tracker : NotificationTracker
+  planner : ReconnectPlanner
+}
+pub fn SubscriptionLiveness::attempts_used(Self) -> Int32
+pub fn SubscriptionLiveness::can_issue_request(Self) -> Bool
+pub fn SubscriptionLiveness::cancel(Self, String) -> Unit
+pub fn SubscriptionLiveness::error(Self) -> String?
+pub fn SubscriptionLiveness::new(NotificationTracker, ReconnectPlanner) -> Self
+pub fn SubscriptionLiveness::next_backoff_ms(Self) -> Int64
+pub fn SubscriptionLiveness::note_activity(Self, Int64) -> Unit
+pub fn SubscriptionLiveness::phase(Self) -> ReconnectPhase
+pub fn SubscriptionLiveness::poll(Self, Int64) -> LivenessOutcome
+pub fn SubscriptionLiveness::record_notification(Self, Int64, Int64) -> Result[NotifyOutcome, String]
+pub fn SubscriptionLiveness::recovered(Self, Int64) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub enum TimeoutDisposition {
+  Requeued(Int64)
+  FailedBack(Int64)
 }
 
 // Type aliases
