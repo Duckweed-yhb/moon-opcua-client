@@ -158,6 +158,7 @@ pub fn PendingPublishRegistry::entry_tag(Self, Int64) -> String?
 pub fn PendingPublishRegistry::failed_back_count(Self) -> Int32
 pub fn PendingPublishRegistry::mark_outstanding(Self, Int64, Array[Int32], String) -> Result[Unit, String]
 pub fn PendingPublishRegistry::new(PublishTimeoutPolicy, Int32) -> Result[Self, String]
+pub fn PendingPublishRegistry::new_requeue(Int32) -> Result[Self, String]
 pub fn PendingPublishRegistry::on_timeout(Self, Int64) -> Result[TimeoutDisposition, String]
 pub fn PendingPublishRegistry::pending_count(Self) -> Int32
 pub fn PendingPublishRegistry::requeue_pending(Self) -> Int32

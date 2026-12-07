@@ -1,0 +1,12 @@
+///| Publish requeue -> reconnect -> ordered replay acceptance example.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/transport",
+  "Duckweed/moon-opcua-client/uabinary",
+}

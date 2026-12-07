@@ -230,6 +230,16 @@ pub fn PendingPublishRegistry::new(
 }
 
 ///|
+/// Create a registry under the `Requeue` policy with the given replay queue
+/// bound. Kept as a host-side factory so callers do not have to construct the
+/// policy enum across the package boundary.
+pub fn PendingPublishRegistry::new_requeue(
+  max_requeue : Int32,
+) -> Result[PendingPublishRegistry, String] {
+  PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, max_requeue)
+}
+
+///|
 /// Index of an outstanding handle, or -1 when absent.
 fn PendingPublishRegistry::find_outstanding(
   self : PendingPublishRegistry,
@@ -457,6 +467,22 @@ test "requeue replay preserves order and attributes responses by tag" {
   assert_eq(registry.entry_tag(11L), Some("a"))
   registry.complete(11L)
   assert_eq(registry.entry_tag(11L), None)
+}
+
+///|
+test "new_requeue factory builds a Requeue registry and keeps capacity bound" {
+  let registry = PendingPublishRegistry::new_requeue(3).unwrap()
+  registry.mark_outstanding(7L, [9], "x").unwrap()
+  match registry.on_timeout(7L).unwrap() {
+    TimeoutDisposition::Requeued(handle) => assert_eq(handle, 7L)
+    _ => abort("expected requeued")
+  }
+  assert_eq(registry.requeued_count(), 1)
+  let below_one_err = match PendingPublishRegistry::new_requeue(0) {
+    Err(_) => true
+    Ok(_) => false
+  }
+  assert_eq(below_one_err, true)
 }
 
 ///|
