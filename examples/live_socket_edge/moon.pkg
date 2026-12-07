@@ -1,0 +1,10 @@
+///| Socket early-close and connect-deadline edge probe against a local stub.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "Duckweed/moon-opcua-client/transport",
+}

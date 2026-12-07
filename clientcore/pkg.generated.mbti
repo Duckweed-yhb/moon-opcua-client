@@ -14,6 +14,18 @@ import {
 // Errors
 
 // Types and methods
+pub struct BoundedNotificationQueue {
+  limits : NotificationLimits
+  buffer : Array[@services.MonitoredItemNotification]
+  dropped_oldest : Array[Int32]
+}
+pub fn BoundedNotificationQueue::accept_batch(Self, Array[@services.MonitoredItemNotification]) -> Result[Int32, String]
+pub fn BoundedNotificationQueue::drain(Self) -> Array[@services.MonitoredItemNotification]
+pub fn BoundedNotificationQueue::dropped_oldest(Self) -> Int32
+pub fn BoundedNotificationQueue::enqueue(Self, @services.MonitoredItemNotification) -> QueuePush
+pub fn BoundedNotificationQueue::new(NotificationLimits) -> Self
+pub fn BoundedNotificationQueue::pending_count(Self) -> Int32
+
 pub struct BrowsePaginator {
   limits : PagedBrowseLimits
   pages : Array[Int32]
@@ -85,6 +97,13 @@ pub enum HandshakePhase {
   Failed
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct NotificationLimits {
+  max_queue_size : Int32
+  max_notifications_per_publish : Int32
+}
+pub fn NotificationLimits::new(Int32, Int32) -> Result[Self, String]
+
 pub struct NotificationTracker {
   subscription_id : Int64
   last_sequence : Array[Int64?]
@@ -116,6 +135,12 @@ pub(all) struct PagedBrowseLimits {
   max_references : Int32
 }
 pub fn PagedBrowseLimits::new(Int32, Int32) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub enum QueuePush {
+  Enqueued
+  DroppedOldest(Int32)
+}
 
 #derive(Eq, @debug.Debug)
 pub enum ReconnectPhase {
