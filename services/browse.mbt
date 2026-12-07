@@ -267,7 +267,7 @@ pub fn decode_browse_response(
 }
 
 ///|
-/// Decode TypeId 531 and the BrowseNextResult list. Results keep the order of
+/// Decode TypeId 536 and the BrowseNextResult list. Results keep the order of
 /// the continuation points supplied in the BrowseNextRequest.
 pub fn decode_browse_next_response(
   data : Array[Int32],
@@ -277,8 +277,8 @@ pub fn decode_browse_next_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if type_id != @uabinary.numeric_node_id(0, 531L).unwrap() {
-    return Err("services: expected BrowseNextResponse binary TypeId 531")
+  if type_id != @uabinary.numeric_node_id(0, 536L).unwrap() {
+    return Err("services: expected BrowseNextResponse binary TypeId 536")
   }
   let (response_header, p2) = match decode_response_header(data, p1) {
     Err(e) => return Err(e)
@@ -301,7 +301,7 @@ pub fn decode_browse_next_response(
 
 ///|
 /// Shared BrowseResult list decoder for BrowseResponse (530) and
-/// BrowseNextResponse (531). Enforces per-list and per-result reference caps.
+/// BrowseNextResponse (536). Enforces per-list and per-result reference caps.
 fn decode_browse_result_array(
   data : Array[Int32],
   start : Int32,
@@ -708,7 +708,7 @@ fn browse_next_reference_wire() -> Array[Int32] {
 ///|
 test "BrowseNextResponse decodes continued references and indexed CP" {
   let wire = @uabinary.encode_node_id(
-    @uabinary.numeric_node_id(0, 531L).unwrap(),
+    @uabinary.numeric_node_id(0, 536L).unwrap(),
   )
   wire.append(
     encode_response_header({
@@ -740,7 +740,7 @@ test "BrowseNextResponse rejects another service TypeId" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 530L).unwrap()),
       0,
     ),
-    Err("services: expected BrowseNextResponse binary TypeId 531"),
+    Err("services: expected BrowseNextResponse binary TypeId 536"),
   )
 }
 
@@ -748,7 +748,7 @@ test "BrowseNextResponse rejects another service TypeId" {
 test "BrowseNextResponse rejects truncated result list and oversized counts" {
   // TypeId + header only: the results length UInt32 is missing.
   let header_only = @uabinary.encode_node_id(
-    @uabinary.numeric_node_id(0, 531L).unwrap(),
+    @uabinary.numeric_node_id(0, 536L).unwrap(),
   )
   header_only.append(
     encode_response_header({
@@ -782,7 +782,7 @@ test "BrowseNextResponse rejects truncated result list and oversized counts" {
 ///|
 test "BrowseNextResponse rejects an oversized continuation point" {
   let wire = @uabinary.encode_node_id(
-    @uabinary.numeric_node_id(0, 531L).unwrap(),
+    @uabinary.numeric_node_id(0, 536L).unwrap(),
   )
   wire.append(
     encode_response_header({

@@ -155,11 +155,22 @@ fn run_connected(
     Some(value) => value
   }
 
-  let demo_header = match session.active_request_header(5L, 10_000L) {
+  // Walk the Demo branch through the paged Browse planner. The controlled
+  // server splits references per page, so this exercises Browse ->
+  // BrowseNext rounds over the real transport before reading the variable.
+  let limits = match @clientcore.PagedBrowseLimits::new(4, 100) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let paginator = @clientcore.BrowsePaginator::new(limits)
+
+  let mut handle : Int64 = 5L
+  let demo_header = match session.active_request_header(handle, 10_000L) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
-  let demo_browse = @services.BrowseRequest::default_view(demo_header, 0L, [
+  handle = handle + 1L
+  let demo_browse = @services.BrowseRequest::default_view(demo_header, 2L, [
     @services.forward_browse(demo),
   ]).unwrap()
   let demo_body = match
@@ -172,14 +183,90 @@ fn run_connected(
     Err(e) => return Err(e)
     Ok(v) => v
   }
-  if demo_end != demo_body.length() ||
-    demo_response.response_header.service_result != 0L ||
-    demo_response.results.length() != 1 ||
-    demo_response.results[0].status_code != 0L {
-    return Err("live-read: Demo Browse failed")
+  if demo_end != demo_body.length() {
+    return Err("live-read: trailing BrowseResponse bytes")
   }
+  match paginator.begin_browse(demo_response) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+
+  while paginator.has_more() && paginator.error() == None {
+    let next_header = match session.active_request_header(handle, 10_000L) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    handle = handle + 1L
+    let next_request = match paginator.next_continuation(next_header) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    let next_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_browse_next_request(next_request),
+      ) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    let (next_response, next_end) = match
+      @services.decode_browse_next_response(next_body, 0) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    if next_end != next_body.length() {
+      return Err("live-read: trailing BrowseNextResponse bytes")
+    }
+    match paginator.accept_next(next_response) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
+  }
+  match paginator.error() {
+    Some(reason) => return Err("live-read: paged browse failed: " + reason)
+    None => ()
+  }
+  // Release any leftover server cursors before leaving the browse walk.
+  if paginator.pending_count() > 0 {
+    let rel_header = match session.active_request_header(handle, 10_000L) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    handle = handle + 1L
+    let rel_request = match paginator.release_request(rel_header) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    let rel_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_browse_next_request(rel_request),
+      ) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    let (rel_response, rel_end) = match
+      @services.decode_browse_next_response(rel_body, 0) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    if rel_end != rel_body.length() {
+      return Err("live-read: trailing BrowseNext release response bytes")
+    }
+    ignore(rel_response)
+  }
+
+  println(
+    "Paged browse: " +
+    paginator.reference_count().to_string() +
+    " references across " +
+    paginator.pages_used().to_string() +
+    " Browse round(s)",
+  )
   let mut temperature_node : @uabinary.NodeId? = None
-  for reference in demo_response.results[0].references {
+  for reference in paginator.references() {
     if reference.browse_name.name == "Temperature" {
       temperature_node = Some(reference.node_id.node_id)
     }
@@ -190,10 +277,11 @@ fn run_connected(
   }
   println("Browsed: Objects/Demo/Temperature")
 
-  let read_header = match session.active_request_header(6L, 10_000L) {
+  let read_header = match session.active_request_header(handle, 10_000L) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
+  handle = handle + 1L
   let read = @services.ReadRequest::new(
     read_header,
     0.0,
@@ -229,7 +317,7 @@ fn run_connected(
   println("Status: Good")
   println("Value: " + value.to_string())
 
-  let close = match session.begin_close(7L, 10_000L, true) {
+  let close = match session.begin_close(handle, 10_000L, true) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
