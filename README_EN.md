@@ -66,12 +66,24 @@ and Session rebuild the host assigns a fresh handle and request header,
 re-encodes the retained body, re-arms the deadline, and attributes the
 response back through the ownership tag to the original timed-out request.
 
+`moon run examples/live_crosscheck --target native` runs the same
+Browse → Read → Write → Read-back → CloseSession closed loop against a second,
+independent implementation stack: node-opcua 2.191.0 (`scripts/node-opcua/`,
+server at `opc.tcp://127.0.0.1:4841` by default). `moon run
+examples/live_badcode --target native`, driven by
+`scripts/run_read_write_badcode_harness.py`, reproduces three real bad
+StatusCodes on the controlled asyncua server: BadNodeIdUnknown `0x80340000`
+for a missing node (session remains reusable), BadUserAccessDenied
+`0x801F0000` for a read-only write with per-node results kept in order, and
+BadSubscriptionIdInvalid `0x80280000` for an unknown subscription id, with the
+bad code preserved in the result array.
+
 ## Implemented scope
 
 - bounded UA-TCP framing and Secure Conversation chunk reassembly;
 - HEL/ACK/ERR plus OPN/MSG/CLO message handling;
 - independent SequenceNumber and RequestId correlation;
-- MoonUA-backed NodeId, Variant, and DataValue codecs;
+- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and TwoByte / FourByte / Numeric / String compact encodings; MoonUA-backed Variant and DataValue codecs;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
 - BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;
@@ -87,8 +99,8 @@ response back through the ownership tag to the original timed-out request.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 126 Native tests and 125 tests on each JS, Wasm, and Wasm-GC backend;
-- Ubuntu/Windows CI, including a controlled-server live browse, read, write, and close on Ubuntu.
+- 127 Native tests and 126 tests on each JS, Wasm, and Wasm-GC backend;
+- Ubuntu/Windows CI; the `live-interop` job runs six serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, and KeepAlive liveness.
 
 ### Known boundary (caller precondition violation)
 
@@ -100,17 +112,19 @@ truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
 rejected explicitly by the decoders.
 
 Planned milestones (response RequestHandle correlation, read timestamp/diagnostic
-exposure, Event/StatusChange notifications and acknowledgement closure, a second
-implementation cross-check, endpoint discovery) are listed in
+exposure, Event/StatusChange notifications and acknowledgement closure, an
+open62541 third-implementation cross-check, endpoint discovery) are listed in
 [CONFORMANCE.md](CONFORMANCE.md) §8; permanent non-goals (full SDK, PubSub,
 Companion Specifications, CTT certification, signed/encrypted channels) are in
 §9. SecurityPolicy None with anonymous identity is intended only for local or
 controlled development/test networks, not as a production security deployment.
 
-Second-implementation status: open62541 was not executed this round (no docker,
-cmake, or MSVC `cl` on this machine); node-opcua (npm) is the preferred next
-independent implementation to try, but it has not been installed or run yet.
-The asyncua 1.1.8 controlled-server chain remains reproducible.
+Second-implementation status: node-opcua 2.191.0 was installed and executed
+this round as an independent implementation stack; the MoonBit client ran
+Browse → Read → Write → Read-back → CloseSession against it (`live_crosscheck`).
+open62541 was not executed (no docker, cmake, or MSVC `cl` on this machine) and
+remains a future third-implementation cross-check. The asyncua 1.1.8
+controlled-server chain remains reproducible.
 
 ### Outstanding-flag note (`one service request is already outstanding`)
 
@@ -143,7 +157,10 @@ once; the reconnect planner records it as one failure and retries.
 - `examples/live_handshake/`: live HEL/ACK/OPN diagnostics;
 - `examples/live_liveness/`: KeepAlive idle timeout triggering backoff reconnect, subscription and monitored-item rebuild, and resumed delivery;
 - `examples/live_requeue/`: timed-out request queued for replay; after reconnect a fresh handle/header are assigned, the body is re-encoded, the deadline re-armed, and the response attributed by tag;
-- `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe.
+- `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe;
+- `examples/live_crosscheck/`: Browse/Read/Write/read-back/close closed loop against the node-opcua second independent implementation server;
+- `examples/live_badcode/`: real-link rejection paths for three bad StatusCodes (unknown node, read-only node, unknown subscription id);
+- `scripts/node-opcua/`: node-opcua local oracle server script and reproducible `package.json` (`node_modules/` is not committed).
 
 ## Development
 

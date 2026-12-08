@@ -54,6 +54,15 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 分配新句柄与新请求头、用原始 body 重编码、重新武装 deadline，响应按归属标签
 命中并取回原本超时的那条结果。
 
+`moon run examples/live_crosscheck --target native` 对第二套独立实现栈 node-opcua
+2.191.0（`scripts/node-opcua/`，服务器默认 `opc.tcp://127.0.0.1:4841`）跑同一套
+Browse → Read → Write → 回读 → CloseSession 闭环；`moon run
+examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_harness.py`
+在受控 asyncua 服务器上复现三类真实坏码：读取不存在节点返回 BadNodeIdUnknown
+`0x80340000` 且会话可继续复用，写入只读变量返回 BadUserAccessDenied `0x801F0000`
+且逐节点结果保序，删除未知 subscription id 返回 BadSubscriptionIdInvalid
+`0x80280000` 且坏码保留在结果数组。
+
 仓库目前实现了可连接真实 OPC UA 服务器的 Native 网络客户端，以及可跨后端测试的协议核心：
 
 - UA-TCP 8 字节公共消息头，以及 `HEL`、`ACK`、`ERR` 消息编解码；
@@ -61,7 +70,7 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 - 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
 - 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
-- 基于 MoonUA 的 NodeId、标量 Variant 和 DataValue 编解码；
+- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；标量 Variant 和 DataValue 基于 MoonUA 编解码；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
 - 完整终块 `OPN`、`MSG`、`CLO` Secure Conversation 封装；
@@ -83,8 +92,8 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 126 项、JavaScript/Wasm/Wasm-GC 各 125 项测试；
-- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试。
+- Native 127 项、JavaScript/Wasm/Wasm-GC 各 126 项测试；
+- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
 
@@ -125,7 +134,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 ## 边界与后续
 
-后续候选里程碑（响应 RequestHandle 关联校验、Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、第二实现交叉验证、端点发现）见
+后续候选里程碑（响应 RequestHandle 关联校验、Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、open62541 第三套实现交叉验证、端点发现）见
 [CONFORMANCE.md](CONFORMANCE.md) 第 8 节；永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节。
 当前版本只跑 `SecurityPolicy None` + 匿名身份，该配置仅限本地与受控开发测试网络，不是生产安全方案。
 
@@ -145,7 +154,10 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 - `examples/live_subscription_lifecycle/`：订阅创建、监控项、DataChange 与删除生命周期编排；
 - `examples/live_liveness/`：KeepAlive 空闲超时触发退避重连、重建订阅与监控项并确认恢复；
 - `examples/live_requeue/`：超时请求入重排队列，断线重连后分配新句柄、重编码、重新武装 deadline 并按标签归属回放；
-- `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针。
+- `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针；
+- `examples/live_crosscheck/`：对 node-opcua 第二套独立实现服务器的 Browse/Read/Write/回读/关闭闭环；
+- `examples/live_badcode/`：真实链路三类坏 StatusCode（未知节点、只读节点、未知订阅 id）拒绝路径；
+- `scripts/node-opcua/`：node-opcua 本地 oracle 服务器脚本与复现 `package.json`（`node_modules/` 不入库）。
 
 ## 永久非目标
 
@@ -183,9 +195,11 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 126/126；JavaScript、Wasm、Wasm-GC 各为 125/125。GitHub
-Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试，并在
-Ubuntu 启动受控 OPC UA 服务器验证真实节点浏览、读取、回写与关闭。
+Native 当前为 127/127；JavaScript、Wasm、Wasm-GC 各为 126/126。GitHub
+Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
+job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
+重放、订阅生命周期、坏码拒绝与 KeepAlive 存活六条链路（该 job 尚未在 GitHub
+runner 实跑，本机按 CI 等价命令复跑通过）。
 
 socket 边界用例由本地桩服务端编排：
 
@@ -202,6 +216,7 @@ python scripts/run_socket_edge_harness.py
 python scripts/run_reconnect_harness.py
 python scripts/run_liveness_harness.py
 python scripts/run_requeue_harness.py
+python scripts/run_read_write_badcode_harness.py
 ```
 
 `run_liveness_harness.py` 先建立基线 DataChange，终止受控服务器使空闲窗口
@@ -209,6 +224,10 @@ python scripts/run_requeue_harness.py
 `run_requeue_harness.py` 先完成基线读取，终止受控服务器使在途探测在断开的链路上
 失败并入重排队列，再恢复实例，断言客户端重连重建后取出条目、分配新句柄、重新
 武装 deadline、按归属标签命中并取回原本超时的读取结果。
+`run_read_write_badcode_harness.py` 先读不存在节点断言 BadNodeIdUnknown 且会话可
+复用，再写只读变量断言 BadUserAccessDenied 且结果保序，最后删除未知订阅 id 断言
+BadSubscriptionIdInvalid 且坏码保留在结果数组；harness 只校验坏码严重位
+`0x80000000` 置位，不硬编码精确码值。
 
 这两个 harness 终止受控服务器时 TCP 链路断开，探测失败于传输/对端关闭错误；
 “连接保持打开但服务器静默不响应 Publish”的纯静默场景由

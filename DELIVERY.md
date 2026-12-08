@@ -35,11 +35,17 @@ python scripts/run_liveness_harness.py
 python scripts/run_requeue_harness.py
 # 订阅创建/监控项/DataChange/删除生命周期编排（自动起停受控服务器）：
 python scripts/run_subscription_lifecycle_harness.py
+# 真实链路三类坏 StatusCode 编排（自动起停受控服务器）：
+python scripts/run_read_write_badcode_harness.py
 # socket 边界编排（本地桩服务端，自动起停）：
 python scripts/run_socket_edge_harness.py
+# 第二实现 node-opcua 交叉验证（另起终端）：
+cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && node run_node_opcua_server.mjs
+# MoonBit 客户端跨实现闭环：
+moon run examples/live_crosscheck --target native 127.0.0.1 4841
 ```
 
-Native 当前为 126/126，其余三个后端为 125/125。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 127/127，其余三个后端为 126/126。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
@@ -47,15 +53,18 @@ Native 当前为 126/126，其余三个后端为 125/125。`live_read` 已使用
 验证 KeepAlive 空闲超时后按退避重连、重建通道/会话/订阅/监控项并收到恢复后的
 DataChange；`run_requeue_harness.py` 验证在途探测在断开链路上失败并入重排队列，
 重连重建后分配新句柄与请求头、用原始 body 重编码、重新武装 deadline，响应按
-归属标签命中并取回原本超时的读取结果；`run_socket_edge_harness.py`
-用本地桩复现握手期对端关闭、半帧截断与非路由地址连接超时。
+归属标签命中并取回原本超时的读取结果；`run_read_write_badcode_harness.py`
+验证三类真实坏码（BadNodeIdUnknown 0x80340000、BadUserAccessDenied 0x801F0000、
+BadSubscriptionIdInvalid 0x80280000）且坏码保留、拒绝后会话可复用；
+`run_socket_edge_harness.py` 用本地桩复现握手期对端关闭、半帧截断与非路由地址连接超时。
 
 桩服务端只演示传输层关闭/截断与连接 deadline 路径；真实服务器会先协商安全
 策略并回复 OPN，TLS/安全策略失败模式不在该 harness 覆盖范围。
 
-第二独立实现交叉验证本轮未执行：open62541 本机无 docker、cmake 与 MSVC `cl`，pip 也无对应包；
-node-opcua（npm，本机 Node v22.23.2 / npm 10.9.8 可用）列为首选尝试，尚未安装运行。
-asyncua 1.1.8 受控服务器链路在本机可复现。详见 CONFORMANCE.md 附录「第二实现状态与计划」。
+第二独立实现交叉验证：node-opcua 2.191.0 本机已安装并执行，`live_crosscheck` 对该栈
+跑通 Browse/Read/Write/回读/CloseSession；open62541 本机无 docker、cmake 与 MSVC `cl`，
+pip 也无对应包，本轮未执行，留待第三套实现交叉验证。asyncua 1.1.8 受控服务器链路在本机可复现。
+详见 CONFORMANCE.md 附录「第二实现状态」。
 
 仓库当前版本为 `0.2.0`，已于 2026-12-07 发布到 Mooncakes；上面的安装命令对应
 该版本。可用 `moon view Duckweed/moon-opcua-client@0.2.0` 核对索引与公开 API。
@@ -79,12 +88,12 @@ asyncua 1.1.8 受控服务器链路在本机可复现。详见 CONFORMANCE.md �
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，不计入当前支持）：响应 RequestHandle
   关联校验、Read 时间戳/诊断数组对外暴露、Event/StatusChange 通知、通知重传与序列号确认闭环、
-  第二实现交叉验证、端点发现。
+  open62541 第三套实现交叉验证、端点发现。
 - 永久非目标（Out of scope，见第 9 节）：加密/签名通道、证书校验、用户名口令认证；HistoryRead、
   MethodCall、TranslateBrowsePaths 等未列入终点的服务；PubSub、Companion Spec、CTT 认证。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；未知 subscription id 被服务端拒绝的
-  真实 asyncua 端到端复现本轮未执行，协议层 DeleteSubscriptions 坏状态码保留与 Publish
-  订阅归属守卫由受控单测覆盖；第二独立实现（node-opcua/open62541）尚未交叉验证。
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；发送侧不支持大 MSG 多块拆分（`C` 中间块），
+  多块重组侧有实现；`live-interop` job 已在 CI 配置中串入坏码与存活链路，但尚未在 GitHub runner
+  实跑，本机按 CI 等价命令复跑通过；open62541 第三套实现交叉验证待工具链环境。
 - 编码器对越界 UInt32、非法 ByteString/字符串长度直接 abort，属调用方违约的
   前置条件，不是已处理的运行时错误路径，也不会静默截断。
 - `SecurityPolicy None` 只用于协议开发与测试，不应被解释为生产安全部署方案。

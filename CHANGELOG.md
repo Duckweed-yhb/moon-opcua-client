@@ -7,8 +7,16 @@
 ### 新增
 
 - 标准符合性整改：根目录新增 `CONFORMANCE.md`，逐 Part 固定规范基线（Part 2/3 1.05.06、Part 4/6 1.05.07，访问日期 2026-12-08），固化目标符合性终点、能力矩阵、数据类型与编码范围、安全能力范围、资源限制与失败行为、后续里程碑与永久非目标；状态定义区分 Supported / Partial / Planned / Out of scope，Supported 须同时具备实现、自动测试与真实互操作证据。
-- README 中英顶部补可验收目标声明与 `CONFORMANCE.md` 链接，明确 Native 为真实网络客户端、JavaScript/Wasm/Wasm-GC 仅编译验证纯协议核心且不提供 socket I/O；`DELIVERY.md`、`PROVENANCE.md`、`CONTRIBUTION.md` 同步基线链接与第二实现状态（node-opcua 为首选尝试，open62541 本轮未执行）。
-- 本轮无协议代码变更；四后端门禁现场复跑：`moon fmt --check` 无改动，四后端 `check --deny-warn` 通过，测试 Native 126/126，js/wasm/wasm-gc 各 125/125。
+- README 中英顶部补可验收目标声明与 `CONFORMANCE.md` 链接，明确 Native 为真实网络客户端、JavaScript/Wasm/Wasm-GC 仅编译验证纯协议核心且不提供 socket I/O；`DELIVERY.md`、`PROVENANCE.md`、`CONTRIBUTION.md` 同步基线链接与第二实现状态。
+- 首轮整改无协议代码变更；四后端门禁现场复跑：`moon fmt --check` 无改动，四后端 `check --deny-warn` 通过。
+
+### 第二轮证据补全（2026-12-08）
+
+- 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。
+- 真实链路坏 StatusCode：`examples/live_badcode` 与 `scripts/run_read_write_badcode_harness.py` 在受控 asyncua 1.1.8 服务器复现三类拒绝路径——读不存在节点 `ns=2;s=Does.Not.Exist` 返回 BadNodeIdUnknown `0x80340000` 且会话可继续复用；写只读变量 `Demo.Pressure` 返回 BadUserAccessDenied `0x801F0000`，逐节点结果保序；删未知 subscription id 999999 返回 BadSubscriptionIdInvalid `0x80280000`，坏码保留在结果数组。harness 只校验坏码严重位 `0x80000000` 置位，不硬编码精确码值。
+- NodeId 编码扩展：`uabinary/node_id.mbt` 新增 Guid、ByteString 标识符变体的解码与请求头回显编码，覆盖服务端会话令牌（Guid sessionId、ByteString authenticationToken）；null ByteString nonce 与 null activate count 解码按既有先例容错为空数组/0。
+- CI：`run_liveness_harness.py` 串入 `live-interop` job，与既有三条链路串行执行，复用 `127.0.0.1:4840` 避开端口冲突；job 尚未在 GitHub runner 实跑，本机按 CI 等价命令复跑 PASS。
+- 多块 Secure Conversation：核查发送侧只有单终块（`F`）封装路径，不支持把大 MSG 拆成中间块（`C`）；该行保持 Partial，限制栏写明「发送侧不支持拆分，仅重组侧有实现」。响应 RequestHandle 关联校验仍为 Planned，本轮未做。
 
 - 订阅生命周期端到端示例 `live_subscription_lifecycle`：一次连接内依次 CreateSubscription、CreateMonitoredItems（Temperature）、收初始 DataChange、DeleteSubscriptions，删除后再做有界静默观察；`run_subscription_lifecycle_harness.py` 在受控 asyncua 服务器上逐项断言订阅 id、监控项 id、DataChange 值、删除结果 Good，以及删除后窗口内零通知，并已串入 `live-interop` CI job。本机实跑：`Subscription created: id=78` / `Monitored item created: id=112` / `DataChange: client_handle=1 value=23.5` / `Subscription deleted: status=Good` / 观察 1 轮 0 通知，harness PASS。
 - 文档新增自研与复用边界口径（README 与 README_EN）：按源码行数列出各层自研量与 `uabinary` 适配层占比，说明仅 Variant/DataValue/StatusCode 编解码复用 MoonUA，NodeId 四种编码形式与帧/序号/服务编排均为本地实现。
@@ -27,12 +35,13 @@
 ### 修复
 
 - C 桩 `1_000_000L` 使用了 C 不支持的数字分隔符，MSVC 接受而 GCC 报 `invalid suffix`，导致 Ubuntu Build native 失败；改为 `1000000L`。CI ubuntu job 在 moon build 前新增 `gcc -fsyntax-only -Wall` 检查，提前暴露 C 方言差异。
+- 会话令牌解码容错：OpenSecureChannel 响应 nonce、ActivateSession 响应计数为 null ByteString 时按空数组/0 处理，对齐既有 null 先例，避免 node-opcua 这类令牌编码触发解码 abort。
 
 ### 测试
 
-- 四后端测试更新为 Native 126/126，JS/Wasm/Wasm-GC 各 125/125。
-- asyncua 1.1.8 回归：`run_reconnect_harness.py` 掉线重连 PASS；`run_liveness_harness.py` 空闲超时→重连重建订阅→恢复通知 PASS；`run_requeue_harness.py` 超时入队→重连重建→新句柄重放→标签归属命中→回放值 23.5 PASS；`live_read` 浏览/读取/回写/关闭回归 PASS。
-- 未知 subscription id 被服务端拒绝的真实 asyncua 端到端复现本轮未执行；协议层 DeleteSubscriptions 坏状态码保留与 Publish 订阅归属守卫由受控单测覆盖。第二独立实现交叉验证本轮未执行：本机无 docker、cmake 与 MSVC `cl`，pip 无 open62541 包；node-opcua（npm）列为首选尝试，尚未安装运行。
+- 四后端测试更新为 Native 127/127，JS/Wasm/Wasm-GC 各 126/126；新增 Guid/ByteString/null ByteString NodeId 解码断言用例，既有 mask 5 负向用例同步改为截断 ByteString 命名空间报错。
+- asyncua 1.1.8 回归：`run_reconnect_harness.py` 掉线重连 PASS；`run_liveness_harness.py` 空闲超时→重连重建订阅→恢复通知 PASS；`run_requeue_harness.py` 超时入队→重连重建→新句柄重放→标签归属命中→回放值 23.5 PASS；`run_subscription_lifecycle_harness.py` 生命周期 PASS；`run_read_write_badcode_harness.py` 三类坏码 PASS；`live_read` 浏览/读取/回写/关闭回归 PASS。
+- node-opcua 2.191.0 交叉验证本机实跑 PASS（Browse/Read/Write/回读/CloseSession）。open62541 本机无 docker、cmake 与 MSVC `cl`，pip 无 open62541 包，本轮未执行，留待第三套实现交叉验证。
 
 ## [0.2.0] - 2026-12-07
 

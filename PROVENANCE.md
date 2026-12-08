@@ -19,10 +19,11 @@ SecureChannel sequencing, service messages, and connection state machines.
 The `uabinary` package is a narrow compatibility facade over MoonUA. It keeps
 the project's focused API while delegating Variant, DataValue, and StatusCode
 work to MoonUA. NodeId wire encoding and decoding is implemented locally to
-enforce the exact Part 6 byte lengths needed by real Session tokens, including
-TwoByte, FourByte, Numeric, and String forms. The facade deliberately exposes
-only the subset required by the current Browse, Read, Write, and Subscription
-client milestone.
+enforce the exact Part 6 byte lengths needed by real Session tokens, covering
+Numeric, String, Guid, and ByteString identifiers with TwoByte / FourByte /
+Numeric / String compact forms. The facade deliberately exposes only the
+subset required by the current Browse, Read, Write, and Subscription client
+milestone.
 
 ## Specifications and behavioral references
 
@@ -41,10 +42,12 @@ client milestone.
   close, half-frame truncation, and connect-deadline paths; it does not negotiate a
   security policy or reply OPN, so TLS/policy-failure modes are out of its scope.
 - Second independent implementation: [node-opcua](https://github.com/node-opcua/node-opcua)
-  (npm) is the preferred next oracle once installed; [open62541](https://github.com/open62541/open62541),
-  MPL-2.0, remains a later option. Neither was executed this round: the build
-  machine has neither docker, cmake, nor an MSVC `cl`, and pip has no open62541
-  package. Node v22.23.2 and npm 10.9.8 are available locally.
+  2.191.0 (npm) was installed and executed locally as an independent oracle stack;
+  the MoonBit client ran Browse → Read → Write → Read-back → CloseSession against it
+  (`scripts/node-opcua/`, `node_modules/` is not committed). [open62541](https://github.com/open62541/open62541),
+  MPL-2.0, remains a later third-implementation option: it was not executed this
+  round because the build machine has neither docker, cmake, nor an MSVC `cl`, and
+  pip has no open62541 package. Node v22.23.2 and npm 10.9.8 are available locally.
 - [Eclipse Milo](https://github.com/eclipse/milo), EPL-2.0, is a behavioral
   reference for client concepts. No Milo source code is copied or translated.
 

@@ -16,15 +16,19 @@
 2. **重连与回放闭环**：KeepAlive 空闲超时接 `SubscriptionLiveness` → `ReconnectPlanner` 退避重连，重连后重建 SecureChannel、Session、订阅与监控项（`live_liveness`）；超时请求按 Requeue 策略连同原始 body 与归属标签入有界队列，重连后分配新 RequestHandle、重编码、重新武装 deadline 并按序回放（`live_requeue`）。
 3. **通知层语义**：序列号去重/陈旧/跳跃区间上报；队列按监控项分桶、桶满丢最旧（对应 `discardOldest`）；单次 Publish 通知数超上限整批拒绝，不静默丢跨项事件；`PublishResponse::matches_subscription` 校验归属，防串订阅。
 4. **传输层边界可复现**：本地桩 harness 覆盖连接 deadline、握手期对端关闭、半帧截断；明确声明桩不协商安全策略，TLS/策略失败模式不在覆盖内。
-5. **CI 覆盖**：`live-interop` job 现在串行跑三套 harness（重连、重放、订阅生命周期），复用 127.0.0.1:4840 避开端口冲突。
+5. **CI 覆盖**：`live-interop` job 现在串行跑六套链路（读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活），复用 127.0.0.1:4840 避开端口冲突；该 job 尚未在 GitHub runner 实跑，本机按 CI 等价命令复跑通过。
+6. **第二独立实现交叉验证**：`scripts/node-opcua/` 起 node-opcua 2.191.0 服务器，`examples/live_crosscheck` 跑通 Browse/Read/Write/回读/CloseSession；与 asyncua 是两套完全独立的实现栈。
+7. **真实链路坏码**：`examples/live_badcode` + `run_read_write_badcode_harness.py` 复现 BadNodeIdUnknown（0x80340000）、BadUserAccessDenied（0x801F0000）、BadSubscriptionIdInvalid（0x80280000），坏码保留在结果中，会话在拒绝后可复用。
+8. **NodeId 令牌标识符**：解码并回显 Guid、ByteString 标识符，覆盖服务端会话令牌；null nonce/count 按空值容错。
 
 ## 验证命令与实测数字
 
 ```
 moon fmt --check                             # 无改动
 moon check --target all                      # native/js/wasm/wasm-gc 全通过
-moon test --target all                       # native 126/126，js/wasm/wasm-gc 各 125/125
-python scripts/run_subscription_lifecycle_harness.py   # PASS
+moon test --target all                       # native 127/127，js/wasm/wasm-gc 各 126/126
+python scripts/run_subscription_lifecycle_harness.py    # PASS
+python scripts/run_read_write_badcode_harness.py         # PASS
 ```
 
 生命周期实跑输出（本机 2026-12-08）：
@@ -38,6 +42,12 @@ Post-delete silence: observed 1 of up to 2 rounds, 0 notifications after delete 
 subscription lifecycle harness: PASS
 ```
 
+坏码 harness 本机实跑输出（2026-12-08，asyncua 1.1.8）：
+
+```
+badcode harness: PASS (read=0x80340000, write=0x801F0000, delete=0x80280000)
+```
+
 注意最后一行口径：删除后首轮 Publish 在 1000 ms 接收超时后提前结束，实际只观察到 1 轮，所以写"2000 ms 预算内的有界观察"，**不宣称服务端队列已彻底清除**。
 
 ## 自研与复用边界
@@ -49,5 +59,6 @@ subscription lifecycle harness: PASS
 - **安全策略**：只跑 `SecurityPolicy None`；签名/加密通道、证书校验、用户名口令认证未实现，也未进入 CI。
 - **服务覆盖**：Browse/BrowseNext/Read/Write/Subscription 之外的服务（HistoryRead、Method Call、TranslateBrowsePaths 等）未做。
 - **订阅深度**：不支持多订阅并发隔离下的队列上限调优、不支持 Event 通知与 StatusChange 通知，只做 DataChange。
-- **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二独立实现交叉验证本轮未执行：node-opcua 为首选尝试，open62541 待 docker/cmake 工具链，详见 CONFORMANCE.md 附录。
+- **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二实现 node-opcua 2.191.0 已本机交叉验证；open62541 本机无 docker/cmake/MSVC `cl`，本轮未执行，留待第三套实现交叉验证，详见 CONFORMANCE.md 附录。
+- **多块拆分**：发送侧不支持把大 MSG 拆成多个中间块（`C`），只有单终块（`F`）路径；多块重组侧有实现，未做真实链路多块验证。
 - **删除后首轮提前结束**：接收超时 1000 ms 是客户端侧设置，换成更短/更长的窗口结论会变，报告里按窗口口径陈述而非绝对结论。
