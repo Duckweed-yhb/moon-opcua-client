@@ -26,20 +26,25 @@ client milestone.
 
 ## Specifications and behavioral references
 
-- OPC UA Part 4 (Services) and Part 6 (Mappings) define protocol fields and
-  wire behavior. Specifications are used as documentation, not copied code.
+- OPC UA Parts 2/3/4/6 define security terminology, address-space data model,
+  service parameters, and wire behavior; the per-Part release versions are fixed
+  in CONFORMANCE.md §2. Specifications are used as documentation, not copied code.
 - Service TypeIds (CreateSubscription 787/790, CreateMonitoredItems 751/754,
   Publish 826/829, DeleteSubscriptions 847/850, DataChangeNotification 809)
   are cross-checked against asyncua `ua/object_ids.py`; field order follows
   Part 4 service parameters.
+- The OPC UA Core baseline (Part 2/3/4/6 release versions and access date) and
+  the conformance endpoint are recorded in [CONFORMANCE.md](CONFORMANCE.md) §2.
 - Controlled-server interoperability this round runs against asyncua 1.1.8,
   `SecurityPolicy None`, endpoint `opc.tcp://127.0.0.1:4840`.
 - The socket-edge harness uses a local Python stub that only drives transport-layer
   close, half-frame truncation, and connect-deadline paths; it does not negotiate a
   security policy or reply OPN, so TLS/policy-failure modes are out of its scope.
-- [open62541](https://github.com/open62541/open62541), MPL-2.0, is planned as
-  an independent interoperability oracle and test server. It was not executed
-  this round: the build machine has neither docker nor an open62541 binary.
+- Second independent implementation: [node-opcua](https://github.com/node-opcua/node-opcua)
+  (npm) is the preferred next oracle once installed; [open62541](https://github.com/open62541/open62541),
+  MPL-2.0, remains a later option. Neither was executed this round: the build
+  machine has neither docker, cmake, nor an MSVC `cl`, and pip has no open62541
+  package. Node v22.23.2 and npm 10.9.8 are available locally.
 - [Eclipse Milo](https://github.com/eclipse/milo), EPL-2.0, is a behavioral
   reference for client concepts. No Milo source code is copied or translated.
 

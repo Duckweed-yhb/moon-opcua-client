@@ -1,5 +1,7 @@
 # 发布与验证
 
+标准基线、符合性终点、能力矩阵与永久非目标见 [CONFORMANCE.md](CONFORMANCE.md)；本文件只记录复现命令与交付边界。
+
 ## 安装
 
 ```sh
@@ -31,6 +33,8 @@ python scripts/run_reconnect_harness.py
 python scripts/run_liveness_harness.py
 # 超时请求入队→重连后重放归属编排（自动起停受控服务器）：
 python scripts/run_requeue_harness.py
+# 订阅创建/监控项/DataChange/删除生命周期编排（自动起停受控服务器）：
+python scripts/run_subscription_lifecycle_harness.py
 # socket 边界编排（本地桩服务端，自动起停）：
 python scripts/run_socket_edge_harness.py
 ```
@@ -49,8 +53,9 @@ DataChange；`run_requeue_harness.py` 验证在途探测在断开链路上失败
 桩服务端只演示传输层关闭/截断与连接 deadline 路径；真实服务器会先协商安全
 策略并回复 OPN，TLS/安全策略失败模式不在该 harness 覆盖范围。
 
-open62541 只读互操作本轮未执行：本机未安装 docker，也无 open62541 二进制；
-asyncua 受控服务器链路在本机可复现。
+第二独立实现交叉验证本轮未执行：open62541 本机无 docker、cmake 与 MSVC `cl`，pip 也无对应包；
+node-opcua（npm，本机 Node v22.23.2 / npm 10.9.8 可用）列为首选尝试，尚未安装运行。
+asyncua 1.1.8 受控服务器链路在本机可复现。详见 CONFORMANCE.md 附录「第二实现状态与计划」。
 
 仓库当前版本为 `0.2.0`，已于 2026-12-07 发布到 Mooncakes；上面的安装命令对应
 该版本。可用 `moon view Duckweed/moon-opcua-client@0.2.0` 核对索引与公开 API。
@@ -72,13 +77,16 @@ asyncua 受控服务器链路在本机可复现。
   清掉卡住的 outstanding 标志；非重连场景失败后直接复用同一通道实例、不重置就
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
-- 尚未交付：响应 RequestHandle 关联校验、Read 时间戳/诊断数组、事件/条件通知、
-  通知重传与序列号确认闭环、加密/签名/证书安全策略；监控项分桶当前为线性查找，
-  未做索引优化；未知 subscription id 被服务端拒绝的真实 asyncua 端到端复现本轮
-  未执行，协议层 DeleteSubscriptions 坏状态码保留与 Publish 订阅归属守卫由受控
-  单测覆盖。
+- 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，不计入当前支持）：响应 RequestHandle
+  关联校验、Read 时间戳/诊断数组对外暴露、Event/StatusChange 通知、通知重传与序列号确认闭环、
+  第二实现交叉验证、端点发现。
+- 永久非目标（Out of scope，见第 9 节）：加密/签名通道、证书校验、用户名口令认证；HistoryRead、
+  MethodCall、TranslateBrowsePaths 等未列入终点的服务；PubSub、Companion Spec、CTT 认证。
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；未知 subscription id 被服务端拒绝的
+  真实 asyncua 端到端复现本轮未执行，协议层 DeleteSubscriptions 坏状态码保留与 Publish
+  订阅归属守卫由受控单测覆盖；第二独立实现（node-opcua/open62541）尚未交叉验证。
 - 编码器对越界 UInt32、非法 ByteString/字符串长度直接 abort，属调用方违约的
   前置条件，不是已处理的运行时错误路径，也不会静默截断。
 - `SecurityPolicy None` 只用于协议开发与测试，不应被解释为生产安全部署方案。
 
-[使用说明](README.md) · [英文说明](README_EN.md) · [版本记录](CHANGELOG.md) · [来源说明](PROVENANCE.md)
+[使用说明](README.md) · [英文说明](README_EN.md) · [符合性基线](CONFORMANCE.md) · [版本记录](CHANGELOG.md) · [来源说明](PROVENANCE.md)

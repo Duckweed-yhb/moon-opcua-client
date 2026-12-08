@@ -6,6 +6,10 @@
 
 ### 新增
 
+- 标准符合性整改：根目录新增 `CONFORMANCE.md`，逐 Part 固定规范基线（Part 2/3 1.05.06、Part 4/6 1.05.07，访问日期 2026-12-08），固化目标符合性终点、能力矩阵、数据类型与编码范围、安全能力范围、资源限制与失败行为、后续里程碑与永久非目标；状态定义区分 Supported / Partial / Planned / Out of scope，Supported 须同时具备实现、自动测试与真实互操作证据。
+- README 中英顶部补可验收目标声明与 `CONFORMANCE.md` 链接，明确 Native 为真实网络客户端、JavaScript/Wasm/Wasm-GC 仅编译验证纯协议核心且不提供 socket I/O；`DELIVERY.md`、`PROVENANCE.md`、`CONTRIBUTION.md` 同步基线链接与第二实现状态（node-opcua 为首选尝试，open62541 本轮未执行）。
+- 本轮无协议代码变更；四后端门禁现场复跑：`moon fmt --check` 无改动，四后端 `check --deny-warn` 通过，测试 Native 126/126，js/wasm/wasm-gc 各 125/125。
+
 - 订阅生命周期端到端示例 `live_subscription_lifecycle`：一次连接内依次 CreateSubscription、CreateMonitoredItems（Temperature）、收初始 DataChange、DeleteSubscriptions，删除后再做有界静默观察；`run_subscription_lifecycle_harness.py` 在受控 asyncua 服务器上逐项断言订阅 id、监控项 id、DataChange 值、删除结果 Good，以及删除后窗口内零通知，并已串入 `live-interop` CI job。本机实跑：`Subscription created: id=78` / `Monitored item created: id=112` / `DataChange: client_handle=1 value=23.5` / `Subscription deleted: status=Good` / 观察 1 轮 0 通知，harness PASS。
 - 文档新增自研与复用边界口径（README 与 README_EN）：按源码行数列出各层自研量与 `uabinary` 适配层占比，说明仅 Variant/DataValue/StatusCode 编解码复用 MoonUA，NodeId 四种编码形式与帧/序号/服务编排均为本地实现。
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误；`ReconnectPolicy`/`ReconnectPlanner` 提供最大次数、指数退避与可取消决策，重连后重建 SecureChannel 与 Session；受控 asyncua 服务器被杀掉再拉起后由 `run_reconnect_harness.py` 复现重连链路。
@@ -28,7 +32,7 @@
 
 - 四后端测试更新为 Native 126/126，JS/Wasm/Wasm-GC 各 125/125。
 - asyncua 1.1.8 回归：`run_reconnect_harness.py` 掉线重连 PASS；`run_liveness_harness.py` 空闲超时→重连重建订阅→恢复通知 PASS；`run_requeue_harness.py` 超时入队→重连重建→新句柄重放→标签归属命中→回放值 23.5 PASS；`live_read` 浏览/读取/回写/关闭回归 PASS。
-- 未知 subscription id 被服务端拒绝的真实 asyncua 端到端复现本轮未执行；协议层 DeleteSubscriptions 坏状态码保留与 Publish 订阅归属守卫由受控单测覆盖。open62541 只读互操作本轮未执行：本机无 docker 与 open62541 二进制。
+- 未知 subscription id 被服务端拒绝的真实 asyncua 端到端复现本轮未执行；协议层 DeleteSubscriptions 坏状态码保留与 Publish 订阅归属守卫由受控单测覆盖。第二独立实现交叉验证本轮未执行：本机无 docker、cmake 与 MSVC `cl`，pip 无 open62541 包；node-opcua（npm）列为首选尝试，尚未安装运行。
 
 ## [0.2.0] - 2026-12-07
 

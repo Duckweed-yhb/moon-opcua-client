@@ -2,6 +2,10 @@
 
 一页读完：这个项目本期做了什么、怎么验证、边界在哪。数字均为本机实测，随源码更新重记。
 
+能力状态口径（Supported / Partial / Planned / Out of scope）以 [CONFORMANCE.md](CONFORMANCE.md)
+第 4.1 节为准：标 Supported 的条目必须同时具备 MoonBit 实现、自动测试与真实服务器互操作证据；
+只有单测或只有部分字段的条目记 Partial，不记作 Supported。
+
 ## 赛前基线
 
 0.2.0 之前已完成：UA-TCP 分帧与重组、SecureChannel 握手与序号、Session 建立/关闭、Browse 与 BrowseNext 分页、Read / Write 单值与多值、服务超时映射、受控 asyncua 服务器上的读写互操作。这一层已经"能连能读"，但缺生命周期这一维度：订阅建起来之后怎么删、删完还漏不漏通知、链路掉了怎么恢复，都没有可复现的验证。
@@ -45,5 +49,5 @@ subscription lifecycle harness: PASS
 - **安全策略**：只跑 `SecurityPolicy None`；签名/加密通道、证书校验、用户名口令认证未实现，也未进入 CI。
 - **服务覆盖**：Browse/BrowseNext/Read/Write/Subscription 之外的服务（HistoryRead、Method Call、TranslateBrowsePaths 等）未做。
 - **订阅深度**：不支持多订阅并发隔离下的队列上限调优、不支持 Event 通知与 StatusChange 通知，只做 DataChange。
-- **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准，未对 open62541 交叉验证。
+- **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二独立实现交叉验证本轮未执行：node-opcua 为首选尝试，open62541 待 docker/cmake 工具链，详见 CONFORMANCE.md 附录。
 - **删除后首轮提前结束**：接收超时 1000 ms 是客户端侧设置，换成更短/更长的窗口结论会变，报告里按窗口口径陈述而非绝对结论。
