@@ -4,6 +4,15 @@
 
 `moon-opcua-client` 是使用 MoonBit 实现的 OPC UA 客户端核心库，目标是为工业设备、网关、仿真器和数据采集程序提供可复用的 UA-TCP 传输、SecureChannel/Session 状态机及常用服务调用能力。
 
+## 目标与符合性终点
+
+本项目定位为**面向受控工业数据采集场景的 OPC UA Client/Server 数据访问客户端子集**，不是完整 OPC UA SDK。
+目标规范基线、符合性终点、能力矩阵、资源限制、后续里程碑与永久非目标统一固化在
+[CONFORMANCE.md](CONFORMANCE.md)，审核者可按该文件逐项判断每项限制属于阶段待办、后续里程碑还是明确排除项。
+
+- **Native**：真实网络客户端，含 Native TCP FFI，可连接真实 OPC UA 端点完成握手、会话、浏览、读写与订阅闭环。
+- **JavaScript / Wasm / Wasm-GC**：仅编译并验证纯协议核心（编解码、状态机、队列与策略），不提供 socket I/O，不能独立发起网络连接。
+
 ## 安装
 
 ```bash
@@ -45,7 +54,7 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 分配新句柄与新请求头、用原始 body 重编码、重新武装 deadline，响应按归属标签
 命中并取回原本超时的那条结果。
 
-仓库目前实现了可连接真实 OPC UA 服务器的 Native MVP，以及可跨平台测试的协议核心：
+仓库目前实现了可连接真实 OPC UA 服务器的 Native 网络客户端，以及可跨后端测试的协议核心：
 
 - UA-TCP 8 字节公共消息头，以及 `HEL`、`ACK`、`ERR` 消息编解码；
 - 严格的小端序与 UTF-8 基础操作；
@@ -54,7 +63,7 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
 - 基于 MoonUA 的 NodeId、标量 Variant 和 DataValue 编解码；
 - 通用服务 RequestHeader 编码；
-- OpenSecureChannel 请求/响应、通道令牌和续期；
+- OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
 - 完整终块 `OPN`、`MSG`、`CLO` Secure Conversation 封装；
 - `SecurityPolicy None` 下的匿名 CreateSession 请求编码及响应解码；
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
@@ -114,18 +123,18 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
   “刚失败又立刻报在途请求冲突”，根因是旧通道实例的在途标志没有清理，而不是服务端
   拒绝了新请求。
 
-## 后续计划
+## 边界与后续
 
-1. 公开 Read 响应的时间戳与诊断信息；补齐响应 RequestHandle 与请求句柄的关联校验。
-2. open62541 互操作测试与诊断信息；本轮本机无 docker 与 open62541 二进制，该项未执行，asyncua 受控服务器链路仍可复现。
-3. Subscription 后续补齐事件/条件通知、通知重传与序列号确认闭环；加密、签名与证书安全策略属更晚路线。
+后续候选里程碑（响应 RequestHandle 关联校验、Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、第二实现交叉验证、端点发现）见
+[CONFORMANCE.md](CONFORMANCE.md) 第 8 节；永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节。
+当前版本只跑 `SecurityPolicy None` + 匿名身份，该配置仅限本地与受控开发测试网络，不是生产安全方案。
 
 ## 包结构
 
 - `uatcp/`：传输头、握手消息、增量分帧和消息分块；
 - `securechannel/`：通道内序列号与请求关联状态；
 - `uabinary/`：基于 MoonUA 的 NodeId、Variant、DataValue 聚焦适配层；
-- `services/`：通道、会话、Browse 和 Read 服务模型；
+- `services/`：通道、会话、Browse/BrowseNext、Read/Write 与订阅服务模型；
 - `clientcore/`：不依赖 socket 的确定性通道握手与 Session 生命周期编排；
 - `examples/handshake/`：脚本化的端到端握手时间线。
 - `transport/`：Windows/Linux Native TCP 与 UA-TCP 完整帧收发；
@@ -133,16 +142,19 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 - `examples/live_read/`：真实服务器会话激活、节点读取与主动关闭验收；
 - `examples/live_reconnect/`：受控服务器掉线后带退避重连与会话重建；
 - `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环；
+- `examples/live_subscription_lifecycle/`：订阅创建、监控项、DataChange 与删除生命周期编排；
 - `examples/live_liveness/`：KeepAlive 空闲超时触发退避重连、重建订阅与监控项并确认恢复；
 - `examples/live_requeue/`：超时请求入重排队列，断线重连后分配新句柄、重编码、重新武装 deadline 并按标签归属回放；
 - `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针。
 
-## v0.1 非目标
+## 永久非目标
 
-- 实现全部 OPC UA 服务；
-- 替代完整的 OPC UA 服务器 SDK；
-- 把 `SecurityPolicy None` 描述为可用于生产环境的安全部署；
-- 在没有互操作理由的情况下重复实现现有二进制编解码能力。
+完整清单见 [CONFORMANCE.md](CONFORMANCE.md) 第 9 节，要点：
+
+- 不实现全部 OPC UA 服务，只覆盖第 3 节列出的服务集合；
+- 不替代完整的 OPC UA 服务器 SDK；
+- 不把 `SecurityPolicy None` 描述为可用于生产环境的安全部署；
+- 不在没有互操作理由的情况下重复实现现有二进制编解码能力。
 
 ## 生态复用与来源说明
 

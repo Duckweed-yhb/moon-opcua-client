@@ -1,0 +1,185 @@
+# CONFORMANCE.md — 标准基线与符合性终点
+
+本文件固化 `moon-opcua-client` 当前版本（`0.2.0`）的目标规范、符合性终点、能力矩阵与永久非目标。
+审核者可据此判断每一项兼容限制属于「本阶段尚未完成」「后续里程碑」还是「明确不做」，
+而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目**不声称通过 OPC Foundation CTT**。
+
+## 1. 目标声明
+
+`moon-opcua-client` 是面向受控工业数据采集场景的 **OPC UA Client/Server 数据访问客户端子集**，
+用 MoonBit 实现 UA-TCP 传输、SecureChannel/Session 状态机与一组常用服务调用的客户端侧编解码与编排。
+它**不是**完整 OPC UA SDK，也不替代任何服务器实现。
+
+## 2. 规范基线
+
+访问日期统一为 **2026-12-08**。下表逐 Part 固定发布修订号；不同 Part 的修订号并不一致，
+因此本项目不使用笼统的「OPC UA 1.05」表述。
+
+| Part | 正式名称 | Release Version | Publication Date | 官方链接 | 本项目使用范围 |
+|---|---|---|---|---|---|
+| Part 2 | Security Model | 1.05.06 | 2025-10-22 | https://reference.opcfoundation.org/Core/Part2/v105/docs/ | 仅对照安全策略、消息安全模式与身份令牌的术语与分类；不实现签名/加密/证书校验 |
+| Part 3 | Address Space Model | 1.05.06 | 2025-10-31 | https://reference.opcfoundation.org/Core/Part3/v105/docs/ | 仅对照 Browse 结果、ReferenceDescription、NodeId/QualifiedName/LocalizedText 等地址空间数据模型 |
+| Part 4 | Services | 1.05.07 | 2026-04-21 | https://reference.opcfoundation.org/Core/Part4/v105/docs/ | 对照本项目已实现服务的请求/响应参数、TypeId 与状态码行为 |
+| Part 6 | Mappings | 1.05.07 | 2026-04-15 | https://reference.opcfoundation.org/Core/Part6/v105/docs/ | 仅使用 UA-TCP 传输映射（HEL/ACK/ERR、帧头、分块）与 OPC UA Binary 编码映射两节；不涉及其他协议映射 |
+
+> 注意：Part 4 为 1.05.07，而 Part 2/Part 3 为 1.05.06。这正是必须逐 Part 固定版本、
+> 不能写成「OPC UA 1.05」的原因。
+
+## 3. 目标符合性终点（本版本）
+
+| 维度 | 终点范围 |
+|---|---|
+| 传输 | UA-TCP（Part 6 UA-TCP 映射），端点方案 `opc.tcp://` |
+| 编码 | OPC UA Binary（Part 6 Binary 映射） |
+| SecurityPolicy | 仅 `http://opcfoundation.org/UA/SecurityPolicy#None` |
+| MessageSecurityMode | 仅 `None` |
+| 身份模式 | 仅 Anonymous IdentityToken |
+| 服务集合 | OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions |
+| 数据范围 | 见第 5 节：NodeId（Numeric/String）、标量 Variant 子集、DataValue（值 + StatusCode） |
+| 可靠性 | 连接阶段超时映射、传输无关退避重连规划、Publish 超时处置（Requeue/FailBack）、KeepAlive 空闲监督、通知序列号追踪、有界通知队列 |
+| 互操作 | 受控服务器 asyncua 1.1.8（`SecurityPolicy None`，`opc.tcp://127.0.0.1:4840`）真实链路；第二实现交叉验证尚未执行（见第 8 节） |
+| 平台分层 | Native 为真实网络客户端（含 Native TCP FFI）；JavaScript / Wasm / Wasm-GC 仅编译并验证纯协议核心（编解码、状态机、队列与策略），不提供 socket I/O |
+
+## 4. 能力矩阵
+
+### 4.1 状态定义
+
+- **Supported**：有 MoonBit 实现 + 自动测试 + 真实服务器互操作证据，三者齐备。
+- **Partial**：只有部分字段/类型/行为；或核心有实现与单测，但缺少真实互操作证据；或仅覆盖成功路径。
+- **Planned**：未进入当前符合性终点，列入第 8 节后续里程碑。
+- **Out of scope**：明确不做，见第 9 节。
+
+### 4.2 传输与分帧（Part 6）
+
+| 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
+|---|---|---|---|---|---|
+| UA-TCP 帧头解码与校验（消息类型、分块类型、帧长） | Supported | `uatcp/message.mbt`、`uatcp/framer.mbt` | 帧长下限、未知类型、声明帧长超限、缓冲上限拒绝 | `live_read`/`live_handshake` 经真实 TCP 完成握手 | — |
+| HEL / ACK / ERR 握手消息编解码 | Supported | `uatcp/message.mbt` | HEL 线序、ACK 固定 28 字节、ERR 状态码与 UTF-8 原因 | `live_read` 真实链路 HEL→ACK→OPN | — |
+| 增量分帧（半包/粘包，有界缓冲） | Supported | `uatcp/framer.mbt` | 半包保留、粘包多帧、缓冲与帧长上限 | 真实链路分帧收发 | — |
+| Secure Conversation `C`/`F` 分块重组与 `A` 中止 | Partial | `uatcp/chunk_assembler.mbt` | 类型/数量/长度一致性、续块拼接、中止清空状态 | 真实链路消息均为单块，未在互操作中验证多块拆分 | 多块大消息重组未做真实链路验证 |
+| Native TCP 完整帧收发与超时映射 | Partial | `transport/transport.mbt` | 仅端点参数校验（空主机、端口范围、超时非负） | `live_read` 等真实连接读写；`live_socket_edge` 本地桩覆盖连接 deadline、握手期关闭、半帧截断 | 本包无 socket 级单测；失败路径依赖桩 harness |
+
+### 4.3 SecureChannel（Part 4 / Part 6）
+
+| 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
+|---|---|---|---|---|---|
+| SequenceNumber 与 RequestId 独立计数、回绕与重置 | Supported | `securechannel/sequence.mbt` | 独立计数、入站严格序、回绕到 1、新通道重置 | 真实链路请求/响应关联 | — |
+| 入站 SequenceNumber 严格序校验 | Partial | `securechannel/sequence.mbt` | 基线建立、缺口报错、被拒值不推进基线 | 无真实乱序/重放链路验证 | 仅单测覆盖 |
+| OPN / MSG / CLO 分块与通道令牌封装 | Supported | `securechannel/conversation.mbt` | None 策略空证书往返、MSG/CLO 令牌与正文保留、长度不一致拒绝 | 真实链路 OPN/MSG/CLO | — |
+| OpenSecureChannel Issue / Renew 与令牌响应 | Partial | `services/open_secure_channel.mbt`、`services/open_secure_channel_response.mbt` | Issue 往返、服务端 nonce 保留、错误 TypeId 拒绝、Renew 保留 nonce 与签名模式 | 仅 Issue 路径在 `live_read` 验证；Renew 无真实链路证据 | Renew 路径仅单测 |
+
+### 4.4 Session（Part 4）
+
+| 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
+|---|---|---|---|---|---|
+| CreateSession（匿名、None） | Supported | `services/create_session.mbt` | TypeId 461/464、协商限额校验、会话身份暴露、错误 TypeId 拒绝 | `live_read` 真实建会 | 端点描述与服务器证书被解码器跳过、不保留 |
+| ActivateSession（匿名令牌） | Supported | `services/activate_session.mbt` | TypeId 467/470、nonce 与逐证书结果往返、诊断数组非空拒绝 | `live_read` 真实激活 | 仅匿名身份；诊断信息数组非空时显式报错 |
+| CloseSession（含 delete_subscriptions） | Supported | `services/close_session.mbt` | TypeId 473/476、删除策略标志、错误 TypeId 拒绝 | `live_read` 主动关闭会话 | — |
+| 端点选择 / 发现服务（GetEndpoints、FindServers） | Out of scope | — | — | — | 当前子集不做端点选择与服务发现 |
+
+### 4.5 服务调用（Part 4）
+
+| 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
+|---|---|---|---|---|---|
+| Browse（TypeId 527/530） | Supported | `services/browse.mbt` | 前向浏览、引用身份与显示元数据、续传点索引、错误服务/畸形 Boolean 拒绝 | `live_read` 真实浏览 Objects/Demo 分支 | — |
+| BrowseNext（TypeId 533/536）分页 | Supported | `services/browse.mbt`、`clientcore/browse_pager.mbt` | 续传点校验、结果/引用/CP 字节上限、分页页数与累计引用上限、无效/过期游标安全失败 | `live_read` 经受控服务器分页层走完 Browse→BrowseNext | 过期/非法游标路径仅单测与桩层覆盖，未在真实断链上复现 |
+| Read（TypeId 631/634） | Supported | `services/read.mbt` | Value 属性 13、四种时间戳选择、结果按序号配对、缺结果拒绝 | `live_read` 读取 23.5 并回读校验 | 响应时间戳与诊断数组未对外暴露 |
+| Write（TypeId 673/676） | Supported | `services/write.mbt` | Value 属性 13、结果保序配对、缺结果拒绝、坏状态码保留 | `live_read` 回写 25.75 并回读 25.75 | 坏状态码配对路径仅单测，真实链路仅验证 Good 写入 |
+| CreateSubscription（TypeId 787/790） | Supported | `services/subscription.mbt` | 限额校验、请求/响应往返 | `live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue` | — |
+| CreateMonitoredItems（TypeId 751/754） | Supported | `services/subscription.mbt` | 结果配对、逐监控项状态码与修订采样间隔 | 同上 | — |
+| Publish（TypeId 826/829）与 DataChange 通知（TypeId 809） | Supported | `services/subscription.mbt` | 订阅归属校验、错误 TypeId 拒绝、DataChange 值解码 | 同上，收到初始 23.5 通知 | 仅解码 DataChangeNotification；Event/StatusChange 通知未实现 |
+| DeleteSubscriptions（TypeId 847/850） | Supported | `services/subscription.mbt` | 坏状态码保留、响应往返 | `live_subscription_lifecycle` 删除返回 Good，删除后窗口内零通知 | 只证明观察窗口内无通知，不证明服务端队列已清空 |
+
+### 4.6 可靠性与监督（Part 4 客户端侧编排）
+
+| 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
+|---|---|---|---|---|---|
+| 退避重连策略：最大次数、指数退避、上限因子、可取消 | Supported | `clientcore/reconnect.mbt` | 策略参数校验、退避增长与封顶、成功重置预算、耗尽、二次超时计入、取消终态 | `run_reconnect_harness.py`：受控服务器被杀掉再拉起后重连重建、稳态读 23.5 | 耗尽/取消路径仅纯时钟单测，无真实链路证据 |
+| 通知序列号追踪：去重、陈旧、跳跃区间 | Partial | `clientcore/notification_tracker.mbt` | 严格序与缺口、重复去重、陈旧判定、首条接受推进 | 无真实陈旧/跳跃链路验证 | 仅单测覆盖 |
+| Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 本地复现空闲超时→重建订阅→恢复通知；该 harness 未进入 CI 互操作 job | 纯时钟单测 + 本地 harness；未在 CI 互操作链路复跑 |
+| KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness | 同上 |
+| Publish 超时处置：Requeue 有序保留原始 body 与归属标签 | Supported | `clientcore/notification_queue.mbt`（注册表部分） | 负/重复/未知句柄拒绝、按序回放、标签归属命中、回放保序 | `run_requeue_harness.py`：旧句柄→新句柄、标签命中、deadline 重新武装、回放值 23.5 | — |
+| FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | 无真实链路证据 | 仅单测覆盖 |
+| 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Partial | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | 未接入任何真实示例链路，无互操作证据 | 核心仅单测；宿主侧接线待后续 |
+
+## 5. 数据类型与编码范围
+
+| 类型 | 状态 | 范围与限制 | 实现文件 |
+|---|---|---|---|
+| NodeId | Partial | 标识符仅 Numeric 与 String；线序支持 TwoByte / FourByte / Numeric / String 紧凑编码；**GUID、ByteString 标识符未实现** | `uabinary/node_id.mbt` |
+| Variant | Partial | 标量仅 Null、Boolean、Int32、UInt32、Double、String；数组/矩阵与其余标量类型显式拒绝 | `uabinary/variant.mbt` |
+| DataValue | Partial | 对外暴露值与 StatusCode；源/服务时间戳与皮秒字段被消费以保持线位，但**未对外暴露**；保留编码位显式拒绝 | `uabinary/variant.mbt` |
+| ExpandedNodeId | Partial | 嵌入 NodeId + 可选 NamespaceUri + ServerIndex；仅 Browse 引用描述解码使用 | `uabinary/node_id.mbt` |
+
+编解码复用边界：Variant / DataValue / StatusCode 的二进制编解码委托给
+`oilleelssq-wq/moonua@0.3.0`；NodeId 线序、UA-TCP 帧与分块、SecureChannel 序号与安全头、
+全部服务结构与会话/连接状态机均为本项目本地实现，详见 `PROVENANCE.md`。
+
+## 6. 安全能力范围
+
+- **本版本唯一安全配置**：`SecurityPolicy None` + `MessageSecurityMode None` + 匿名身份令牌，
+  客户端不携带客户端证书，服务端证书字段为空或被跳过。
+- 该配置**只用于本地、受控开发与测试网络**，**不是生产安全部署方案**，不得被描述为可用于生产环境。
+- 签名、加密（Sign / SignAndEncrypt）、证书链校验、用户名口令与 X.509 身份令牌均未实现，见第 9 节。
+- 编码器对越界 UInt32 字段、非法 ByteString/字符串长度直接 `abort`，属调用方违反前置条件的
+  已知行为，不是已处理并返回错误的运行时路径；库不对越界数值做静默截断。
+
+## 7. 资源限制与失败行为
+
+| 项 | 实际值 / 行为 | 来源 |
+|---|---|---|
+| 默认连接 deadline | 10 秒；示例重连路径使用 2~5 秒 | `transport/transport.mbt`、`examples/*/main.mbt` |
+| Native 套接字收发超时 | 默认 10 秒；Publish `timeout_hint` 绑定到真实 socket 接收超时 | `transport/transport.mbt` |
+| 分帧上限 | 单帧 16,777,216 字节；接收缓冲 33,554,432 字节（Native 传输默认值） | `transport/transport.mbt`、`uatcp/framer.mbt` |
+| 分页浏览限额 | 示例默认 4 页、累计 100 条引用；超限安全失败且不丢弃已收集引用 | `clientcore/browse_pager.mbt`、`examples/live_read/main.mbt` |
+| 重连策略示例默认 | 最多 5 次，初始退避 500 ms，退避上限 2,000 ms，因子 2.0；可取消 | `clientcore/reconnect.mbt`、`examples/*/main.mbt` |
+| 重排队列示例容量 | 5 条；超上限转 FailBack 并返回容量错误 | `clientcore/notification_queue.mbt`、`examples/live_requeue/main.mbt` |
+| 通知队列 | 每监控项桶长与单 Publish 通知数上限由 `NotificationLimits` 配置；桶满丢本桶最旧，单批超限整批拒绝 | `clientcore/notification_queue.mbt` |
+| KeepAlive 空闲窗口 | 示例默认 3,000 ms | `clientcore/notification_tracker.mbt`、`examples/*/main.mbt` |
+| 单通道在途请求 | 同一时刻只允许一个在途 service 请求；失败后未重置通道实例时，再次发请求会报 `clientcore: one service request is already outstanding`；重连路径在重建通道前调用 `channel.reset()` 清除，非重连复用路径不自动清除 | `clientcore/handshake.mbt`、README「通道 outstanding 标志观察」 |
+| 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
+
+## 8. 后续里程碑（Planned，未进入当前终点）
+
+以下条目是后续候选工作，不构成当前符合性承诺；每条在落地前不写入 Supported。
+
+1. **响应关联校验**：补齐响应 `RequestHandle` 与在途请求句柄的关联校验。
+2. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
+3. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
+4. **第二实现互操作**：优先用 npm `node-opcua` 起本地独立实现服务器，重复 Browse/Read 闭环做交叉验证；open62541 在具备 docker/cmake 工具链后按可复现 Dockerfile/构建脚本接入。
+5. **端点与发现**：评估并实现 GetEndpoints / FindServers 等端点选择前置服务。
+
+## 9. 永久非目标（Out of scope）
+
+- 实现全部 OPC UA 服务；本项目只覆盖第 3 节列出的服务集合。
+- 替代完整 OPC UA 服务器 SDK，或提供服务器侧地址空间/会话管理实现。
+- OPC UA PubSub（发布订阅消息代理模型）。
+- 全部 Companion Specification（机器人、机床、楼宇等配套信息模型）。
+- OPC Foundation CTT 认证；本项目任何文档均不声称通过 CTT 或获得官方认证。
+- TLS、签名/加密通道、证书签发链校验、用户名口令与证书身份令牌。
+- HistoryRead / HistoryUpdate、MethodCall、TranslateBrowsePathsToNodeIds、RegisterNodes/UnregisterNodes、Query 等未列入第 3 节的服务。
+- 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
+
+## 附：互操作证据与环境探测
+
+### 已有的真实链路证据（asyncua 1.1.8，None，`127.0.0.1:4840`）
+
+| 证据 | 编排脚本 / 示例 | 断言要点 |
+|---|---|---|
+| 浏览 / 分页 / 读取 / 回写 / 回读 / 关闭 | `examples/live_read` + `scripts/run_test_server.py` | 会话激活、分页浏览、定位 `ns=2;s=Demo.Temperature`、Good、Value 23.5、Wrote 25.75、Read back 25.75、Session closed |
+| 掉线重连与会话重建 | `scripts/run_reconnect_harness.py` + `examples/live_reconnect` | 服务器被杀掉再拉起，退避重连重建通道/会话，稳态读 23.5 |
+| 超时请求入队与重放归属 | `scripts/run_requeue_harness.py` + `examples/live_requeue` | 旧句柄→新句柄、归属标签命中、deadline 重新武装、回放值 23.5 |
+| 订阅创建 / 监控项 / DataChange / 删除生命周期 | `scripts/run_subscription_lifecycle_harness.py` + `examples/live_subscription_lifecycle` | 订阅 id、监控项 id、DataChange 23.5、删除 Good、删除后 2000 ms 预算内零通知 |
+| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知（本地执行，未进入 CI 互操作 job） |
+| 传输层边界 | `scripts/run_socket_edge_harness.py` + `examples/live_socket_edge` | 连接 deadline 超时、握手期对端关闭、半帧截断（本地桩，不协商安全策略、不回复 OPN） |
+
+CI：`protocol-matrix` 在 Ubuntu 与 Windows 跑格式、零警告检查、构建与四后端测试；
+`live-interop` 在 Ubuntu 跑 `live_read`、重连、重放、订阅生命周期四条链路。
+
+### 第二实现状态与计划（本轮未执行）
+
+- **open62541**：本机无 docker、无 cmake、无 MSVC `cl`，pip 也没有 open62541 包；本轮未执行。
+  保留路径：待环境具备工具链后，提供可复现 Dockerfile 或构建脚本，以 open62541 作为第二独立实现服务器交叉验证。
+- **node-opcua**：本机 Node `v22.23.2`、npm `10.9.8` 可用。计划 `npm install node-opcua` 后在本地起独立实现服务器，
+  复跑 Browse/Read 闭环与本客户端交叉验证；本轮未安装、未执行，结果不写入任何 Supported 条目。
+- **asyncua**：`1.1.8`，仅作为当前受控互操作服务器；其源码未被复制进本仓库。

@@ -7,6 +7,22 @@ devices, gateways, simulators, and data-acquisition applications. It provides
 UA-TCP transport, SecurityPolicy None SecureChannel/Session orchestration, and
 focused service codecs without claiming complete OPC UA coverage.
 
+## Goal and conformance endpoint
+
+This project targets a **bounded OPC UA Client/Server data-access client subset
+for controlled industrial data acquisition**, not a full OPC UA SDK. The
+specification baseline, conformance endpoint, capability matrix, resource
+limits, planned milestones, and permanent non-goals are fixed in
+[CONFORMANCE.md](CONFORMANCE.md); each limitation can be reviewed there as a
+stage gap, a future milestone, or an explicit exclusion.
+
+- **Native**: a real network client with a Native TCP FFI that can connect to a
+  live OPC UA endpoint and complete handshake, session, browse, read/write, and
+  subscription loops.
+- **JavaScript / Wasm / Wasm-GC**: compile and verify the pure protocol core
+  only (codecs, state machines, queues, policies). These backends provide no
+  socket I/O and cannot open a network connection on their own.
+
 ## Installation
 
 ```bash
@@ -83,15 +99,18 @@ library does not silently truncate out-of-range values. Within legal ranges,
 truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
 rejected explicitly by the decoders.
 
-Not yet implemented: response RequestHandle correlation, read response
-timestamps/diagnostics, event/condition notifications,
-notification retransmission and acknowledgement closure, encrypted/signed
-security policies, and certificates. SecurityPolicy None is
-intended only for local or controlled test networks.
+Planned milestones (response RequestHandle correlation, read timestamp/diagnostic
+exposure, Event/StatusChange notifications and acknowledgement closure, a second
+implementation cross-check, endpoint discovery) are listed in
+[CONFORMANCE.md](CONFORMANCE.md) §8; permanent non-goals (full SDK, PubSub,
+Companion Specifications, CTT certification, signed/encrypted channels) are in
+§9. SecurityPolicy None with anonymous identity is intended only for local or
+controlled development/test networks, not as a production security deployment.
 
-open62541 interoperability was not executed this round: this machine has neither
-docker nor an open62541 binary. The asyncua controlled-server chain remains
-reproducible.
+Second-implementation status: open62541 was not executed this round (no docker,
+cmake, or MSVC `cl` on this machine); node-opcua (npm) is the preferred next
+independent implementation to try, but it has not been installed or run yet.
+The asyncua 1.1.8 controlled-server chain remains reproducible.
 
 ### Outstanding-flag note (`one service request is already outstanding`)
 
@@ -113,12 +132,15 @@ once; the reconnect planner records it as one failure and retries.
 - `uatcp/`: transport messages, framing, and chunk assembly;
 - `securechannel/`: channel headers, sequencing, and correlation;
 - `uabinary/`: focused MoonUA compatibility facade;
-- `services/`: channel, Session, Browse, and Read service models;
+- `services/`: channel, Session, Browse/BrowseNext, Read/Write, and subscription service models;
 - `clientcore/`: deterministic handshake and Session orchestration;
 - `transport/`: Native TCP transport;
 - `examples/live_read/`: reproducible live Session, Read, and clean-close acceptance case;
 - `examples/live_reconnect/`: backoff reconnect and Session rebuild after the controlled server drops;
 - `examples/live_subscription/`: subscription, monitored item, DataChange notification, and delete-subscription closed loop;
+- `examples/live_subscription_lifecycle/`: subscription creation, monitored item, DataChange, and deletion lifecycle harness;
+- `examples/handshake/`: scripted socket-free handshake timeline;
+- `examples/live_handshake/`: live HEL/ACK/OPN diagnostics;
 - `examples/live_liveness/`: KeepAlive idle timeout triggering backoff reconnect, subscription and monitored-item rebuild, and resumed delivery;
 - `examples/live_requeue/`: timed-out request queued for replay; after reconnect a fresh handle/header are assigned, the body is re-encoded, the deadline re-armed, and the response attributed by tag;
 - `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe.
