@@ -1,0 +1,15 @@
+///| Real-link bad StatusCode acceptance example: unknown node Read,
+/// readonly-node Write, and deletion of an unknown SubscriptionId, each
+/// checked over the real UA-TCP transport against the controlled asyncua
+/// server.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/transport",
+  "Duckweed/moon-opcua-client/uabinary",
+}

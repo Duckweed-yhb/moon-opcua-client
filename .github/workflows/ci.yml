@@ -75,7 +75,7 @@ jobs:
         run: moon run examples/handshake --target native
 
   live-interop:
-    name: live OPC UA read/write, reconnect, replay and subscription lifecycle (ubuntu-latest)
+    name: live OPC UA read/write, reconnect, replay, bad-code, liveness and subscription lifecycle (ubuntu-latest)
     runs-on: ubuntu-latest
 
     steps:
@@ -140,3 +140,12 @@ jobs:
       - name: Subscription create, monitor, DataChange and delete lifecycle
         shell: bash
         run: python scripts/run_subscription_lifecycle_harness.py
+
+      # 与上面的 harness 同样串行复用 127.0.0.1:4840，避免端口占用。
+      - name: Rejected paths return bad StatusCodes over the live link
+        shell: bash
+        run: python scripts/run_read_write_badcode_harness.py
+
+      - name: KeepAlive timeout reconnect and subscription rebuild
+        shell: bash
+        run: python scripts/run_liveness_harness.py
