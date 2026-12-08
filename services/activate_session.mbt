@@ -165,8 +165,13 @@ fn read_activate_count(
     Err(e) => return Err(e)
     Ok(value) => value
   }
+  // A null ByteString is equivalent to an empty nonce here; see the note in
+  // the OpenSecureChannel response reader.
+  if value == 0xFFFF_FFFFL {
+    return Ok((0, next))
+  }
   if value > 0x7FFF_FFFFL {
-    return Err("services: null or oversized ActivateSession array")
+    return Err("services: oversized ActivateSession array")
   }
   Ok((value.to_int(), next))
 }

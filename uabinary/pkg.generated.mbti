@@ -48,6 +48,8 @@ pub(all) struct ExpandedNodeId {
 pub enum NodeId {
   Numeric(namespace_index~ : Int32, identifier~ : Int64)
   String(namespace_index~ : Int32, identifier~ : String)
+  Guid(namespace_index~ : Int32, identifier~ : Bytes)
+  ByteString(namespace_index~ : Int32, identifier~ : Bytes)
 }
 
 #derive(Eq, @debug.Debug)

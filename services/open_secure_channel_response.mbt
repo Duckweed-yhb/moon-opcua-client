@@ -144,8 +144,14 @@ fn read_response_bytes(
     Err(e) => return Err(e)
     Ok(value) => value
   }
+  // A null ByteString (length 0xFFFFFFFF per Part 6) is equivalent to an
+  // empty nonce for this client; some server stacks encode an absent nonce
+  // as null rather than as a zero-length ByteString.
+  if length == 0xFFFF_FFFFL {
+    return Ok(([], next))
+  }
   if length > 0x7FFF_FFFFL {
-    return Err("services: null server nonce is not supported")
+    return Err("services: server nonce exceeds UInt32 range")
   }
   let count = length.to_int()
   if next + count > data.length() {

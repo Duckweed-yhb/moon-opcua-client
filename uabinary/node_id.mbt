@@ -4,6 +4,8 @@
 pub enum NodeId {
   Numeric(namespace_index~ : Int32, identifier~ : Int64)
   String(namespace_index~ : Int32, identifier~ : String)
+  Guid(namespace_index~ : Int32, identifier~ : Bytes)
+  ByteString(namespace_index~ : Int32, identifier~ : Bytes)
 }
 
 ///|
@@ -83,6 +85,30 @@ pub fn encode_node_id(value : NodeId) -> Array[Int32] {
       out.append(bytes)
       out
     }
+    // Server-assigned session tokens are echoed back verbatim in request headers.
+    NodeId::Guid(namespace_index~, identifier~) => {
+      let body = identifier.to_array().map(byte => byte.to_int())
+      let out = [4, namespace_index & 0xFF, (namespace_index >> 8) & 0xFF]
+      out.append(body)
+      out
+    }
+    NodeId::ByteString(namespace_index~, identifier~) => {
+      let body = identifier.to_array()
+      let out = [5, namespace_index & 0xFF, (namespace_index >> 8) & 0xFF]
+      if body.length() == 0 {
+        out.append([0xFF, 0xFF, 0xFF, 0xFF])
+      } else {
+        let length = body.length()
+        out.append([
+          length & 0xFF,
+          (length >> 8) & 0xFF,
+          (length >> 16) & 0xFF,
+          (length >> 24) & 0xFF,
+        ])
+        out.append(body.map(byte => byte.to_int()))
+      }
+      out
+    }
   }
 }
 
@@ -96,7 +122,7 @@ pub fn decode_node_id(
     return Err("uabinary: truncated NodeId encoding mask")
   }
   let mask = data[start]
-  if mask < 0 || mask > 3 {
+  if mask < 0 || mask > 5 {
     return Err("uabinary: unsupported NodeId encoding mask " + mask.to_string())
   }
   match mask {
@@ -148,6 +174,44 @@ pub fn decode_node_id(
         Ok(value) => value
       }
       Ok((NodeId::String(namespace_index~, identifier~), end))
+    }
+    4 => {
+      if start + 19 > data.length() {
+        return Err("uabinary: truncated Guid NodeId")
+      }
+      let namespace_index = data[start + 1] | (data[start + 2] << 8)
+      let guid_bytes = data[start + 3:start + 19]
+      let identifier = Bytes::from_array(
+        guid_bytes.map(value => value.to_byte()),
+      )
+      Ok((NodeId::Guid(namespace_index~, identifier~), start + 19))
+    }
+    5 => {
+      if start + 3 > data.length() {
+        return Err("uabinary: truncated ByteString NodeId namespace")
+      }
+      let namespace_index = data[start + 1] | (data[start + 2] << 8)
+      let (length, next) = match @uatcp.read_u32_le(data, start + 3) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      if length == 0xFFFF_FFFFL {
+        let identifier = Bytes::from_array([])
+        Ok((NodeId::ByteString(namespace_index~, identifier~), next))
+      } else if length > 0x7FFF_FFFFL {
+        Err("uabinary: invalid ByteString NodeId identifier length")
+      } else if next + length.to_int() > data.length() {
+        Err("uabinary: truncated ByteString NodeId identifier")
+      } else {
+        let raw = data[next:next + length.to_int()]
+        let identifier = Bytes::from_array(raw.map(value => value.to_byte()))
+        Ok(
+          (
+            NodeId::ByteString(namespace_index~, identifier~),
+            next + length.to_int(),
+          ),
+        )
+      }
     }
     _ => abort("unreachable NodeId encoding mask")
   }
@@ -260,8 +324,49 @@ test "NodeId constructors and decoder reject invalid ranges" {
   )
   assert_eq(
     decode_node_id([0x05], 0),
-    Err("uabinary: unsupported NodeId encoding mask 5"),
+    Err("uabinary: truncated ByteString NodeId namespace"),
   )
+}
+
+///|
+test "Guid and ByteString NodeIds decode server-assigned session tokens" {
+  // Guid: mask 4, namespace 1, 16-byte GUID.
+  let guid_wire = [
+    0x04, 0x01, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A,
+    0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
+  ]
+  let (guid, guid_end) = decode_node_id(guid_wire, 0).unwrap()
+  assert_eq(guid_end, guid_wire.length())
+  let guid_ok = match guid {
+    NodeId::Guid(namespace_index~, identifier~) =>
+      namespace_index == 1 &&
+      bytes_to_wire(identifier) ==
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    _ => false
+  }
+  assert_eq(guid_ok, true)
+
+  // ByteString: mask 5, namespace 2, length 3, three identifier bytes.
+  let byte_wire = [0x05, 0x02, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03]
+  let (byte_id, byte_end) = decode_node_id(byte_wire, 0).unwrap()
+  assert_eq(byte_end, byte_wire.length())
+  let byte_ok = match byte_id {
+    NodeId::ByteString(namespace_index~, identifier~) =>
+      namespace_index == 2 && bytes_to_wire(identifier) == [1, 2, 3]
+    _ => false
+  }
+  assert_eq(byte_ok, true)
+
+  // Null ByteString identifier decodes to an empty identifier.
+  let null_wire = [0x05, 0x02, 0x00, 0xFF, 0xFF, 0xFF, 0xFF]
+  let (null_id, null_end) = decode_node_id(null_wire, 0).unwrap()
+  assert_eq(null_end, null_wire.length())
+  let null_ok = match null_id {
+    NodeId::ByteString(namespace_index~, identifier~) =>
+      namespace_index == 2 && bytes_to_wire(identifier) == []
+    _ => false
+  }
+  assert_eq(null_ok, true)
 }
 
 ///|
