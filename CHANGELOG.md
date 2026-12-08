@@ -44,6 +44,32 @@
 - 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
   测试 Native 131/131，JS/Wasm/Wasm-GC 各 130/130（新增 4 条单测）。
 
+### 第五轮：入站多块响应重组真实链路（2026-12-08）
+
+- 入站重组：`securechannel/conversation.mbt` 新增 `reassemble_symmetric`，把一条响应的
+  多个 `C` 中间块与 `F` 终块按到达顺序聚合；校验消息类型、通道令牌、RequestId 一致与
+  SequenceNumber 逐块连续，拒绝 `A` 中止块、终块后再来块、缺终块与长度不一致。
+  `clientcore/handshake.mbt` 新增 `accept_service_frames`，逐块喂入站序号跟踪后再把
+  聚合正文与在途请求归属关联；既有 `accept_service_response` 单块路径签名与行为不变。
+- 通道缓冲构造：`ClientHandshake::new_with_buffers` 显式声明 HEL 收发缓冲大小，`new`
+  保持默认 65535；缓冲值校验在 UInt32 范围内。
+- 单测：多块 `C,C,F` 聚合正文相等、单终块往返、RequestId 跨块变更拒绝、序号不连续拒绝；
+  多帧响应归属关联（续块序号连续、RequestId 一致）。
+- 真实链路：`examples/live_inbound_chunk` + `scripts/run_inbound_chunking_harness.py`
+  在受控 asyncua 1.1.8 服务器以 HEL `ReceiveBufferSize=300` 读取只读 `Demo.LargeText`
+  620 字节 ASCII String；服务端拆 3 块（2 `C` + 1 `F`），帧字节 300/300/154，序号
+  6/7/8 连续；客户端重组解码值与节点值逐字节一致，本机 PASS，原始输出见
+  `docs/evidence/2026-12-08-chunking-local/02-live_inbound_chunk.log`。harness 已串入
+  `live-interop` CI job。
+- 矩阵该行保持 Partial：`A` 中止块真实链路未触发（受控 asyncua 不支持传输中途主动发
+  Abort）；出站分块阈值仍为示例内固定小值，未绑定通道协商缓冲；重组序号连续性按 +1
+  校验，未覆盖 UInt32 回绕；入站仅在小缓冲 300 下验证一种 3 块响应。
+- 公共 API 为纯新增：`reassemble_symmetric`、`accept_service_frames`、
+  `new_with_buffers`，既有签名未删未改；`pkg.generated.mbti` 已用 `moon info` 重新生成，
+  diff 为纯新增行。
+- 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
+  测试 Native 136/136，JS/Wasm/Wasm-GC 各 135/135（新增 5 条单测）。
+
 ### 第二轮证据补全（2026-12-08）
 
 - 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。

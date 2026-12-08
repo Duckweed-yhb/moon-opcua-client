@@ -73,7 +73,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；标量 Variant 和 DataValue 基于 MoonUA 编解码；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
-- `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块（请求方向已本机真实链路验证，入站多块响应与 `A` 中止仍仅单测覆盖）；
+- `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块仍仅单测覆盖）；
 - `SecurityPolicy None` 下的匿名 CreateSession 请求编码及响应解码；
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 可选删除订阅的 CloseSession 请求与响应解码；
@@ -200,7 +200,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 127/127；JavaScript、Wasm、Wasm-GC 各为 126/126。GitHub
+Native 当前为 136/136；JavaScript、Wasm、Wasm-GC 各为 135/135。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝与 KeepAlive 存活六条链路（该 job 尚未在 GitHub
