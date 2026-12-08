@@ -156,6 +156,16 @@ async def main() -> None:
         )
         if node_id == "Demo.Temperature":
             await variable.set_writable()
+    # A writable String variable gives the chunking example a large payload to
+    # write and read back, so the multi-chunk C/F reassembly path can be
+    # exercised end to end over the real UA-TCP transport.
+    greeting = await demo.add_variable(
+        ua.NodeId("Demo.Greeting", namespace),
+        "Greeting",
+        "hello",
+        ua.VariantType.String,
+    )
+    await greeting.set_writable()
 
     _install_paging(server)
 

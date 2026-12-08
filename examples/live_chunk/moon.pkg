@@ -1,0 +1,16 @@
+///| Real-link multi-chunk SecureConversation example: a long String Write is
+/// split into continuation (`C`) chunks plus one final (`F`) chunk on the
+/// send side, the controlled asyncua server reassembles it, and the client
+/// reads the value back over the real UA-TCP transport.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/transport",
+  "Duckweed/moon-opcua-client/uabinary",
+  "Duckweed/moon-opcua-client/uatcp",
+}

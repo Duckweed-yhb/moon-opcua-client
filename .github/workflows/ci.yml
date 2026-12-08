@@ -146,6 +146,10 @@ jobs:
         shell: bash
         run: python scripts/run_read_write_badcode_harness.py
 
+      - name: Multi-chunk SecureConversation split and reassembly over the live link
+        shell: bash
+        run: python scripts/run_chunking_harness.py
+
       - name: KeepAlive timeout reconnect and subscription rebuild
         shell: bash
         run: python scripts/run_liveness_harness.py
