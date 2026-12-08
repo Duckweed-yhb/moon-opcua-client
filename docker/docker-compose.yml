@@ -1,0 +1,12 @@
+# Third-implementation cross-check oracle (open62541). Started on demand only;
+# it is not part of the default local interop set. See
+# scripts/open62541/README.md. This service has not been executed locally.
+services:
+  open62541-oracle:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: moon-opcua-open62541-oracle
+    container_name: moon-opcua-open62541
+    ports:
+      - "127.0.0.1:4842:4842"
