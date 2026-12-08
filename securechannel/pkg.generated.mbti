@@ -14,6 +14,8 @@ pub fn encode_open_chunk(OpenChunk) -> Array[Int32]
 
 pub fn encode_symmetric_chunk(SymmetricChunk) -> Array[Int32]
 
+pub fn encode_symmetric_chunks(SequenceState, String, SymmetricSecurityHeader, Int64, Array[Int32], Int32) -> Result[Array[Array[Int32]], String]
+
 pub fn security_policy_none_uri() -> String
 
 // Errors

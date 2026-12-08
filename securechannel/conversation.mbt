@@ -113,12 +113,105 @@ pub fn encode_symmetric_chunk(value : SymmetricChunk) -> Array[Int32] {
   if value.message_type != "MSG" && value.message_type != "CLO" {
     abort("securechannel: symmetric chunk type must be MSG or CLO")
   }
+  wrap_symmetric_chunk(
+    value.message_type,
+    value.security_header,
+    value.sequence_header.sequence_number,
+    value.sequence_header.request_id,
+    value.body,
+    0x46,
+  )
+}
+
+///|
+/// Split one symmetric message into `C` continuation chunks followed by one
+/// `F` final chunk. Every chunk repeats the symmetric security header and the
+/// sequence header; the SequenceNumber increments per chunk while the RequestId
+/// stays constant across the whole message. `max_payload` bounds the service
+/// body bytes per chunk; the fixed headers are outside that limit.
+///
+/// A body that fits in one chunk yields a single `F` chunk, matching
+/// `encode_symmetric_chunk`. Sequence numbers are drawn from the channel's
+/// `SequenceState`, so split chunks stay consecutive on the wire.
+pub fn encode_symmetric_chunks(
+  state : SequenceState,
+  message_type : String,
+  security_header : SymmetricSecurityHeader,
+  request_id : Int64,
+  body : Array[Int32],
+  max_payload : Int32,
+) -> Result[Array[Array[Int32]], String] {
+  if message_type != "MSG" && message_type != "CLO" {
+    return Err("securechannel: symmetric chunk type must be MSG or CLO")
+  }
+  if max_payload < 1 {
+    return Err("securechannel: maximum chunk payload must be positive")
+  }
+  if request_id < 0L || request_id > 0xFFFF_FFFFL {
+    return Err("securechannel: RequestId is outside UInt32")
+  }
+  let chunks : Array[Array[Int32]] = []
+  let total = body.length()
+  if total == 0 {
+    let frame = wrap_symmetric_chunk(
+      message_type,
+      security_header,
+      state.allocate_sequence(),
+      request_id,
+      [],
+      0x46,
+    )
+    chunks.push(frame)
+    return Ok(chunks)
+  }
+  let mut offset = 0
+  while offset < total {
+    let remaining = total - offset
+    let is_final = remaining <= max_payload
+    let slice_len = if is_final { remaining } else { max_payload }
+    let sequence_number = state.allocate_sequence()
+    let slice : Array[Int32] = []
+    for i in offset..<(offset + slice_len) {
+      slice.push(body[i])
+    }
+    let chunk_type = if is_final { 0x46 } else { 0x43 }
+    chunks.push(
+      wrap_symmetric_chunk(
+        message_type, security_header, sequence_number, request_id, slice, chunk_type,
+      ),
+    )
+    offset = offset + slice_len
+  }
+  Ok(chunks)
+}
+
+///|
+/// Assemble one symmetric chunk frame from its per-chunk fields.
+fn wrap_symmetric_chunk(
+  message_type : String,
+  security_header : SymmetricSecurityHeader,
+  sequence_number : Int64,
+  request_id : Int64,
+  slice : Array[Int32],
+  chunk_type : Int32,
+) -> Array[Int32] {
   let payload : Array[Int32] = []
-  push_conversation_u32(payload, value.security_header.secure_channel_id)
-  push_conversation_u32(payload, value.security_header.token_id)
-  push_sequence_header(payload, value.sequence_header)
-  payload.append(value.body)
-  wrap_final_chunk(value.message_type, payload)
+  push_conversation_u32(payload, security_header.secure_channel_id)
+  push_conversation_u32(payload, security_header.token_id)
+  push_sequence_header(payload, { sequence_number, request_id, })
+  payload.append(slice)
+  let header = match
+    @uatcp.MessageHeader::new(
+      message_type,
+      chunk_type,
+      payload.length().to_int64() + 8L,
+    ) {
+    Ok(value) => value
+    Err(e) => abort(e)
+  }
+  let frame = @uatcp.encode_header(header)
+  frame.append(payload)
+  frame
 }
 
 ///|
@@ -310,6 +403,72 @@ test "MSG and CLO chunks preserve channel token and body" {
     }
     assert_eq(decode_symmetric_chunk(encode_symmetric_chunk(value)), Ok(value))
   }
+}
+
+///|
+test "symmetric splitter keeps one final chunk when the body fits" {
+  let state = SequenceState::new()
+  let security : SymmetricSecurityHeader = {
+    secure_channel_id: 42L,
+    token_id: 9L,
+  }
+  let body = [1, 2, 3]
+  let chunks = encode_symmetric_chunks(state, "MSG", security, 5L, body, 100).unwrap()
+  assert_eq(chunks.length(), 1)
+  let header = @uatcp.decode_header(chunks[0]).unwrap()
+  assert_eq(header.chunk_type, 0x46)
+  let decoded = decode_symmetric_chunk(chunks[0]).unwrap()
+  assert_eq(decoded.body, body)
+  assert_eq(decoded.sequence_header.request_id, 5L)
+}
+
+///|
+test "symmetric splitter emits continuation chunks with consecutive sequences" {
+  let state = SequenceState::new()
+  let security : SymmetricSecurityHeader = {
+    secure_channel_id: 7L,
+    token_id: 3L,
+  }
+  let body : Array[Int32] = [1, 2, 3, 4, 5, 6, 7]
+  let chunks = encode_symmetric_chunks(state, "MSG", security, 11L, body, 3).unwrap()
+  // 7 bytes at 3 bytes per chunk: C(3), C(3), F(1).
+  assert_eq(chunks.length(), 3)
+  let types = [0x43, 0x43, 0x46]
+  let sequences = [1L, 2L, 3L]
+  let reassembled : Array[Int32] = []
+  for index, frame in chunks {
+    let header = @uatcp.decode_header(frame).unwrap()
+    assert_eq(header.chunk_type, types[index])
+    let (channel, p1) = @uatcp.read_u32_le(frame, 8).unwrap()
+    let (token, p2) = @uatcp.read_u32_le(frame, p1).unwrap()
+    let (sequence, p3) = @uatcp.read_u32_le(frame, p2).unwrap()
+    let (request_id, p4) = @uatcp.read_u32_le(frame, p3).unwrap()
+    assert_eq(channel, 7L)
+    assert_eq(token, 3L)
+    assert_eq(sequence, sequences[index])
+    assert_eq(request_id, 11L)
+    for i in p4..<frame.length() {
+      reassembled.push(frame[i])
+    }
+  }
+  assert_eq(reassembled, body)
+}
+
+///|
+test "symmetric splitter rejects invalid type and payload limit" {
+  let state = SequenceState::new()
+  let security : SymmetricSecurityHeader = {
+    secure_channel_id: 1L,
+    token_id: 1L,
+  }
+  assert_eq(
+    encode_symmetric_chunks(state, "OPN", security, 1L, [1], 10),
+    Err("securechannel: symmetric chunk type must be MSG or CLO"),
+  )
+  assert_eq(
+    encode_symmetric_chunks(state, "MSG", security, 1L, [1], 0),
+    Err("securechannel: maximum chunk payload must be positive"),
+  )
 }
 
 ///|

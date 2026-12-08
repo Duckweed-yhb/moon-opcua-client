@@ -23,6 +23,12 @@ pub fn double_variant(value : Double) -> Variant {
 }
 
 ///|
+/// Construct a String scalar Variant across package boundaries.
+pub fn string_variant(value : String) -> Variant {
+  Variant::String(value)
+}
+
+///|
 /// Encode one scalar OPC UA Variant, including its type encoding byte.
 pub fn encode_variant(value : Variant) -> Array[Int32] {
   let writer = @moonua.UaWriter::new()

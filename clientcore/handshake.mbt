@@ -219,6 +219,39 @@ pub fn ClientHandshake::send_service(
 }
 
 ///|
+/// Wrap one service body into one or more correlated SecurityPolicy None MSG
+/// chunks. The body is split so each chunk carries at most `max_payload`
+/// service bytes; a body that fits stays a single `F` chunk. Every chunk shares
+/// the RequestId; SequenceNumbers are consecutive across the split. The
+/// caller writes every returned frame in order before reading the response.
+pub fn ClientHandshake::send_service_frames(
+  self : ClientHandshake,
+  body : Array[Int32],
+  max_payload : Int32,
+) -> Result[Array[Array[Int32]], String] {
+  if self.phase[0] != HandshakePhase::ChannelOpen {
+    return Err("clientcore: service request requires an open SecureChannel")
+  }
+  if self.outstanding_request_id[0] is Some(_) {
+    return Err("clientcore: one service request is already outstanding")
+  }
+  let token = match self.token[0] {
+    None => return Err("clientcore: SecureChannel token is missing")
+    Some(value) => value
+  }
+  let request_id = self.sequence.allocate_request_id()
+  self.outstanding_request_id[0] = Some(request_id)
+  @securechannel.encode_symmetric_chunks(
+    self.sequence,
+    "MSG",
+    { secure_channel_id: token.channel_id, token_id: token.token_id, },
+    request_id,
+    body,
+    max_payload,
+  )
+}
+
+///|
 /// Validate one MSG response and return its service body.
 pub fn ClientHandshake::accept_service_response(
   self : ClientHandshake,
@@ -467,6 +500,88 @@ test "open channel correlates one MSG service exchange" {
       sequence_number: 11L,
       request_id: decoded.sequence_header.request_id,
     },
+    body: [4, 5, 6],
+  })
+  assert_eq(client.accept_service_response(response), Ok([4, 5, 6]))
+}
+
+///|
+test "send_service_frames splits a large body with one correlated request id" {
+  let client = ClientHandshake::new("opc.tcp://localhost:4840")
+  ignore(client.start())
+  client
+  .accept_transport_response(
+    @uatcp.encode_acknowledge({
+      protocol_version: 0L,
+      receive_buffer_size: 8192L,
+      send_buffer_size: 8192L,
+      max_message_size: 0L,
+      max_chunk_count: 0L,
+    }),
+  )
+  .unwrap()
+  let header = @services.RequestHeader::anonymous(0L, 1L, 1000L).unwrap()
+  let open = client
+    .open_channel(
+      @services.OpenSecureChannelRequest::issue_none(header, 60_000L).unwrap(),
+    )
+    .unwrap()
+  let open_request = @securechannel.decode_open_chunk(open).unwrap()
+  let open_response : @services.OpenSecureChannelResponse = {
+    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    server_protocol_version: 0L,
+    security_token: {
+      channel_id: 9L,
+      token_id: 3L,
+      created_at: 0L,
+      revised_lifetime: 60_000L,
+    },
+    server_nonce: [],
+  }
+  ignore(
+    client
+    .accept_open_response(
+      @securechannel.encode_open_chunk({
+        secure_channel_id: 9L,
+        security_header: {
+          security_policy_uri: @securechannel.security_policy_none_uri(),
+          sender_certificate: None,
+          receiver_certificate_thumbprint: None,
+        },
+        sequence_header: {
+          sequence_number: 10L,
+          request_id: open_request.sequence_header.request_id,
+        },
+        body: @services.encode_open_secure_channel_response(open_response),
+      }),
+    )
+    .unwrap(),
+  )
+  let body : Array[Int32] = []
+  for i in 0..<40 {
+    body.push(i % 256)
+  }
+  let frames = client.send_service_frames(body, 8).unwrap()
+  assert_true(frames.length() > 1)
+  let first = frames[0]
+  let (channel, p1) = @uatcp.read_u32_le(first, 8).unwrap()
+  let (token, p2) = @uatcp.read_u32_le(first, p1).unwrap()
+  let (first_sequence, p3) = @uatcp.read_u32_le(first, p2).unwrap()
+  let (request_id, _) = @uatcp.read_u32_le(first, p3).unwrap()
+  let mut expected_sequence = first_sequence
+  for frame in frames {
+    let (_, q1) = @uatcp.read_u32_le(frame, 8).unwrap()
+    let (_, q2) = @uatcp.read_u32_le(frame, q1).unwrap()
+    let (sequence, q3) = @uatcp.read_u32_le(frame, q2).unwrap()
+    let (rid, _) = @uatcp.read_u32_le(frame, q3).unwrap()
+    assert_eq(sequence, expected_sequence)
+    assert_eq(rid, request_id)
+    expected_sequence = expected_sequence + 1L
+  }
+  let response = @securechannel.encode_symmetric_chunk({
+    message_type: "MSG",
+    security_header: { secure_channel_id: channel, token_id: token, },
+    sequence_header: { sequence_number: 11L, request_id, },
     body: [4, 5, 6],
   })
   assert_eq(client.accept_service_response(response), Ok([4, 5, 6]))

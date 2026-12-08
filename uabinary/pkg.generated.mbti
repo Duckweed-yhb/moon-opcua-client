@@ -28,6 +28,8 @@ pub fn numeric_node_id(Int32, Int64) -> Result[NodeId, String]
 
 pub fn string_node_id(Int32, String) -> Result[NodeId, String]
 
+pub fn string_variant(String) -> Variant
+
 // Errors
 
 // Types and methods
