@@ -75,7 +75,7 @@ jobs:
         run: moon run examples/handshake --target native
 
   live-interop:
-    name: live OPC UA read/write, reconnect and replay (ubuntu-latest)
+    name: live OPC UA read/write, reconnect, replay and subscription lifecycle (ubuntu-latest)
     runs-on: ubuntu-latest
 
     steps:
@@ -127,7 +127,7 @@ jobs:
           grep -q "Read back: 25.75" /tmp/live-read.log
           grep -q "Session closed" /tmp/live-read.log
 
-      # 下面两个 harness 各自起停受控服务器，复用 127.0.0.1:4840；
+      # 下面三个 harness 各自起停受控服务器，复用 127.0.0.1:4840；
       # 串行执行，避免端口占用。harness 内部对客户端超时 30 秒。
       - name: Reconnect after the controlled server is replaced
         shell: bash
@@ -136,3 +136,7 @@ jobs:
       - name: Requeue and replay the timed-out request after reconnect
         shell: bash
         run: python scripts/run_requeue_harness.py
+
+      - name: Subscription create, monitor, DataChange and delete lifecycle
+        shell: bash
+        run: python scripts/run_subscription_lifecycle_harness.py
