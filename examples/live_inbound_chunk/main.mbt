@@ -12,18 +12,20 @@
 ///
 /// This example only exercises the local controlled-server link. It does not
 /// claim OPC Foundation certification or a CTT result.
-fn run() -> Result[Unit, String] {
+fn run(recv_buffer : Int64) -> Result[Unit, String] {
   let endpoint = "opc.tcp://127.0.0.1:4840"
   let connection = match
     @transport.connect_with_timeout("127.0.0.1", 4840, 5_000) {
     Err(e) => return Err("inbound chunk: TCP connect failed: " + e)
     Ok(value) => value
   }
-  // Small declared receive capacity: the peer splits outbound chunks at this
-  // limit. The send buffer stays at the default so our small outbound frames
-  // are not constrained.
+  // Declared receive capacity: the peer splits outbound chunks at this limit.
+  // The send buffer stays at the default so our small outbound frames are not
+  // constrained.
   let channel = match
-    @clientcore.ClientHandshake::new_with_buffers(endpoint, 300L, 65_535L) {
+    @clientcore.ClientHandshake::new_with_buffers(
+      endpoint, recv_buffer, 65_535L,
+    ) {
     Err(e) => return Err("inbound chunk: handshake limits: " + e)
     Ok(value) => value
   }
@@ -43,7 +45,7 @@ fn run() -> Result[Unit, String] {
 
   let pattern = "abcdefghij"
   let mut expected = ""
-  for _ in 0..<62 {
+  for _ in 0..<250 {
     expected = expected + pattern
   }
 
@@ -87,7 +89,9 @@ fn run() -> Result[Unit, String] {
     sequences.push(sequence.to_string())
   }
   println(
-    "Inbound chunks: total=" +
+    "Inbound chunks: recv_buffer=" +
+    recv_buffer.to_string() +
+    " total=" +
     frames.length().to_string() +
     " c=" +
     c_count.to_string() +
@@ -352,7 +356,18 @@ fn close_session(
 
 ///|
 fn main {
-  match run() {
+  let args = @env.args()
+  let recv_buffer = if args.length() >= 2 {
+    @string.parse_int(args[1]) catch {
+      _ => {
+        println("inbound chunk: invalid receive buffer size")
+        @env.exit(1)
+      }
+    }
+  } else {
+    300
+  }
+  match run(recv_buffer.to_int64()) {
     Err(reason) => {
       println("live inbound chunk failed: " + reason)
       @env.exit(1)

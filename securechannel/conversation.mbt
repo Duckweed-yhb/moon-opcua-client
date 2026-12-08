@@ -294,7 +294,7 @@ pub fn reassemble_symmetric(
             "securechannel: chunk RequestId does not match the message",
           )
         }
-        if sequence != last_sequence + 1L {
+        if sequence != next_u32_nonzero(last_sequence) {
           return Err("securechannel: chunk SequenceNumber is not consecutive")
         }
         last_sequence = sequence
@@ -649,6 +649,30 @@ test "reassembler rejects a non-consecutive SequenceNumber" {
   let frames : Array[Array[Int32]] = [
     test_sym_frame(7L, 3L, 1L, 5L, 0x43, [1]),
     test_sym_frame(7L, 3L, 5L, 5L, 0x46, [2]),
+  ]
+  assert_eq(
+    reassemble_symmetric(frames),
+    Err("securechannel: chunk SequenceNumber is not consecutive"),
+  )
+}
+
+///|
+test "reassembler accepts SequenceNumber wrap from max back to one" {
+  let frames : Array[Array[Int32]] = [
+    test_sym_frame(7L, 3L, 0xFFFFFFFEL, 5L, 0x43, [1]),
+    test_sym_frame(7L, 3L, 0xFFFF_FFFFL, 5L, 0x43, [2]),
+    test_sym_frame(7L, 3L, 1L, 5L, 0x46, [3]),
+  ]
+  let assembled = reassemble_symmetric(frames).unwrap()
+  assert_eq(assembled.body, [1, 2, 3])
+  assert_eq(assembled.sequence_header.sequence_number, 1L)
+}
+
+///|
+test "reassembler rejects a gap that skips the wrapped value" {
+  let frames : Array[Array[Int32]] = [
+    test_sym_frame(7L, 3L, 0xFFFF_FFFFL, 5L, 0x43, [1]),
+    test_sym_frame(7L, 3L, 2L, 5L, 0x46, [2]),
   ]
   assert_eq(
     reassemble_symmetric(frames),

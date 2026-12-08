@@ -170,7 +170,7 @@ async def main() -> None:
     # response body. The client declares a small ReceiveBufferSize in its HEL,
     # so the server splits this ReadResponse into continuation (`C`) chunks
     # plus one final (`F`) chunk over the real UA-TCP transport.
-    large_text = ("abcdefghij" * 62)
+    large_text = ("abcdefghij" * 250)
     await demo.add_variable(
         ua.NodeId("Demo.LargeText", namespace),
         "LargeText",

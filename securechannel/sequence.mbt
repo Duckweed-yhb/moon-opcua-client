@@ -100,6 +100,14 @@ fn increment_u32_nonzero(value : Int64) -> Int64 {
 }
 
 ///|
+/// Next UInt32 SequenceNumber after `value`, wrapping `0xFFFFFFFF` back to
+/// one (zero is skipped), matching the outbound allocator. The reassembler
+/// uses the same rule so its continuity check agrees with the send side.
+pub fn next_u32_nonzero(value : Int64) -> Int64 {
+  increment_u32_nonzero(value)
+}
+
+///|
 test "outbound sequence and request ids have independent counters" {
   let state = SequenceState::new()
   assert_eq(state.allocate_sequence(), 1L)
