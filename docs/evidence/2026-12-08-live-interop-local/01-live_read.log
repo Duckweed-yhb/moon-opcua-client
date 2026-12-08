@@ -1,0 +1,12 @@
+Connected: opc.tcp://127.0.0.1:4840
+Secure channel opened
+Session created
+Session activated
+Paged browse: 6 references across 3 Browse round(s)
+Browsed: Objects/Demo/Temperature
+Node: ns=2;s=Demo.Temperature
+Status: Good
+Value: 23.5
+Wrote: 25.75
+Read back: 25.75
+Session closed

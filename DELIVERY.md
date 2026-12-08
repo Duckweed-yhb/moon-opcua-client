@@ -62,8 +62,10 @@ BadSubscriptionIdInvalid 0x80280000）且坏码保留、拒绝后会话可复用
 策略并回复 OPN，TLS/安全策略失败模式不在该 harness 覆盖范围。
 
 第二独立实现交叉验证：node-opcua 2.191.0 本机已安装并执行，`live_crosscheck` 对该栈
-跑通 Browse/Read/Write/回读/CloseSession；open62541 本机无 docker、cmake 与 MSVC `cl`，
-pip 也无对应包，本轮未执行，留待第三套实现交叉验证。asyncua 1.1.8 受控服务器链路在本机可复现。
+跑通 Browse/Read/Write/回读/CloseSession；open62541 的可复现 Dockerfile、compose 与启动脚本
+已就绪（`docker/`、`scripts/open62541/`，固定 tag `v1.3.19`，端点 4842），本机无 docker、
+cmake 与 MSVC `cl`，pip 也无对应包，脚本就绪但本轮未执行，不构成互操作证据，留待第三套实现
+交叉验证。asyncua 1.1.8 受控服务器链路在本机可复现。
 详见 CONFORMANCE.md 附录「第二实现状态」。
 
 仓库当前版本为 `0.2.0`，已于 2026-12-07 发布到 Mooncakes；上面的安装命令对应
@@ -93,7 +95,9 @@ pip 也无对应包，本轮未执行，留待第三套实现交叉验证。asyn
   MethodCall、TranslateBrowsePaths 等未列入终点的服务；PubSub、Companion Spec、CTT 认证。
 - 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；发送侧不支持大 MSG 多块拆分（`C` 中间块），
   多块重组侧有实现；`live-interop` job 已在 CI 配置中串入坏码与存活链路，但尚未在 GitHub runner
-  实跑，本机按 CI 等价命令复跑通过；open62541 第三套实现交叉验证待工具链环境。
+  实跑；2026-12-08 本机按 CI 等价命令串行复跑六条链路均 PASS，原始输出与耗时见
+  `docs/evidence/2026-12-08-live-interop-local/`；open62541 第三套实现交叉验证脚本已就绪，
+  待工具链环境实跑。
 - 编码器对越界 UInt32、非法 ByteString/字符串长度直接 abort，属调用方违约的
   前置条件，不是已处理的运行时错误路径，也不会静默截断。
 - `SecurityPolicy None` 只用于协议开发与测试，不应被解释为生产安全部署方案。

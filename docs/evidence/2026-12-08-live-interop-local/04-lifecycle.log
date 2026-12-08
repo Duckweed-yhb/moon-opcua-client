@@ -1,0 +1,7 @@
+Subscription created: id=78
+Monitored item created: id=112
+DataChange: client_handle=1 value=23.5
+Subscription deleted: status=Good
+Post-delete silence: round 1 ended early: transport: receive timed out
+Post-delete silence: observed 1 of up to 2 rounds, 0 notifications after delete (2000 ms budget)
+subscription lifecycle harness: PASS

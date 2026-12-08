@@ -1,0 +1,5 @@
+BadCode read unknown node: status=0x80340000
+Session reuse after bad read: Good
+BadCode write readonly node: status=0x801F0000
+BadCode delete unknown subscription: status=0x80280000
+badcode harness: PASS (read=0x80340000, write=0x801F0000, delete=0x80280000)

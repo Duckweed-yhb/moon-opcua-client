@@ -1,0 +1,6 @@
+Subscription created: id=78
+DataChange: value=23.5
+KeepAlive idle timeout, reconnecting after 500 ms: clientcore: one service request is already outstanding
+Reconnected and subscription rebuilt
+Resumed after reconnect: value=23.5
+liveness harness: PASS

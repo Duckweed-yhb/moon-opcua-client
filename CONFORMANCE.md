@@ -2,7 +2,8 @@
 
 本文件固化 `moon-opcua-client` 当前版本（`0.2.0`）的目标规范、符合性终点、能力矩阵与永久非目标。
 审核者可据此判断每一项兼容限制属于「本阶段尚未完成」「后续里程碑」还是「明确不做」，
-而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目**不声称通过 OPC Foundation CTT**。
+而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目未参加 OPC Foundation
+官方认证测试，不声称通过 CTT。
 
 ## 1. 目标声明
 
@@ -96,8 +97,8 @@
 |---|---|---|---|---|---|
 | 退避重连策略：最大次数、指数退避、上限因子、可取消 | Supported | `clientcore/reconnect.mbt` | 策略参数校验、退避增长与封顶、成功重置预算、耗尽、二次超时计入、取消终态 | `run_reconnect_harness.py`：受控服务器被杀掉再拉起后重连重建、稳态读 23.5 | 耗尽/取消路径仅纯时钟单测，无真实链路证据 |
 | 通知序列号追踪：去重、陈旧、跳跃区间 | Partial | `clientcore/notification_tracker.mbt` | 严格序与缺口、重复去重、陈旧判定、首条接受推进 | 无真实陈旧/跳跃链路验证 | 仅单测覆盖 |
-| Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job，本机按 CI 等价命令复跑 PASS，GitHub runner 尚未实跑该 job | 耗尽/取消路径仅纯时钟单测；harness 在 CI runner 上的执行留待后续 |
-| KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接 | 耗尽/取消路径仅纯时钟单测；runner 未实跑 |
+| Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job；2026-12-08 本机按 CI 等价命令串行复跑 PASS（12290 ms，日志 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`），GitHub runner 尚未实跑该 job | 已补本机 liveness 链路复跑证据；仍缺 runner 实跑、耗尽/取消路径真实链路、纯静默（链路打开但不应答 Publish）场景，后两者仅受控时钟单测 |
+| KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接；2026-12-08 本机串行复跑链路见 `06-liveness.log` | 已补本机联动重连链路复跑证据；仍缺 runner 实跑、耗尽/取消路径真实链路与纯静默场景，后两者仅受控时钟单测 |
 | Publish 超时处置：Requeue 有序保留原始 body 与归属标签 | Supported | `clientcore/notification_queue.mbt`（注册表部分） | 负/重复/未知句柄拒绝、按序回放、标签归属命中、回放保序 | `run_requeue_harness.py`：旧句柄→新句柄、标签命中、deadline 重新武装、回放值 23.5 | — |
 | FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | 无真实链路证据 | 仅单测覆盖 |
 | 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Partial | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | 未接入任何真实示例链路，无互操作证据 | 核心仅单测；宿主侧接线待后续 |
@@ -142,11 +143,12 @@
 ## 8. 后续里程碑（Planned，未进入当前终点）
 
 以下条目是后续候选工作，不构成当前符合性承诺；每条在落地前不写入 Supported。
+条目细化（现状、验收标准、证据来源、状态）见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 1. **响应关联校验**：补齐响应 `RequestHandle` 与在途请求句柄的关联校验。
 2. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
 3. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
-4. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）；open62541 仍待具备 docker/cmake 工具链后按可复现 Dockerfile/构建脚本接入，本机未执行。
+4. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）；open62541 的可复现 Dockerfile、compose 与启动脚本已就绪（`docker/`、`scripts/open62541/`，固定 tag `v1.3.19`，端点 4842），本机因缺 docker/cmake/MSVC `cl` 工具链未执行。
 5. **端点与发现**：评估并实现 GetEndpoints / FindServers 等端点选择前置服务。
 
 ## 9. 永久非目标（Out of scope）
@@ -155,7 +157,7 @@
 - 替代完整 OPC UA 服务器 SDK，或提供服务器侧地址空间/会话管理实现。
 - OPC UA PubSub（发布订阅消息代理模型）。
 - 全部 Companion Specification（机器人、机床、楼宇等配套信息模型）。
-- OPC Foundation CTT 认证；本项目任何文档均不声称通过 CTT 或获得官方认证。
+- OPC Foundation CTT 认证；本项目未参加官方认证测试，不声称通过 CTT，任何文档均不表述为获得官方认证。
 - TLS、签名/加密通道、证书签发链校验、用户名口令与证书身份令牌。
 - HistoryRead / HistoryUpdate、MethodCall、TranslateBrowsePathsToNodeIds、RegisterNodes/UnregisterNodes、Query 等未列入第 3 节的服务。
 - 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
@@ -170,7 +172,7 @@
 | 掉线重连与会话重建 | `scripts/run_reconnect_harness.py` + `examples/live_reconnect` | 服务器被杀掉再拉起，退避重连重建通道/会话，稳态读 23.5 |
 | 超时请求入队与重放归属 | `scripts/run_requeue_harness.py` + `examples/live_requeue` | 旧句柄→新句柄、归属标签命中、deadline 重新武装、回放值 23.5 |
 | 订阅创建 / 监控项 / DataChange / 删除生命周期 | `scripts/run_subscription_lifecycle_harness.py` + `examples/live_subscription_lifecycle` | 订阅 id、监控项 id、DataChange 23.5、删除 Good、删除后 2000 ms 预算内零通知 |
-| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知；harness 已串入 `live-interop` CI job，本机按 CI 等价命令复跑 PASS，GitHub runner 尚未实跑 |
+| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知；harness 已串入 `live-interop` CI job，2026-12-08 本机按 CI 等价命令串行复跑 PASS（12290 ms，原始输出见 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`），GitHub runner 尚未实跑 |
 | 传输层边界 | `scripts/run_socket_edge_harness.py` + `examples/live_socket_edge` | 连接 deadline 超时、握手期对端关闭、半帧截断（本地桩，不协商安全策略、不回复 OPN） |
 | 第二实现 node-opcua 交叉验证 | `examples/live_crosscheck` + `scripts/node-opcua/run_node_opcua_server.mjs`（npm `node-opcua@2.191.0`） | Browse `Objects/Demo/Temperature`、Good、基线读取、Write 25.75、回读 25.75、CloseSession；客户端输出 `Cross-check PASS` |
 | 真实链路坏 StatusCode | `examples/live_badcode` + `scripts/run_read_write_badcode_harness.py` | 读不存在节点 `ns=2;s=Does.Not.Exist` → BadNodeIdUnknown `0x80340000`，之后会话复用仍 Good；写只读变量 `Demo.Pressure` → BadUserAccessDenied `0x801F0000`，逐节点结果保序；删未知 subscription id 999999 → BadSubscriptionIdInvalid `0x80280000`，坏码保留在结果数组 |
@@ -179,12 +181,25 @@ CI：`protocol-matrix` 在 Ubuntu 与 Windows 跑格式、零警告检查、构�
 `live-interop` 在 Ubuntu 串行跑 `live_read`、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条链路
 （复用 `127.0.0.1:4840`，串行执行避开端口冲突；job 在 GitHub runner 上的实跑留待后续）。
 
+### 本机等价复跑记录（2026-12-08）
+
+六条链路于 2026-12-08 在本机按 CI 等价命令串行复跑，原始输出与墙钟耗时存于
+`docs/evidence/2026-12-08-live-interop-local/`：`live_read` 1371 ms、重连 12896 ms、
+重放 11673 ms、订阅生命周期 5820 ms、坏码 4146 ms、KeepAlive 存活 12290 ms，合计约
+48196 ms，六条均 PASS。该记录为**本机等价复跑**；`live-interop` job 尚未在 GitHub runner
+实跑，runner 实跑仍属缺口。重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答
+Publish）空闲调度仍仅由受控时钟单测覆盖，未在真实链路上复现。
+
 ### 第二实现状态
 
 - **node-opcua 2.191.0**：本机 Node `v22.23.2`、npm `10.9.8`，已安装并执行。复现命令：
   `cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && node run_node_opcua_server.mjs`
   （服务器默认 `opc.tcp://127.0.0.1:4841`，`OPCUA_PORT`/`OPCUA_HOST` 可覆盖）；`node_modules/` 已在 `.gitignore`，不入库。
   MoonBit 客户端对该栈跑通 Browse → Read → Write → 回读 → CloseSession；其源码未被复制进本仓库。
-- **open62541**：本机无 docker、无 cmake、无 MSVC `cl`，pip 也没有 open62541 包；本轮未执行。
-  保留路径：待环境具备工具链后，提供可复现 Dockerfile 或构建脚本，以 open62541 作为第三套独立实现服务器交叉验证。
+- **open62541**：可复现接入材料已就绪：`docker/Dockerfile`、`docker/docker-compose.yml`、
+  `scripts/open62541/run_open62541_server.ps1` 与说明 `scripts/open62541/README.md`，固定
+  open62541 tag `v1.3.19`（MPL-2.0），端点 `opc.tcp://127.0.0.1:4842`，None 策略、匿名。
+  本机无 docker、无 cmake、无 MSVC `cl`，pip 也没有 open62541 包，**脚本就绪但本轮未执行**，
+  不构成互操作证据；待工具链具备后按 README 复跑，客户端用
+  `moon run examples/live_crosscheck --target native 127.0.0.1 4842` 接入。
 - **asyncua**：`1.1.8`，作为受控互操作服务器之一；其源码未被复制进本仓库。

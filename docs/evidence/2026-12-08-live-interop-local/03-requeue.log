@@ -1,0 +1,16 @@
+Baseline read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Probe read: 23.5
+Requeued handle=14 tag=read-temperature body=88 bytes reason=transport: TCP write failed
+Replaying handle 14 -> 18 tag=read-temperature
+Attributed response by tag=read-temperature
+Replay deadline re-armed at now=13441193360419 fresh deadline=13441193370419 fresh timeout=10000 ms (old deadline was 13441193366888)
+Replayed handle 14 -> 18 value=23.5
+requeue harness: PASS

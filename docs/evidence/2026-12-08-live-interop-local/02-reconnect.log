@@ -1,0 +1,6 @@
+First read: 23.5
+Reconnecting after 500 ms: transport: TCP write failed
+Reconnecting after 2000 ms: clientcore: one service request is already outstanding
+Reconnected and session rebuilt
+Steady read: 23.5
+reconnect harness: PASS

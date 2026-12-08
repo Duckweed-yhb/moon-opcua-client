@@ -45,9 +45,12 @@ milestone.
   2.191.0 (npm) was installed and executed locally as an independent oracle stack;
   the MoonBit client ran Browse → Read → Write → Read-back → CloseSession against it
   (`scripts/node-opcua/`, `node_modules/` is not committed). [open62541](https://github.com/open62541/open62541),
-  MPL-2.0, remains a later third-implementation option: it was not executed this
+  MPL-2.0, remains a later third-implementation option. Its reproducible setup is
+  ready under `docker/` and `scripts/open62541/` (pinned tag `v1.3.19`, endpoint
+  `opc.tcp://127.0.0.1:4842`, None policy, anonymous); it was not executed this
   round because the build machine has neither docker, cmake, nor an MSVC `cl`, and
-  pip has no open62541 package. Node v22.23.2 and npm 10.9.8 are available locally.
+  pip has no open62541 package. The setup is not interoperability evidence.
+  Node v22.23.2 and npm 10.9.8 are available locally.
 - [Eclipse Milo](https://github.com/eclipse/milo), EPL-2.0, is a behavioral
   reference for client concepts. No Milo source code is copied or translated.
 

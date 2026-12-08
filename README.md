@@ -135,7 +135,11 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 ## 边界与后续
 
 后续候选里程碑（响应 RequestHandle 关联校验、Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、open62541 第三套实现交叉验证、端点发现）见
-[CONFORMANCE.md](CONFORMANCE.md) 第 8 节；永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节。
+[CONFORMANCE.md](CONFORMANCE.md) 第 8 节；open62541 的可复现 Dockerfile 与启动脚本已就绪
+（`docker/`、`scripts/open62541/`），本机因缺 docker/cmake/MSVC `cl` 工具链未执行，不构成互操作证据。
+永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节；本项目未参加
+OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（现状、验收标准、证据来源、状态）见
+[docs/ROADMAP.md](docs/ROADMAP.md)。
 当前版本只跑 `SecurityPolicy None` + 匿名身份，该配置仅限本地与受控开发测试网络，不是生产安全方案。
 
 ## 包结构
@@ -158,6 +162,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 - `examples/live_crosscheck/`：对 node-opcua 第二套独立实现服务器的 Browse/Read/Write/回读/关闭闭环；
 - `examples/live_badcode/`：真实链路三类坏 StatusCode（未知节点、只读节点、未知订阅 id）拒绝路径；
 - `scripts/node-opcua/`：node-opcua 本地 oracle 服务器脚本与复现 `package.json`（`node_modules/` 不入库）。
+- `scripts/open62541/` 与 `docker/`：open62541 第三实现交叉验证的可复现 Dockerfile、compose 与启动脚本（固定 tag `v1.3.19`，端点 4842）；本机缺工具链未执行，详见 `scripts/open62541/README.md`。
 
 ## 永久非目标
 
@@ -199,7 +204,8 @@ Native 当前为 127/127；JavaScript、Wasm、Wasm-GC 各为 126/126。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝与 KeepAlive 存活六条链路（该 job 尚未在 GitHub
-runner 实跑，本机按 CI 等价命令复跑通过）。
+runner 实跑；2026-12-08 本机按 CI 等价命令串行复跑六条均 PASS，原始输出与耗时见
+`docs/evidence/2026-12-08-live-interop-local/`。
 
 socket 边界用例由本地桩服务端编排：
 

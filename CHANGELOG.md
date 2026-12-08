@@ -10,6 +10,21 @@
 - README 中英顶部补可验收目标声明与 `CONFORMANCE.md` 链接，明确 Native 为真实网络客户端、JavaScript/Wasm/Wasm-GC 仅编译验证纯协议核心且不提供 socket I/O；`DELIVERY.md`、`PROVENANCE.md`、`CONTRIBUTION.md` 同步基线链接与第二实现状态。
 - 首轮整改无协议代码变更；四后端门禁现场复跑：`moon fmt --check` 无改动，四后端 `check --deny-warn` 通过。
 
+### 第三轮：可复现材料与证据补记（2026-12-08）
+
+- open62541 第三实现交叉验证的可复现材料落地：`docker/Dockerfile`、`docker/docker-compose.yml`、
+  `scripts/open62541/run_open62541_server.ps1` 与 `scripts/open62541/README.md`；固定 open62541
+  tag `v1.3.19`（MPL-2.0），端点 `opc.tcp://127.0.0.1:4842`，None 策略、匿名，避开 4840/4841。
+  本机无 docker、cmake 与 MSVC `cl`，pip 无 open62541 包，**脚本就绪但本轮未执行**，不构成互操作证据；
+  启动脚本前置检查工具链，缺失时明确报「未执行」而非静默失败。
+- 六条 `live-interop` 链路按 CI 等价命令在本机串行复跑，原始输出与墙钟耗时存入
+  `docs/evidence/2026-12-08-live-interop-local/`：live_read 1371 ms、重连 12896 ms、重放 11673 ms、
+  订阅生命周期 5820 ms、坏码 4146 ms、KeepAlive 存活 12290 ms，合计约 48196 ms，六条均 PASS；
+  `live-interop` job 仍未在 GitHub runner 实跑，runner 实跑缺口保留。
+- CTT 口径统一：各文档明确「未参加 OPC Foundation 官方认证测试，不声称通过 CTT」；未新增认证主张。
+- 本轮无协议代码与公共 API 变更，矩阵 Supported/Partial/Planned/Out of scope 结论不动；
+  四后端计数保持 Native 127/127，JS/Wasm/Wasm-GC 各 126/126。
+
 ### 第二轮证据补全（2026-12-08）
 
 - 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。
