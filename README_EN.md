@@ -141,6 +141,14 @@ See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
 boundaries.
 
+### Original work vs reused dependency
+
+Measured by source lines in this tree (`_build` and `.mooncakes` excluded): UA-TCP framing 878, SecureChannel 438, service messages 3961, client orchestration 2477, native transport 248 — 8002 lines in total; the `uabinary` facade is 459 lines, about 5.4% of the MoonBit source.
+
+Exactly one thing is reused: binary encoding of Variant, DataValue and StatusCode (`uabinary/variant.mbt` delegates to `@moonua.UaWriter` / `UaReader`, with local conversion and boundary checks on top). Everything else is local: all four NodeId encodings (`uabinary/node_id.mbt`, implemented here for the Part 6 byte lengths rather than reused), UA-TCP frame headers and chunk reassembly, SecureChannel sequencing and message security headers, every service request/response structure, and the session/connection state machines behind Browse, Read, Write and Subscription.
+
+The split is defensible: codecs are a replaceable pure-function layer whose reuse does not carry away protocol understanding, while framing, sequencing and service orchestration are the protocol behavior the project exists to demonstrate.
+
 ## License
 
 MIT

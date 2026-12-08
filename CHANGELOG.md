@@ -6,6 +6,8 @@
 
 ### 新增
 
+- 订阅生命周期端到端示例 `live_subscription_lifecycle`：一次连接内依次 CreateSubscription、CreateMonitoredItems（Temperature）、收初始 DataChange、DeleteSubscriptions，删除后再做有界静默观察；`run_subscription_lifecycle_harness.py` 在受控 asyncua 服务器上逐项断言订阅 id、监控项 id、DataChange 值、删除结果 Good，以及删除后窗口内零通知，并已串入 `live-interop` CI job。本机实跑：`Subscription created: id=78` / `Monitored item created: id=112` / `DataChange: client_handle=1 value=23.5` / `Subscription deleted: status=Good` / 观察 1 轮 0 通知，harness PASS。
+- 文档新增自研与复用边界口径（README 与 README_EN）：按源码行数列出各层自研量与 `uabinary` 适配层占比，说明仅 Variant/DataValue/StatusCode 编解码复用 MoonUA，NodeId 四种编码形式与帧/序号/服务编排均为本地实现。
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误；`ReconnectPolicy`/`ReconnectPlanner` 提供最大次数、指数退避与可取消决策，重连后重建 SecureChannel 与 Session；受控 asyncua 服务器被杀掉再拉起后由 `run_reconnect_harness.py` 复现重连链路。
 - Subscription 最小闭环：CreateSubscription（787/790）、CreateMonitoredItems（751/754）、Publish（826/829）DataChange 通知解码、DeleteSubscriptions（847/850）；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数配对，坏状态码原样保留；`live_subscription` 在受控服务器上跑通数值变化通知。
 - 通知序列号追踪：重复序号去重、低于已投递序号判陈旧、跳跃上报缺失区间；Publish deadline 绑定 Native socket 接收超时，超时返回明确错误；KeepAlive 空闲窗口判定，失活交回既有重连策略。

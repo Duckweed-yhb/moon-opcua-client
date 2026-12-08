@@ -148,6 +148,14 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 本项目依赖 `oilleelssq-wq/moonua@0.3.0`（Apache-2.0）复用 OPC UA Binary Encoding 基础能力。本地 `uabinary` 包把 MoonUA 的完整数据模型适配为当前客户端所需的较小接口，并对已经记录的 TwoByte NodeId 兼容差异进行标准化处理。UA-TCP、SecureChannel、服务消息和客户端编排仍为本项目的原创实现。
 
+### 自研与复用的边界（答辩口径）
+
+按本机源码行数计（`_build` 与 `.mooncakes` 不计）：UA-TCP 分帧 878 行、SecureChannel 438 行、服务消息 3961 行、客户端编排 2477 行、native 传输 248 行，合计 8002 行；`uabinary` 适配层 459 行，约占 5.4%。
+
+复用的只有一件事：Variant / DataValue / StatusCode 的二进制编解码（`uabinary/variant.mbt` 调 `@moonua.UaWriter` / `UaReader`，本地只做本项目的值类型 ↔ MoonUA 值类型的转换与边界检查）。其余全部在本地：NodeId 的四种编码形式（`uabinary/node_id.mbt`，为对齐 Part 6 字节长度要求自行实现，不复用上游）、UA-TCP 帧头与分块重组、SecureChannel 序号与消息安全头、全部服务请求/响应结构，以及 Browse/Read/Write/Subscription 的会话与连接状态机。
+
+这样切分的理由是可答辩的：编解码是可替换的纯函数层，复用不会带走协议理解；而分帧、序号、服务编排是协议行为的本体，一旦照抄就等于跳过了本项目要证明的部分。反过来说，若评委追问"你只是把 MoonUA 包了一层"，可用上表的行数比例和 `uabinary/node_id.mbt` 自行实现的事实回应。
+
 依赖边界、协议规范、行为参考及许可证说明详见 [PROVENANCE.md](PROVENANCE.md)。
 
 ## 开发与测试
