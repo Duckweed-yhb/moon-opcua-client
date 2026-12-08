@@ -67,6 +67,16 @@ fn is_buffer_size(value : Int64) -> Bool {
 }
 
 ///|
+/// Fallback chunk frame size when the peer returns a zero (unlimited) receive
+/// buffer or the ACK has not been consumed yet.
+pub const DEFAULT_CHUNK_FRAME_SIZE : Int64 = 65_535L
+
+///|
+/// Fixed per-chunk overhead on the wire: 8-byte common header + 8-byte
+/// symmetric security header + 8-byte sequence header.
+const SYMMETRIC_CHUNK_OVERHEAD : Int64 = 24L
+
+///|
 /// Current connection phase.
 pub fn ClientHandshake::phase(self : ClientHandshake) -> HandshakePhase {
   self.phase[0]
@@ -278,6 +288,65 @@ pub fn ClientHandshake::send_service_frames(
     body,
     max_payload,
   )
+}
+
+///|
+/// Derive the per-chunk service-byte ceiling from the negotiated UA-TCP
+/// buffers. The outbound chunk size is bounded by the peer's receive capacity
+/// (the ACK `send_buffer_size` field) and by the client's own declared send
+/// buffer; a zero value means unlimited and is ignored. When neither side
+/// advertises a positive limit, the fallback is `DEFAULT_CHUNK_FRAME_SIZE`
+/// frame bytes. The 24-byte symmetric chunk overhead is subtracted to leave
+/// the service-body ceiling.
+pub fn ClientHandshake::negotiated_payload_limit(
+  self : ClientHandshake,
+) -> Result[Int32, String] {
+  let ack = match self.acknowledge[0] {
+    None =>
+      return Err(
+        "clientcore: ACK is missing; negotiated chunk size is unavailable",
+      )
+    Some(value) => value
+  }
+  let mut frame = DEFAULT_CHUNK_FRAME_SIZE
+  if ack.send_buffer_size > 0L {
+    frame = smaller_int64(frame, ack.send_buffer_size)
+  }
+  if self.hello_send_buffer[0] > 0L {
+    frame = smaller_int64(frame, self.hello_send_buffer[0])
+  }
+  let payload = frame - SYMMETRIC_CHUNK_OVERHEAD
+  if payload < 1L {
+    return Err(
+      "clientcore: negotiated receive buffer is too small for one symmetric chunk",
+    )
+  }
+  Ok(payload.to_int())
+}
+
+///|
+/// Split one service body using the negotiated per-chunk ceiling instead of an
+/// explicit payload limit. This is the default outbound path;
+/// `send_service_frames` remains the explicit override entry for tests and
+/// harnesses that force a fixed chunk size.
+pub fn ClientHandshake::send_service_frames_negotiated(
+  self : ClientHandshake,
+  body : Array[Int32],
+) -> Result[Array[Array[Int32]], String] {
+  let limit = match self.negotiated_payload_limit() {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  self.send_service_frames(body, limit)
+}
+
+///|
+fn smaller_int64(a : Int64, b : Int64) -> Int64 {
+  if a < b {
+    a
+  } else {
+    b
+  }
 }
 
 ///|
@@ -651,6 +720,102 @@ test "send_service_frames splits a large body with one correlated request id" {
     body: [4, 5, 6],
   })
   assert_eq(client.accept_service_response(response), Ok([4, 5, 6]))
+}
+
+///|
+/// Drive a test client to ChannelOpen with the given ACK buffer sizes.
+fn open_test_channel(
+  client : ClientHandshake,
+  ack_recv : Int64,
+  ack_send : Int64,
+) -> Result[Unit, String] {
+  ignore(client.start())
+  match
+    client.accept_transport_response(
+      @uatcp.encode_acknowledge({
+        protocol_version: 0L,
+        receive_buffer_size: ack_recv,
+        send_buffer_size: ack_send,
+        max_message_size: 0L,
+        max_chunk_count: 0L,
+      }),
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let header = @services.RequestHeader::anonymous(0L, 1L, 1000L).unwrap()
+  let open = client
+    .open_channel(
+      @services.OpenSecureChannelRequest::issue_none(header, 60_000L).unwrap(),
+    )
+    .unwrap()
+  let open_request = @securechannel.decode_open_chunk(open).unwrap()
+  let response : @services.OpenSecureChannelResponse = {
+    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    server_protocol_version: 0L,
+    security_token: {
+      channel_id: 9L,
+      token_id: 3L,
+      created_at: 0L,
+      revised_lifetime: 60_000L,
+    },
+    server_nonce: [],
+  }
+  ignore(
+    client
+    .accept_open_response(
+      @securechannel.encode_open_chunk({
+        secure_channel_id: 9L,
+        security_header: {
+          security_policy_uri: @securechannel.security_policy_none_uri(),
+          sender_certificate: None,
+          receiver_certificate_thumbprint: None,
+        },
+        sequence_header: {
+          sequence_number: 10L,
+          request_id: open_request.sequence_header.request_id,
+        },
+        body: @services.encode_open_secure_channel_response(response),
+      }),
+    )
+    .unwrap(),
+  )
+  Ok(())
+}
+
+///|
+test "negotiated outbound limit follows the peer receive buffer" {
+  let client = ClientHandshake::new("opc.tcp://localhost:4840")
+  open_test_channel(client, 300L, 300L).unwrap()
+  // 300 frame bytes minus the 24-byte symmetric overhead.
+  assert_eq(client.negotiated_payload_limit(), Ok(276))
+  let body : Array[Int32] = []
+  for i in 0..<600 {
+    body.push(i % 256)
+  }
+  let frames = client.send_service_frames_negotiated(body).unwrap()
+  assert_eq(frames.length(), 3)
+  for frame in frames {
+    assert_true(frame.length() <= 300)
+    assert_true(frame.length() - 24 <= 276)
+  }
+}
+
+///|
+test "zero peer receive buffer falls back to the default chunk size" {
+  let client = ClientHandshake::new("opc.tcp://localhost:4840")
+  open_test_channel(client, 0L, 0L).unwrap()
+  // 65535 frame bytes minus the 24-byte symmetric overhead.
+  assert_eq(client.negotiated_payload_limit(), Ok(65_511))
+}
+
+///|
+test "negotiated limit errors before the ACK is consumed" {
+  let client = ClientHandshake::new("opc.tcp://localhost:4840")
+  assert_eq(
+    client.negotiated_payload_limit(),
+    Err("clientcore: ACK is missing; negotiated chunk size is unavailable"),
+  )
 }
 
 ///|

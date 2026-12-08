@@ -9,8 +9,11 @@
 /// and the client reads it back over the real UA-TCP transport. The read-back
 /// string must match the written payload byte for byte.
 ///
-/// The per-chunk service-byte limit is fixed small on purpose so the request
-/// is forced across several chunks; it is not a negotiated channel limit.
+/// The forced-split write below passes an explicit small per-chunk limit to
+/// `send_service_frames`; that entry stays available for harnesses and tests
+/// that need a fixed chunk size. The negotiated default path
+/// (`send_service_frames_negotiated`) derives the ceiling from the UA-TCP
+/// buffers, and its resulting limit is printed for the record.
 fn run() -> Result[Unit, String] {
   let endpoint = "opc.tcp://127.0.0.1:4840"
   let connection = match
@@ -26,6 +29,12 @@ fn run() -> Result[Unit, String] {
     Err(e) => return Err("chunk: establish failed: " + e)
     Ok(_) => ()
   }
+
+  let negotiated = match channel.negotiated_payload_limit() {
+    Err(e) => return Err("chunk: negotiated limit: " + e)
+    Ok(value) => value
+  }
+  println("Negotiated limit: payload_bytes=" + negotiated.to_string())
 
   // Build a 400-byte ASCII payload. ASCII keeps UTF-8 byte count equal to the
   // character count, so the read-back comparison is exact.

@@ -35,6 +35,12 @@ fn run() -> Result[Unit, String] {
     Ok(_) => ()
   }
 
+  let negotiated = match channel.negotiated_payload_limit() {
+    Err(e) => return Err("inbound chunk: negotiated limit: " + e)
+    Ok(value) => value
+  }
+  println("Negotiated limit: payload_bytes=" + negotiated.to_string())
+
   let pattern = "abcdefghij"
   let mut expected = ""
   for _ in 0..<62 {

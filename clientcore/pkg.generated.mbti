@@ -10,6 +10,7 @@ import {
 }
 
 // Values
+pub const DEFAULT_CHUNK_FRAME_SIZE : Int64 = 65_535
 
 // Errors
 
@@ -65,6 +66,7 @@ pub fn ClientHandshake::accept_service_response(Self, Array[Int32]) -> Result[Ar
 pub fn ClientHandshake::accept_transport_response(Self, Array[Int32]) -> Result[Unit, String]
 pub fn ClientHandshake::channel_token(Self) -> @services.ChannelSecurityToken?
 pub fn ClientHandshake::error(Self) -> String?
+pub fn ClientHandshake::negotiated_payload_limit(Self) -> Result[Int32, String]
 pub fn ClientHandshake::new(String) -> Self
 pub fn ClientHandshake::new_with_buffers(String, Int64, Int64) -> Result[Self, String]
 pub fn ClientHandshake::open_channel(Self, @services.OpenSecureChannelRequest) -> Result[Array[Int32], String]
@@ -72,6 +74,7 @@ pub fn ClientHandshake::phase(Self) -> HandshakePhase
 pub fn ClientHandshake::reset(Self) -> Unit
 pub fn ClientHandshake::send_service(Self, Array[Int32]) -> Result[Array[Int32], String]
 pub fn ClientHandshake::send_service_frames(Self, Array[Int32], Int32) -> Result[Array[Array[Int32]], String]
+pub fn ClientHandshake::send_service_frames_negotiated(Self, Array[Int32]) -> Result[Array[Array[Int32]], String]
 pub fn ClientHandshake::start(Self) -> Result[Array[Int32], String]
 
 pub struct ClientSession {
