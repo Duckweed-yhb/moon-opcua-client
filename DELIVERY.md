@@ -93,9 +93,11 @@ cmake 与 MSVC `cl`，pip 也无对应包，脚本就绪但本轮未执行，不
   open62541 第三套实现交叉验证、端点发现。
 - 永久非目标（Out of scope，见第 9 节）：加密/签名通道、证书校验、用户名口令认证；HistoryRead、
   MethodCall、TranslateBrowsePaths 等未列入终点的服务；PubSub、Companion Spec、CTT 认证。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；发送侧不支持大 MSG 多块拆分（`C` 中间块），
-  多块重组侧有实现；`live-interop` job 已在 CI 配置中串入坏码与存活链路，但尚未在 GitHub runner
-  实跑；2026-12-08 本机按 CI 等价命令串行复跑六条链路均 PASS，原始输出与耗时见
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；发送侧大 MSG 多块拆分（`C` 中间块 +
+  `F` 终块）已实现，并在本机真实链路验证请求方向（400 字节 String 拆 20 块、回读逐字节一致，
+  见 `docs/evidence/2026-12-08-chunking-local/`），但入站多块响应与 `A` 中止块仍仅单测覆盖、
+  未走真实链路，分块阈值尚未绑定通道协商缓冲；`live-interop` job 已在 CI 配置中串入坏码、存活与多块拆分链路，
+  但尚未在 GitHub runner 实跑；2026-12-08 本机按 CI 等价命令串行复跑六条链路均 PASS，原始输出与耗时见
   `docs/evidence/2026-12-08-live-interop-local/`；open62541 第三套实现交叉验证脚本已就绪，
   待工具链环境实跑。
 - 编码器对越界 UInt32、非法 ByteString/字符串长度直接 abort，属调用方违约的

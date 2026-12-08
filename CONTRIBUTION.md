@@ -60,5 +60,5 @@ badcode harness: PASS (read=0x80340000, write=0x801F0000, delete=0x80280000)
 - **服务覆盖**：Browse/BrowseNext/Read/Write/Subscription 之外的服务（HistoryRead、Method Call、TranslateBrowsePaths 等）未做。
 - **订阅深度**：不支持多订阅并发隔离下的队列上限调优、不支持 Event 通知与 StatusChange 通知，只做 DataChange。
 - **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二实现 node-opcua 2.191.0 已本机交叉验证；open62541 可复现脚本已就绪（`docker/`、`scripts/open62541/`，tag `v1.3.19`，端口 4842），本机无 docker/cmake/MSVC `cl`，本轮未执行，不构成互操作证据，留待第三套实现交叉验证，详见 CONFORMANCE.md 附录。
-- **多块拆分**：发送侧不支持把大 MSG 拆成多个中间块（`C`），只有单终块（`F`）路径；多块重组侧有实现，未做真实链路多块验证。
+- **多块拆分**：发送侧已支持把大 MSG 拆为 `C` 中间块 + `F` 终块，2026-12-08 本机真实链路验证请求方向（400 字节 String 拆 20 块、回读一致，见 `docs/evidence/2026-12-08-chunking-local/`）；入站多块响应与 `A` 中止块仍仅单测覆盖、未走真实链路，分块阈值尚未绑定通道协商缓冲。
 - **删除后首轮提前结束**：接收超时 1000 ms 是客户端侧设置，换成更短/更长的窗口结论会变，报告里按窗口口径陈述而非绝对结论。

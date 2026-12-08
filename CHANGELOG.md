@@ -25,6 +25,25 @@
 - 本轮无协议代码与公共 API 变更，矩阵 Supported/Partial/Planned/Out of scope 结论不动；
   四后端计数保持 Native 127/127，JS/Wasm/Wasm-GC 各 126/126。
 
+### 第四轮：发送侧多块 SecureConversation 拆分（2026-12-08）
+
+- 发送侧多块拆分：`securechannel/conversation.mbt` 新增 `encode_symmetric_chunks`，
+  `clientcore/handshake.mbt` 新增 `send_service_frames`，把大 MSG 按每块服务字节阈值拆为
+  `C` 中间块 + `F` 终块；同一消息 RequestId 保持一致，SequenceNumber 逐块连续。既有
+  `send_service` / `encode_symmetric_chunk` 单块路径签名与行为不变。
+- 单测：续块序号连续、RequestId 一致、重组正文相等；多帧出站与响应归属关联；非法消息类型
+  与零阈值拒绝。
+- 真实链路：`examples/live_chunk` + `scripts/run_chunking_harness.py` 在受控 asyncua 1.1.8
+  服务器写 `ns=2;s=Demo.Greeting` 400 字节 ASCII String，出站拆 20 块（19 `C` + 1 `F`），
+  服务端重组落值后回读逐字节一致；本机 PASS，墙钟 2966 ms，原始输出见
+  `docs/evidence/2026-12-08-chunking-local/`。harness 已串入 `live-interop` CI job。
+- 矩阵该行保持 Partial：入站多块响应、`A` 中止块仍仅单测覆盖、未走真实链路；分块阈值当前为
+  示例内固定小值，尚未绑定通道协商的 `ReceiveBufferSize`/`SendBufferSize`。
+- 公共 API 为纯新增：`encode_symmetric_chunks`、`send_service_frames`、`string_variant`，
+  既有签名未删未改；`pkg.generated.mbti` 已用 `moon info` 重新生成。
+- 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
+  测试 Native 131/131，JS/Wasm/Wasm-GC 各 130/130（新增 4 条单测）。
+
 ### 第二轮证据补全（2026-12-08）
 
 - 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。

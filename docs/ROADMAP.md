@@ -2,12 +2,12 @@
 
 本表只记录候选方向、现状、验收标准、证据来源与状态；矩阵条目结论以
 [CONFORMANCE.md](../CONFORMANCE.md) 第 4 节为准。状态只取：**已完成 / 进行中 / 未开始 /
-阻塞 / 永久非目标**。本轮（0.2.0 后整改）不扩功能、不改公共 API、不改矩阵结论。
+阻塞 / 永久非目标**。矩阵结论与既有对外签名不动；新增能力限于内部编码层与纯新增导出。
 
 | 条目 | 现状 | 验收标准 | 证据来源 | 状态 |
 |---|---|---|---|---|
 | open62541 第三实现交叉验证 | 可复现 Dockerfile、compose 与启动脚本已就绪，固定 open62541 tag `v1.3.19`（MPL-2.0），端点 `opc.tcp://127.0.0.1:4842`，None 策略、匿名；本机缺 docker/cmake/MSVC `cl` 工具链，未执行，不构成互操作证据 | 镜像在具备工具链的环境构建启动；`examples/live_crosscheck 127.0.0.1 4842` 跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`；节点集与断言一致性在首次实跑时核对 | `docker/Dockerfile`、`docker/docker-compose.yml`、`scripts/open62541/README.md`；CONFORMANCE.md §8.4、附录「第二实现状态」 | 阻塞 |
-| 多块 Secure Conversation 发送侧拆分 | 重组侧支持跨块聚合；发送侧只有单终块（`F`）路径，不支持把大 MSG 拆成多个中间块（`C`）；无真实链路多块验证 | 大报文在发送侧拆为 `C` 中间块 + `F` 终块；真实链路收发多块消息并通过对端重组；分块类型/数量/长度一致性断言覆盖 | CONFORMANCE.md §4.2「Secure Conversation `C`/`F` 分块重组与 `A` 中止」；`uatcp/chunk_assembler.mbt`、`securechannel/conversation.mbt` | 未开始 |
+| 多块 Secure Conversation 发送侧拆分 | 发送侧已实现按阈值把大 MSG 拆为 `C` 中间块 + `F` 终块（`encode_symmetric_chunks`、`send_service_frames`），单测覆盖序号连续、RequestId 一致、多帧归属关联；2026-12-08 本机真实链路：400 字节 ASCII String 拆 20 块（19 `C` + 1 `F`），asyncua 重组后回读逐字节一致。仍缺：入站多块响应真实链路、`A` 中止块真实链路、分块阈值绑定通道协商缓冲 | 大报文发送侧拆 `C`+`F`；请求方向多块真实链路已验证；待补入站多块响应与 `A` 中止真实链路；分块阈值改取协商的 `ReceiveBufferSize`/`SendBufferSize`；分块类型/数量/长度一致性断言持续覆盖 | CONFORMANCE.md §4.2「Secure Conversation `C`/`F` 分块重组与 `A` 中止」；`securechannel/conversation.mbt`、`clientcore/handshake.mbt`、`uatcp/chunk_assembler.mbt`；`docs/evidence/2026-12-08-chunking-local/` | 进行中 |
 | OpenSecureChannel Renew 真实链路 | Issue 路径在 `live_read` 验证；Renew 仅单测（nonce 保留、签名模式保留），无真实链路证据 | 真实链路上对既有 SecureChannel 发起 Renew，服务端返回新通道令牌，nonce/安全模式按规范保留，会话与在途请求不受影响 | CONFORMANCE.md §4.3「OpenSecureChannel Issue / Renew 与令牌响应」；`services/open_secure_channel.mbt` | 未开始 |
 | 入站序号乱序 / 重放真实链路 | 入站严格序校验仅单测（基线建立、缺口报错、被拒值不推进基线）；无真实乱序/重放链路验证 | 受控桩或真实服务器注入重复序号、乱序序号或回退序号，客户端按规范拒绝并保持基线状态；拒绝路径在真实链路上可复现 | CONFORMANCE.md §4.3「入站 SequenceNumber 严格序校验」；`securechannel/sequence.mbt` | 未开始 |
 | 通知序列号陈旧 / 跳跃区间 | 去重、陈旧判定、跳跃上报缺口仅单测；无真实陈旧/跳跃链路验证 | 订阅链路上注入重复/陈旧/跳跃通知序号，客户端去重、判陈旧并上报缺失区间，不重复投递已送达值 | CONFORMANCE.md §4.6「通知序列号追踪：去重、陈旧、跳跃区间」；`clientcore/notification_tracker.mbt` | 未开始 |
@@ -21,4 +21,4 @@
 | 发布版本与源码分叉 | README 安装命令指向注册表 `Duckweed/moon-opcua-client@0.2.0`；CHANGELOG `Unreleased` 条目尚未发布，注册表版本与当前源码内容存在差异；是否发版由项目负责人决定 | 发版前核对注册表版本号、源码内容与公开 API 一致；Unreleased 条目并入版本记录；发版动作、版本号与 tag 按负责人决策执行，本轮不发版、不改版本号 | README「安装」、CHANGELOG.md `Unreleased`、DELIVERY.md「仓库当前版本」 | 阻塞 |
 | Variant 标量与数组范围 | 标量仅 Null/Boolean/Int32/UInt32/Double/String；数组/矩阵与其余标量类型显式拒绝 | 按后续需要扩展标量类型或数组编码；拒绝路径保留明确错误而非静默截断；新增类型有对应编解码断言 | CONFORMANCE.md §5「Variant」；`uabinary/variant.mbt` | 未开始 |
 | Native TCP socket 级单测 | 端点参数校验有单测；收发失败路径依赖本地桩 harness，无 socket 级单测 | 补真实 socket 层超时、对端关闭、半帧截断的自动化用例；桩覆盖范围与真实链路边界在矩阵中写明 | CONFORMANCE.md §4.2「Native TCP 完整帧收发与超时映射」；`transport/transport.mbt`、`scripts/run_socket_edge_harness.py` | 未开始 |
-| `live-interop` GitHub runner 实跑 | CI 配置已串六条链路（读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活）；2026-12-08 本机按 CI 等价命令串行复跑六条均 PASS，但 job 尚未在 GitHub runner 实跑 | `live-interop` job 在 Ubuntu runner 上完整通过六条链路；runner 日志留存可查；本机复跑记录不替代 runner 实跑 | `.github/workflows/ci.yml`；`docs/evidence/2026-12-08-live-interop-local/`；CONFORMANCE.md 附录「本机等价复跑记录」 | 阻塞 |
+| `live-interop` GitHub runner 实跑 | CI 配置已串七条链路（读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、多块拆分）；2026-12-08 本机按 CI 等价命令串行复跑前六条均 PASS，多块拆分为本机 harness PASS，但 job 尚未在 GitHub runner 实跑 | `live-interop` job 在 Ubuntu runner 上完整通过七条链路；runner 日志留存可查；本机复跑记录不替代 runner 实跑 | `.github/workflows/ci.yml`；`docs/evidence/2026-12-08-live-interop-local/`、`docs/evidence/2026-12-08-chunking-local/`；CONFORMANCE.md 附录「本机等价复跑记录」 | 阻塞 |

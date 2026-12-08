@@ -73,7 +73,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；标量 Variant 和 DataValue 基于 MoonUA 编解码；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
-- 完整终块 `OPN`、`MSG`、`CLO` Secure Conversation 封装；
+- `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块（请求方向已本机真实链路验证，入站多块响应与 `A` 中止仍仅单测覆盖）；
 - `SecurityPolicy None` 下的匿名 CreateSession 请求编码及响应解码；
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
 - 可选删除订阅的 CloseSession 请求与响应解码；

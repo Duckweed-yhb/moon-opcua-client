@@ -57,7 +57,7 @@
 | UA-TCP 帧头解码与校验（消息类型、分块类型、帧长） | Supported | `uatcp/message.mbt`、`uatcp/framer.mbt` | 帧长下限、未知类型、声明帧长超限、缓冲上限拒绝 | `live_read`/`live_handshake` 经真实 TCP 完成握手 | — |
 | HEL / ACK / ERR 握手消息编解码 | Supported | `uatcp/message.mbt` | HEL 线序、ACK 固定 28 字节、ERR 状态码与 UTF-8 原因 | `live_read` 真实链路 HEL→ACK→OPN | — |
 | 增量分帧（半包/粘包，有界缓冲） | Supported | `uatcp/framer.mbt` | 半包保留、粘包多帧、缓冲与帧长上限 | 真实链路分帧收发 | — |
-| Secure Conversation `C`/`F` 分块重组与 `A` 中止 | Partial | `uatcp/chunk_assembler.mbt`、`securechannel/conversation.mbt` | 类型/数量/长度一致性、续块拼接、中止清空状态；重组侧支持跨块聚合 | 真实链路消息均为单块，未触发多块拆分 | 发送侧不支持把大 MSG 拆成多个中间块（`C`），只有单终块（`F`）发送路径；多块拆分仅重组侧有实现，未做真实链路多块验证 |
+| Secure Conversation `C`/`F` 分块重组与 `A` 中止 | Partial | `uatcp/chunk_assembler.mbt`、`securechannel/conversation.mbt`、`clientcore/handshake.mbt` | 类型/数量/长度一致性、续块拼接、中止清空状态；重组侧跨块聚合；发送侧 `C`/`F` 拆分序号连续、RequestId 一致、多帧归属关联 | `examples/live_chunk` + `scripts/run_chunking_harness.py`：400 字节 ASCII String 写入被拆为 20 块（19 个 `C` + 1 个 `F`），asyncua 重组后回读逐字节一致（2026-12-08 本机，日志 `docs/evidence/2026-12-08-chunking-local/01-live_chunk.log`） | 入站多块响应未在真实链路收到（服务端响应为单 `F`，重组侧跨块聚合仍仅单测覆盖）；`A` 中止块真实链路未触发；分块阈值当前为示例内固定小值，尚未绑定通道协商的 `ReceiveBufferSize`/`SendBufferSize`；发送侧多块拆分仅补了请求方向真实链路证据 |
 | Native TCP 完整帧收发与超时映射 | Partial | `transport/transport.mbt` | 仅端点参数校验（空主机、端口范围、超时非负） | `live_read` 等真实连接读写；`live_socket_edge` 本地桩覆盖连接 deadline、握手期关闭、半帧截断 | 本包无 socket 级单测；失败路径依赖桩 harness |
 
 ### 4.3 SecureChannel（Part 4 / Part 6）
@@ -176,6 +176,7 @@
 | 传输层边界 | `scripts/run_socket_edge_harness.py` + `examples/live_socket_edge` | 连接 deadline 超时、握手期对端关闭、半帧截断（本地桩，不协商安全策略、不回复 OPN） |
 | 第二实现 node-opcua 交叉验证 | `examples/live_crosscheck` + `scripts/node-opcua/run_node_opcua_server.mjs`（npm `node-opcua@2.191.0`） | Browse `Objects/Demo/Temperature`、Good、基线读取、Write 25.75、回读 25.75、CloseSession；客户端输出 `Cross-check PASS` |
 | 真实链路坏 StatusCode | `examples/live_badcode` + `scripts/run_read_write_badcode_harness.py` | 读不存在节点 `ns=2;s=Does.Not.Exist` → BadNodeIdUnknown `0x80340000`，之后会话复用仍 Good；写只读变量 `Demo.Pressure` → BadUserAccessDenied `0x801F0000`，逐节点结果保序；删未知 subscription id 999999 → BadSubscriptionIdInvalid `0x80280000`，坏码保留在结果数组 |
+| 多块 SecureConversation 拆分（请求方向） | `examples/live_chunk` + `scripts/run_chunking_harness.py` | 写 `ns=2;s=Demo.Greeting` 400 字节 ASCII String，出站拆 20 块（19 `C` + 1 `F`），同 RequestId、序号连续；asyncua 重组落值后回读逐字节一致；2026-12-08 本机 PASS，日志 `docs/evidence/2026-12-08-chunking-local/01-live_chunk.log`。入站多块响应与 `A` 中止块尚未有真实链路证据 |
 
 CI：`protocol-matrix` 在 Ubuntu 与 Windows 跑格式、零警告检查、构建与四后端测试；
 `live-interop` 在 Ubuntu 串行跑 `live_read`、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条链路
