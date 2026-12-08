@@ -40,6 +40,18 @@
 | 结果 | PASS（2026-12-08 本机复测） |
 | 原始输出 | `02-live_inbound_chunk.log` |
 
+## 中止块触发探测：node-opcua 第二实现（端口 4841 / 4844）
+
+| 项 | 取值 |
+|---|---|
+| 探测脚本 | `scripts/node-opcua/probe_abort_frames.mjs`（裸 UA-TCP，手工编 HEL、解析回帧） |
+| 服务器 | `scripts/node-opcua/run_node_opcua_server.mjs`，node-opcua `2.191.0`；限额夹紧由 `OPCUA_MAX_MESSAGE_SIZE` 等环境变量经 `transportSettings.adjustTransportLimits` 注入 |
+| 场景 A（默认限额，未知令牌单块 MSG） | ACK 后回 ERR `0x80820000` `BadTcpInternalError`（invalid securityPolicy），断连；未见 A 块 |
+| 场景 B（夹紧 `maxMessageSize=300`/`maxChunkCount=4`，单块超限整帧 424 字节） | ACK 回带 `maxMessageSize=300, maxChunkCount=4`；大小守卫触发后回 ERR `0x80800000` `BadTcpMessageTooLarge`，Reason 原文 `max message size exceeded: 300 : total message size 424 `；未见 A 块 |
+| 场景 C（同限额，C+F 双块续块） | 首块安全头/策略校验阶段即被拒，回 ERR `0x80820000` `BadTcpInternalError`；未见 A 块 |
+| 结论 | 三个场景网线上均未出现分块类型 `0x41`（A，Abort）；node-opcua 重组/校验失败回 ERR 帧后断连，不主动发 A 中止块。连同 asyncua 1.1.8 的既有记录，两个主流独立实现均缺主动触发 A 的对端源；本仓接收侧已能识别 A 块并清空部分缓冲（单测覆盖），缺的是真实触发源 |
+| 原始输出 | `03-nodeopcua-abort-probe.log` |
+
 ## 复跑命令
 
 ```bash
@@ -48,13 +60,28 @@ python scripts/run_chunking_harness.py
 python scripts/run_inbound_chunking_harness.py
 ```
 
+node-opcua 中止块探测（先在 `scripts/node-opcua` 执行 `npm install node-opcua@2.191.0`）：
+
+```bash
+# 默认限额场景 A
+node scripts/node-opcua/run_node_opcua_server.mjs &   # 4841
+OPCUA_PORT=4841 PROBE_MODE=single node scripts/node-opcua/probe_abort_frames.mjs
+# 夹紧限额场景 B/C（4844）
+OPCUA_PORT=4844 OPCUA_MAX_MESSAGE_SIZE=300 OPCUA_MAX_CHUNK_COUNT=4 \
+  node scripts/node-opcua/run_node_opcua_server.mjs &
+OPCUA_PORT=4844 PROBE_MODE=oversize node scripts/node-opcua/probe_abort_frames.mjs
+OPCUA_PORT=4844 PROBE_MODE=overflow node scripts/node-opcua/probe_abort_frames.mjs
+```
+
 harness 自行起停受控服务器；客户端由 `moon run examples/<example> --target native`
 启动。
 
 ## 仍未覆盖（不升级矩阵状态）
 
-- **`A` 中止块真实链路**：中止清空状态路径仅单测覆盖，受控 asyncua 不支持在传输
-  中途主动发 Abort 块，真实链路尚未触发。
+- **`A` 中止块真实触发源仍缺**：本仓接收侧已识别 A 块并清空部分缓冲（单测覆盖）；
+  受控 asyncua 1.1.8 不支持传输中途主动发 Abort，第二实现 node-opcua 2.191.0 经本机
+  探测同样不主动发 A 块（重组/校验失败回 ERR 帧后断连，见 `03-nodeopcua-abort-probe.log`）。
+  两个主流独立实现均缺主动触发源，本端解析与释放能力已具备，真实 A 块链路证据仍无。
 - **分块阈值来源（已关闭）**：出站拆分默认阈值已绑定通道协商缓冲，取 ACK 对端接收容量
   与本端 HEL 发送缓冲的较小值，0/缺失回落默认帧 65535（服务字节 65511）；显式固定阈值
   覆盖入口保留供示例/测试强制拆块。

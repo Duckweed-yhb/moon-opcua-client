@@ -1,0 +1,81 @@
+# node-opcua 2.191.0 中止块（A chunk）触发探测记录（2026-12-08）
+
+## 环境与方法
+
+- 本机 Windows，Node v22.23.2，npm 10.9.8；独立栈 node-opcua `2.191.0`（`scripts/node-opcua/node_modules/`，
+  不入库）。
+- 探测脚本：`scripts/node-opcua/probe_abort_frames.mjs`（裸 UA-TCP，手工编 HEL、解析回帧）。
+- 服务器脚本：`scripts/node-opcua/run_node_opcua_server.mjs`；限额夹紧由环境变量
+  `OPCUA_MAX_MESSAGE_SIZE` / `OPCUA_MAX_CHUNK_COUNT` / `OPCUA_RECEIVE_BUFFER_SIZE` /
+  `OPCUA_SEND_BUFFER_SIZE` 经 `transportSettings.adjustTransportLimits` 注入；未设置时保持
+  node-opcua 默认限额，不影响既有 `live_crosscheck` 交叉验证。
+- 探针流程：TCP 连接 → 发 HEL → 收 ACK（解析回带的协商限额）→ 按模式推构造的 MSG 块 →
+  收集 1.5 s 内服务端回帧，记录三字节消息类型、第 4 字节分块类型、声明帧长；ERR 帧记录
+  原始 StatusCode 与 UTF-8 Reason 原文；全程标记是否出现分块类型 `0x41`（A，Abort）。
+- 本记录只证明本机受控探测结果，不构成 OPC Foundation 认证或 CTT 通过证据。
+
+## 场景 A：默认限额，单块未知令牌 MSG（端口 4841）
+
+```
+probe: connected to 127.0.0.1:4841 mode=single
+probe: socket error: read ECONNRESET
+reply#1 type=ACK chunk=F(0x46) size=28 ack={"protocolVersion":0,"receiveBufferSize":65536,"sendBufferSize":65536,"maxMessageSize":65536,"maxChunkCount":256} hex=41434b461c0000000000000000000100000001000000010000010000
+reply#2 type=ERR chunk=F(0x46) size=111 status=0x80820000 reason="BadTcpInternalError (0x80820000):Internal Error internal error : invalid securityPolicyinvalid " hex=455252466f000000000082805f000000426164546370496e7465726e616c4572726f722028307838
+abort_chunk_seen=no
+socket_closed=yes
+verdict: server replied 1 ERR frame(s); no A abort chunk was observed on the wire
+```
+
+## 场景 B：夹紧 maxMessageSize=300 / maxChunkCount=4，单块超限 MSG（端口 4844）
+
+服务端 ACK 回带 `maxMessageSize=300, maxChunkCount=4`；探针推一个 400 字节正文的 MSG/F 块
+（整帧 424 字节），在大小守卫处触发重组上限。
+
+```
+probe: connected to 127.0.0.1:4844 mode=oversize
+probe: socket error: read ECONNRESET
+reply#1 type=ACK chunk=F(0x46) size=28 ack={"protocolVersion":0,"receiveBufferSize":65536,"sendBufferSize":65536,"maxMessageSize":300,"maxChunkCount":4} hex=41434b461c0000000000000000000100000001002c01000004000000
+reply#2 type=ERR chunk=F(0x46) size=107 status=0x80800000 reason="BadTcpMessageTooLarge (0x80800000):max message size exceeded: 300 : total message size 424 " hex=455252466b000000000080805b0000004261645463704d657373616765546f6f4c61726765202830
+abort_chunk_seen=no
+socket_closed=yes
+verdict: server replied 1 ERR frame(s); no A abort chunk was observed on the wire
+```
+
+- 服务码：`0x80800000` `BadTcpMessageTooLarge`；Reason 原文：
+  `max message size exceeded: 300 : total message size 424 `。
+- 回帧为 ERR（分块类型 `F`，`0x46`），不是 A 中止块；ERR 之后服务端断开连接。
+
+## 场景 C：夹紧 300/4，双块 C+F 续块超限（端口 4844）
+
+探针先推 MSG/C（200 字节正文）再推 MSG/F（200 字节正文）。首块在安全头/策略校验阶段即被
+拒绝，未进入第二块的大小守卫；回帧仍为 ERR。
+
+```
+probe: connected to 127.0.0.1:4844 mode=overflow
+probe: socket error: write ECONNRESET
+reply#1 type=ACK chunk=F(0x46) size=28 ack={"protocolVersion":0,"receiveBufferSize":65536,"sendBufferSize":65536,"maxMessageSize":300,"maxChunkCount":4} hex=41434b461c0000000000000000000100000001002c01000004000000
+reply#2 type=ERR chunk=F(0x46) size=111 status=0x80820000 reason="BadTcpInternalError (0x80820000):Internal Error internal error : invalid securityPolicyinvalid " hex=455252466f000000000082805f000000426164546370496e7465726e616c4572726f722028307838
+abort_chunk_seen=no
+socket_closed=yes
+verdict: server replied 1 ERR frame(s); no A abort chunk was observed on the wire
+```
+
+## 源码链核对（node_modules，仅作旁证，不作为本机链路结论）
+
+- 入站组装错误路径：`node-opcua-transport/.../message_builder_base.js` 在
+  `maxChunkCount` / `maxMessageSize` 超限时 `_report_error(BadTcpMessageTooLarge, ...)`，
+  仅 `emit("error", ...)`；服务层 `node-opcua-secure-channel/.../server/server_secure_channel_layer.js`
+  的 error 回调调用 `transport.sendErrorMessage(statusCode, err.message)` 后立即 `close()`。
+- `sendErrorMessage`（`node-opcua-transport/.../tcp_transport.js`）用 `packTcpMessage("ERR", ...)`
+  写出 ERR 帧，不构造 A 中止块。
+- 唯一能把分块类型写成 `A` 的路径是遗留类 `SecureMessageChunkManager.abort()`（置 `#aborted`
+  后 `end()`）；生产分片走 `SecureChunkWriter`，该遗留类仅被已弃用的 `prepareChunk` 使用，
+  服务端与生产客户端链路均未调用其 `abort()`。
+
+## 结论
+
+- 三个场景在网线上均未观察到 `0x41`（A）分块；node-opcua 2.191.0 在重组失败/安全校验失败时
+  回 ERR 帧（带状态码与 Reason）后断开连接，不主动发送 UA-TCP `A` 中止块。
+- 连同此前受控 asyncua 1.1.8 不支持传输中途主动发 Abort 的记录，两个主流独立实现均缺
+  「主动触发 A 中止块」的对端源；本仓接收侧已具备识别 A 块并清空部分缓冲的能力
+  （`uatcp/chunk_assembler.mbt`，单测覆盖），缺的是真实触发源，不是解析能力。

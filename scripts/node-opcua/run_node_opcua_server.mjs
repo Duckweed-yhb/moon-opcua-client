@@ -16,6 +16,36 @@ import { OPCUAServer, DataType, Variant } from "node-opcua";
 const PORT = Number(process.env.OPCUA_PORT || 4841);
 const HOST = process.env.OPCUA_HOST || "127.0.0.1";
 
+// Optional transport-limit overrides, used only by the abort-chunk probe.
+// Unset by default; the oracle keeps stock node-opcua limits for cross-checking.
+// The hook replaces the default adjustLimitsWithParameters clamp and returns
+// the server-side inbound ceilings announced back in the ACK.
+function envInt(name) {
+  const raw = process.env[name];
+  return raw === undefined || raw === "" ? null : Number(raw);
+}
+const overrideLimits = {
+  maxMessageSize: envInt("OPCUA_MAX_MESSAGE_SIZE"),
+  maxChunkCount: envInt("OPCUA_MAX_CHUNK_COUNT"),
+  receiveBufferSize: envInt("OPCUA_RECEIVE_BUFFER_SIZE"),
+  sendBufferSize: envInt("OPCUA_SEND_BUFFER_SIZE"),
+};
+const hasOverride = Object.values(overrideLimits).some((v) => v !== null);
+const transportSettings = hasOverride
+  ? {
+      adjustTransportLimits: (hello) => ({
+        receiveBufferSize:
+          overrideLimits.receiveBufferSize ?? hello.receiveBufferSize ?? 65536,
+        sendBufferSize:
+          overrideLimits.sendBufferSize ?? hello.sendBufferSize ?? 65536,
+        maxMessageSize:
+          overrideLimits.maxMessageSize ?? hello.maxMessageSize ?? 16_777_216,
+        maxChunkCount:
+          overrideLimits.maxChunkCount ?? hello.maxChunkCount ?? 256,
+      }),
+    }
+  : undefined;
+
 // Persisted source values; only Temperature is writable on the server side.
 const source = {
   Temperature: 23.5,
@@ -41,6 +71,7 @@ const server = new OPCUAServer({
   // Anonymous + SecurityPolicy.None are the only profiles exercised by the
   // MoonBit client in this repository; the security stack itself is out of scope.
   defaultSecureTokenLifetime: 60000,
+  transportSettings,
 });
 
 await server.initialize();
