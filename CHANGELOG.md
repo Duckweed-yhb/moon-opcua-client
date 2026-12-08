@@ -95,6 +95,26 @@
 - 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
   测试 Native 139/139，JS/Wasm/Wasm-GC 各 138/138（新增 3 条单测）。
 
+### 第七轮：重组序号回绕对齐与更大消息多档续块（2026-12-08）
+
+- 序号回绕对齐：重组器连续性校验由裸 `+1` 改用与发送侧 `allocate_sequence` 同一的
+  非零计数器规则（`next_u32_nonzero`）：序号从 1 起，`0xFFFFFFFF` 回绕到 1，跳过 0。
+  规范备注：Part 6 中 `LegacySequenceNumbers=FALSE` 剖面为 0 起、回绕到 0，本实现
+  未覆盖该剖面；当前 None 策略通道内发送侧与重组侧规则一致。
+- 单测：`0xFFFFFFFE`、`0xFFFFFFFF`、`1` 三块跨回绕聚合通过，正文相等、末序号为 1；
+  `0xFFFFFFFF` 后直接接 `2`（跳过回绕值 1）仍被拒绝。
+- 更大消息多档续块：受控服务器 `Demo.LargeText` 加长到 2500 字节 ASCII；入站示例的
+  `ReceiveBufferSize` 改为 CLI 参数，harness 跑 300 与 1024 两档对照。300 档拆 10 块
+  （9 `C` + 1 `F`），帧字节 300×9 + 102，序号 6–15 连续；1024 档拆 3 块
+  （2 `C` + 1 `F`），帧字节 1024/1024/586，序号 4–6 连续；两档重组解码值均与节点值
+  逐字节一致，大缓冲档块数更少。重组按到达顺序逐块追加，峰值内存约等于整条消息大小。
+- 矩阵该行仍保持 Partial：序号回绕与更大消息续块缺口关闭；仅剩 `A` 中止块真实链路
+  （受控 asyncua 不支持传输中途主动发 Abort）。
+- 公共 API 为纯新增：`next_u32_nonzero`，既有签名未删未改；`pkg.generated.mbti` 已用
+  `moon info` 重新生成，diff 为纯新增行。
+- 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
+  测试 Native 141/141，JS/Wasm/Wasm-GC 各 140/140（新增 2 条单测）。
+
 ### 第二轮证据补全（2026-12-08）
 
 - 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。

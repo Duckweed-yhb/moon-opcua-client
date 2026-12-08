@@ -45,7 +45,7 @@ cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && 
 moon run examples/live_crosscheck --target native 127.0.0.1 4841
 ```
 
-Native 当前为 139/139，其余三个后端为 138/138。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 141/141，其余三个后端为 140/140。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
@@ -94,9 +94,9 @@ cmake 与 MSVC `cl`，pip 也无对应包，脚本就绪但本轮未执行，不
 - 永久非目标（Out of scope，见第 9 节）：加密/签名通道、证书校验、用户名口令认证；HistoryRead、
   MethodCall、TranslateBrowsePaths 等未列入终点的服务；PubSub、Companion Spec、CTT 认证。
 - 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；多块拆分与重组双向已实现，并在本机真实链路
-  验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 620 字节
-  String 拆 3 块（2 `C` + 1 `F`）重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
-  出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；`A` 中止块仍仅单测覆盖、未走真实链路，重组序号回绕未覆盖；
+  验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
+  String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
+  出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块仍仅单测覆盖、未走真实链路；
   `live-interop` job 已在 CI 配置中串入坏码、存活与多块拆分链路，
   但尚未在 GitHub runner 实跑；2026-12-08 本机按 CI 等价命令串行复跑六条链路均 PASS，原始输出与耗时见
   `docs/evidence/2026-12-08-live-interop-local/`；open62541 第三套实现交叉验证脚本已就绪，

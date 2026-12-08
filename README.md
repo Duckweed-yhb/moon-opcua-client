@@ -92,7 +92,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 139 项、JavaScript/Wasm/Wasm-GC 各 138 项测试；
+- Native 141 项、JavaScript/Wasm/Wasm-GC 各 140 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
@@ -200,7 +200,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 139/139；JavaScript、Wasm、Wasm-GC 各为 138/138。GitHub
+Native 当前为 141/141；JavaScript、Wasm、Wasm-GC 各为 140/140。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝与 KeepAlive 存活六条链路（该 job 尚未在 GitHub

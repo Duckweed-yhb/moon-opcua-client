@@ -26,7 +26,7 @@
 ```
 moon fmt --check                             # 无改动
 moon check --target all                      # native/js/wasm/wasm-gc 全通过
-moon test --target all                       # native 139/139，js/wasm/wasm-gc 各 138/138
+moon test --target all                       # native 141/141，js/wasm/wasm-gc 各 140/140
 python scripts/run_subscription_lifecycle_harness.py    # PASS
 python scripts/run_read_write_badcode_harness.py         # PASS
 ```
@@ -60,5 +60,5 @@ badcode harness: PASS (read=0x80340000, write=0x801F0000, delete=0x80280000)
 - **服务覆盖**：Browse/BrowseNext/Read/Write/Subscription 之外的服务（HistoryRead、Method Call、TranslateBrowsePaths 等）未做。
 - **订阅深度**：不支持多订阅并发隔离下的队列上限调优、不支持 Event 通知与 StatusChange 通知，只做 DataChange。
 - **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二实现 node-opcua 2.191.0 已本机交叉验证；open62541 可复现脚本已就绪（`docker/`、`scripts/open62541/`，tag `v1.3.19`，端口 4842），本机无 docker/cmake/MSVC `cl`，本轮未执行，不构成互操作证据，留待第三套实现交叉验证，详见 CONFORMANCE.md 附录。
-- **多块拆分与重组**：发送侧已支持把大 MSG 拆为 `C` 中间块 + `F` 终块；入站重组侧按序聚合跨块正文并校验序号连续、RequestId 一致。2026-12-08 本机真实链路双向验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读一致；响应方向 Read 620 字节 String 拆 3 块（2 `C` + 1 `F`），重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）。出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；`A` 中止块仍仅单测覆盖、未走真实链路；重组序号回绕未覆盖。
+- **多块拆分与重组**：发送侧已支持把大 MSG 拆为 `C` 中间块 + `F` 终块；入站重组侧按序聚合跨块正文并校验序号连续、RequestId 一致。2026-12-08 本机真实链路双向验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读一致；响应方向 Read 2500 字节 String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）。出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块仍仅单测覆盖、未走真实链路。
 - **删除后首轮提前结束**：接收超时 1000 ms 是客户端侧设置，换成更短/更长的窗口结论会变，报告里按窗口口径陈述而非绝对结论。
