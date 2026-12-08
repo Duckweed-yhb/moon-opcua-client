@@ -70,6 +70,31 @@
 - 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
   测试 Native 136/136，JS/Wasm/Wasm-GC 各 135/135（新增 5 条单测）。
 
+### 第六轮：出站分块阈值绑定协商缓冲（2026-12-08）
+
+- 阈值绑定协商缓冲：`ClientHandshake::negotiated_payload_limit` 取 ACK 中对端接收容量
+  （`send_buffer_size`）与本端 HEL 声明的发送缓冲的较小值；任一缓冲为 0 视为不限并忽略，
+  都未给出正值时回落默认帧 `DEFAULT_CHUNK_FRAME_SIZE = 65535`，扣除 24 字节对称头开销
+  （8 公共头 + 8 对称安全头 + 8 序号头）得到每块服务字节上限 65511。
+  新增 `send_service_frames_negotiated` 走协商默认路径；既有
+  `send_service_frames(body, max_payload)` 显式覆盖入口保留，供示例与测试强制固定阈值。
+- 缓冲方向理顺：HEL 本端声明的 `ReceiveBufferSize` 是对端出站块上限的来源；本端出站阈值
+  取自 ACK 对端接收容量，两个方向不混用。
+- 单测：对端声明 300 → 服务字节上限 276，600 字节正文拆 3 块且每帧不超过 300；
+  对端声明 0 → 回落 65511；ACK 尚未消费时报错；显式覆盖路径既有测试继续通过。
+- 真实链路复测：出站 `run_chunking_harness.py` PASS，本机协商阈值实测 65511，显式 24 字节
+  覆盖下 400 字节正文拆 20 块（19 `C` + 1 `F`），回读 400 字节逐字节一致；
+  入站 `run_inbound_chunking_harness.py` PASS，3 块帧字节 300/300/154，序号 6/7/8，
+  重组 620 字节一致，本端出站协商阈值实测 65511。前后对比：绑定协商值后显式覆盖链路块数
+  不变（20 块）；若走协商默认阈值，400 字节正文单块即可容纳，不再拆块。
+- 矩阵该行仍保持 Partial：阈值绑定缺口关闭；仍缺 `A` 中止块真实链路、重组序号 UInt32
+  回绕、入站更大消息多段续块边界压测。
+- 公共 API 为纯新增：`negotiated_payload_limit`、`send_service_frames_negotiated`、
+  `DEFAULT_CHUNK_FRAME_SIZE`，既有签名未删未改；`pkg.generated.mbti` 已用 `moon info`
+  重新生成，diff 为纯新增行。
+- 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
+  测试 Native 139/139，JS/Wasm/Wasm-GC 各 138/138（新增 3 条单测）。
+
 ### 第二轮证据补全（2026-12-08）
 
 - 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。

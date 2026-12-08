@@ -1,3 +1,4 @@
+Negotiated limit: payload_bytes=65511
 Chunked write: frames=20 payload_bytes=400
 Read back: 400 bytes
 chunking harness: PASS (frames=20, payload=400 bytes, read-back=400 bytes)
