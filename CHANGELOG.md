@@ -115,6 +115,25 @@
 - 四后端门禁：`moon fmt --check` 通过；`moon check --deny-warn` 四后端通过；
   测试 Native 141/141，JS/Wasm/Wasm-GC 各 140/140（新增 2 条单测）。
 
+### 第八轮：node-opcua 第二实现中止块触发探测（2026-12-08）
+
+- 探测工具：`scripts/node-opcua/probe_abort_frames.mjs` 裸 UA-TCP 探针（手工编 HEL、解析
+  回帧头/ERR 状态码与 Reason）；oracle 服务器脚本新增环境变量限额挂钩
+  （`OPCUA_MAX_MESSAGE_SIZE` / `OPCUA_MAX_CHUNK_COUNT` / `OPCUA_RECEIVE_BUFFER_SIZE` /
+  `OPCUA_SEND_BUFFER_SIZE`，经 `transportSettings.adjustTransportLimits` 注入；未设置时
+  保持 node-opcua 默认限额，不影响既有 `live_crosscheck` 交叉验证）。
+- 实测结论：默认限额未知令牌单块 MSG、夹紧 `maxMessageSize=300` 单块超限（整帧 424 字节）、
+  `C`+`F` 双块续块三个场景，网线上均未出现分块类型 `0x41`（A，Abort）。大小守卫触发时回
+  ERR `0x80800000 BadTcpMessageTooLarge`，Reason 原文
+  `max message size exceeded: 300 : total message size 424 `；安全策略/令牌校验失败回
+  ERR `0x80820000 BadTcpInternalError`；ERR 之后服务端断开连接。node-opcua 2.191.0
+  不主动发送 UA-TCP `A` 中止块。
+- 口径收紧：连同受控 asyncua 1.1.8 不支持传输中途主动发 Abort 的既有记录，两个主流独立
+  实现均缺主动触发源；本仓接收侧已具备 A 块识别与部分缓冲释放能力（`uatcp/chunk_assembler.mbt`，
+  单测覆盖），缺的是真实触发源而非解析能力。矩阵该行保持 Partial，状态归类不改。
+- 本轮无协议代码与公共 API 变更；四后端门禁复跑：`moon fmt --check` 通过，
+  `moon check --deny-warn` 四后端通过；测试 Native 141/141，JS/Wasm/Wasm-GC 各 140/140。
+
 ### 第二轮证据补全（2026-12-08）
 
 - 第二独立实现交叉验证：`scripts/node-opcua/` 新增 node-opcua 2.191.0 本地 oracle 服务器脚本 `run_node_opcua_server.mjs` 与复现 `package.json`（`npm install node-opcua@2.191.0`，`node_modules/` 不入库）；`examples/live_crosscheck` 对该栈跑通 Browse → Read → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。
