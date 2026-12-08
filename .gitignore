@@ -6,3 +6,6 @@
 *.js
 *.map
 .DS_Store
+
+# node-opcua cross-check oracle dependencies (installed locally, never committed)
+node_modules/

@@ -1,0 +1,101 @@
+// Independent OPC UA server built on node-opcua (a stack completely separate from
+// the asyncua reference server used elsewhere in this repository). It exists
+// only as a second-implementation cross-check oracle for the MoonBit client:
+// Browse -> Read -> Write -> Read back -> CloseSession against this process.
+//
+// Reproduce:
+//   cd scripts/node-opcua
+//   npm install node-opcua@2.191.0 --no-audit --no-fund
+//   node run_node_opcua_server.mjs
+//
+// This script is not part of the MoonBit package and its dependencies are not
+// committed to the repository.
+
+import { OPCUAServer, DataType, Variant } from "node-opcua";
+
+const PORT = Number(process.env.OPCUA_PORT || 4841);
+const HOST = process.env.OPCUA_HOST || "127.0.0.1";
+
+// Persisted source values; only Temperature is writable on the server side.
+const source = {
+  Temperature: 23.5,
+  Pressure: 101.3,
+  Humidity: 45.0,
+  Level: 0.62,
+  Flow: 12.4,
+};
+
+const server = new OPCUAServer({
+  port: PORT,
+  hostname: HOST,
+  serverInfo: {
+    applicationUri: "urn:moonbit:moon-opcua-client:node-opcua-oracle",
+    applicationName: { text: "moon-opcua-client node-opcua oracle" },
+  },
+  buildInfo: {
+    productName: "moon-opcua-client",
+    manufacturerName: "moonbit local oracle",
+    buildNumber: "0",
+    versionString: "0.2.0",
+  },
+  // Anonymous + SecurityPolicy.None are the only profiles exercised by the
+  // MoonBit client in this repository; the security stack itself is out of scope.
+  defaultSecureTokenLifetime: 60000,
+});
+
+await server.initialize();
+
+const addressSpace = server.engine.addressSpace;
+if (!addressSpace) throw new Error("addressSpace not initialized");
+
+const namespace = addressSpace.getOwnNamespace();
+
+const demo = namespace.addObject({
+  browseName: "Demo",
+  organizedBy: addressSpace.rootFolder.objects,
+});
+
+function addSensor(name, initialValue, writable) {
+  const variable = namespace.addVariable({
+    browseName: name,
+    componentOf: demo,
+    dataType: DataType.Double,
+    minimumSamplingInterval: 100,
+    accessLevel: writable ? "CurrentRead | CurrentWrite" : "CurrentRead",
+    value: {
+      get: () => new Variant({ dataType: DataType.Double, value: source[name] }),
+      set: (variant) => {
+        if (variant && typeof variant.value === "number") {
+          source[name] = variant.value;
+        }
+      },
+    },
+  });
+  return variable;
+}
+
+addSensor("Temperature", source.Temperature, true);
+addSensor("Pressure", source.Pressure, false);
+addSensor("Humidity", source.Humidity, false);
+addSensor("Level", source.Level, false);
+addSensor("Flow", source.Flow, false);
+
+await server.start();
+
+const endpointUrl = server.getEndpointUrl();
+console.log(`OPC UA node-opcua oracle server ready: ${endpointUrl}`);
+console.log("node-opcua version: 2.191.0");
+
+for (const name of Object.keys(source)) {
+  const node = demo.getComponentByName(name);
+  if (node) {
+    console.log(`  node ${node.nodeId.toString()} browseName=${name}`);
+  }
+}
+
+function shutdown(signal) {
+  console.log(`\nreceived ${signal}, shutting down node-opcua oracle`);
+  server.shutdown(0).then(() => process.exit(0));
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

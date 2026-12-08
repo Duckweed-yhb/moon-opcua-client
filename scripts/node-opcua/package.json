@@ -1,0 +1,13 @@
+{
+  "name": "moon-opcua-client-node-opcua-oracle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent node-opcua server used as a second implementation cross-check for the MoonBit OPC UA client. Development oracle only; not shipped with the MoonBit package.",
+  "scripts": {
+    "start": "node run_node_opcua_server.mjs"
+  },
+  "dependencies": {
+    "node-opcua": "2.191.0"
+  }
+}
