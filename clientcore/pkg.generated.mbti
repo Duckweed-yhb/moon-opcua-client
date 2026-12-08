@@ -56,13 +56,17 @@ pub struct ClientHandshake {
   acknowledge : Array[@uatcp.Acknowledge?]
   token : Array[@services.ChannelSecurityToken?]
   last_error : Array[String?]
+  hello_receive_buffer : Array[Int64]
+  hello_send_buffer : Array[Int64]
 }
 pub fn ClientHandshake::accept_open_response(Self, Array[Int32]) -> Result[@services.OpenSecureChannelResponse, String]
+pub fn ClientHandshake::accept_service_frames(Self, Array[Array[Int32]]) -> Result[Array[Int32], String]
 pub fn ClientHandshake::accept_service_response(Self, Array[Int32]) -> Result[Array[Int32], String]
 pub fn ClientHandshake::accept_transport_response(Self, Array[Int32]) -> Result[Unit, String]
 pub fn ClientHandshake::channel_token(Self) -> @services.ChannelSecurityToken?
 pub fn ClientHandshake::error(Self) -> String?
 pub fn ClientHandshake::new(String) -> Self
+pub fn ClientHandshake::new_with_buffers(String, Int64, Int64) -> Result[Self, String]
 pub fn ClientHandshake::open_channel(Self, @services.OpenSecureChannelRequest) -> Result[Array[Int32], String]
 pub fn ClientHandshake::phase(Self) -> HandshakePhase
 pub fn ClientHandshake::reset(Self) -> Unit

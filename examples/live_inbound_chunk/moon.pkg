@@ -1,0 +1,19 @@
+///| Real-link inbound multi-chunk SecureConversation example: the client
+/// declares a small ReceiveBufferSize in its HEL, so the controlled asyncua
+/// server splits a large ReadResponse into continuation (`C`) chunks plus one
+/// final (`F`) chunk. The client accumulates the chunks in arrival order,
+/// validates consecutive SequenceNumbers and the shared RequestId, reassembles
+/// the body, and asserts the decoded value matches the server node byte for
+/// byte.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/transport",
+  "Duckweed/moon-opcua-client/uabinary",
+  "Duckweed/moon-opcua-client/uatcp",
+}

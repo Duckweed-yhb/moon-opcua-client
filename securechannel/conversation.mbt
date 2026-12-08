@@ -215,6 +215,115 @@ fn wrap_symmetric_chunk(
 }
 
 ///|
+/// Reassemble one inbound MSG/CLO message from its `C` continuation chunks
+/// and final `F` chunk. Each chunk repeats the symmetric security header and
+/// sequence header; only the service body portions are concatenated.
+///
+/// Validation: message type is constant across chunks; channel id and token
+/// id match; RequestId is constant; SequenceNumbers are consecutive. The
+/// returned `sequence_header.sequence_number` is the last chunk's number, so
+/// the inbound tracker baseline advances to the end of the message. An `A`
+/// abort chunk is rejected here; abort state is handled by the transport
+/// assembler instead.
+pub fn reassemble_symmetric(
+  frames : Array[Array[Int32]],
+) -> Result[SymmetricChunk, String] {
+  if frames.length() == 0 {
+    return Err("securechannel: no symmetric chunks to reassemble")
+  }
+  let mut message_type : String? = None
+  let mut channel_id = 0L
+  let mut token_id = 0L
+  let mut request_id = 0L
+  let mut last_sequence = 0L
+  let mut prev_was_final = false
+  let body : Array[Int32] = []
+  for frame in frames {
+    let header = match @uatcp.decode_header(frame) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if header.message_size != frame.length().to_int64() {
+      return Err("securechannel: chunk length does not match header")
+    }
+    if header.message_type != "MSG" && header.message_type != "CLO" {
+      return Err("securechannel: expected MSG or CLO chunk")
+    }
+    if header.chunk_type == 0x41 {
+      return Err("securechannel: abort chunk cannot be reassembled")
+    }
+    if prev_was_final {
+      return Err("securechannel: chunk follows the final chunk")
+    }
+    let (channel, p1) = match @uatcp.read_u32_le(frame, 8) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (token, p2) = match @uatcp.read_u32_le(frame, p1) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (sequence, p3) = match @uatcp.read_u32_le(frame, p2) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (rid, p4) = match @uatcp.read_u32_le(frame, p3) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if p4 != 24 {
+      return Err("securechannel: symmetric header layout mismatch")
+    }
+    match message_type {
+      None => {
+        message_type = Some(header.message_type)
+        channel_id = channel
+        token_id = token
+        request_id = rid
+        last_sequence = sequence
+      }
+      Some(active) => {
+        if active != header.message_type {
+          return Err("securechannel: message type changed before final chunk")
+        }
+        if channel != channel_id || token != token_id {
+          return Err("securechannel: chunk uses an unexpected channel token")
+        }
+        if rid != request_id {
+          return Err(
+            "securechannel: chunk RequestId does not match the message",
+          )
+        }
+        if sequence != last_sequence + 1L {
+          return Err("securechannel: chunk SequenceNumber is not consecutive")
+        }
+        last_sequence = sequence
+      }
+    }
+    for i in 24..<frame.length() {
+      body.push(frame[i])
+    }
+    if header.chunk_type == 0x46 {
+      prev_was_final = true
+    } else if header.chunk_type != 0x43 {
+      return Err("securechannel: unsupported chunk type")
+    }
+  }
+  if !prev_was_final {
+    return Err("securechannel: message ends without a final chunk")
+  }
+  Ok({
+    message_type: match message_type {
+      Some(value) => value
+      None => abort("securechannel: internal reassembly state is empty")
+    },
+    security_header: { secure_channel_id: channel_id, token_id, },
+    sequence_header: { sequence_number: last_sequence, request_id, },
+    body,
+  })
+}
+
+///|
 /// Decode one final MSG or CLO chunk.
 pub fn decode_symmetric_chunk(
   data : Array[Int32],
@@ -468,6 +577,82 @@ test "symmetric splitter rejects invalid type and payload limit" {
   assert_eq(
     encode_symmetric_chunks(state, "MSG", security, 1L, [1], 0),
     Err("securechannel: maximum chunk payload must be positive"),
+  )
+}
+
+///|
+test "reassembler joins continuation and final bodies" {
+  let state = SequenceState::new()
+  let security : SymmetricSecurityHeader = {
+    secure_channel_id: 7L,
+    token_id: 3L,
+  }
+  let body : Array[Int32] = [1, 2, 3, 4, 5, 6, 7]
+  let frames = encode_symmetric_chunks(state, "MSG", security, 11L, body, 3).unwrap()
+  assert_eq(frames.length(), 3)
+  let assembled = reassemble_symmetric(frames).unwrap()
+  assert_eq(assembled.body, body)
+  assert_eq(assembled.message_type, "MSG")
+  assert_eq(assembled.security_header, security)
+  assert_eq(assembled.sequence_header.request_id, 11L)
+  assert_eq(assembled.sequence_header.sequence_number, 3L)
+}
+
+///|
+test "reassembler accepts a single final chunk" {
+  let state = SequenceState::new()
+  let security : SymmetricSecurityHeader = {
+    secure_channel_id: 42L,
+    token_id: 9L,
+  }
+  let body = [0x01, 0x00, 0xBE, 0x01]
+  let frames = encode_symmetric_chunks(state, "CLO", security, 5L, body, 100).unwrap()
+  let assembled = reassemble_symmetric(frames).unwrap()
+  assert_eq(assembled.body, body)
+  assert_eq(assembled.message_type, "CLO")
+  assert_eq(assembled.sequence_header.request_id, 5L)
+}
+
+///|
+fn test_sym_frame(
+  channel : Int64,
+  token : Int64,
+  sequence : Int64,
+  rid : Int64,
+  chunk_type : Int32,
+  body : Array[Int32],
+) -> Array[Int32] {
+  wrap_symmetric_chunk(
+    "MSG",
+    { secure_channel_id: channel, token_id: token, },
+    sequence,
+    rid,
+    body,
+    chunk_type,
+  )
+}
+
+///|
+test "reassembler rejects a changed RequestId across chunks" {
+  let frames : Array[Array[Int32]] = [
+    test_sym_frame(7L, 3L, 1L, 5L, 0x43, [1]),
+    test_sym_frame(7L, 3L, 2L, 6L, 0x46, [2]),
+  ]
+  assert_eq(
+    reassemble_symmetric(frames),
+    Err("securechannel: chunk RequestId does not match the message"),
+  )
+}
+
+///|
+test "reassembler rejects a non-consecutive SequenceNumber" {
+  let frames : Array[Array[Int32]] = [
+    test_sym_frame(7L, 3L, 1L, 5L, 0x43, [1]),
+    test_sym_frame(7L, 3L, 5L, 5L, 0x46, [2]),
+  ]
+  assert_eq(
+    reassemble_symmetric(frames),
+    Err("securechannel: chunk SequenceNumber is not consecutive"),
   )
 }
 

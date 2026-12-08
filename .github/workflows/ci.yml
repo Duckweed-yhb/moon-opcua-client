@@ -150,6 +150,10 @@ jobs:
         shell: bash
         run: python scripts/run_chunking_harness.py
 
+      - name: Multi-chunk SecureConversation inbound response reassembly over the live link
+        shell: bash
+        run: python scripts/run_inbound_chunking_harness.py
+
       - name: KeepAlive timeout reconnect and subscription rebuild
         shell: bash
         run: python scripts/run_liveness_harness.py

@@ -21,12 +21,34 @@ pub struct ClientHandshake {
   acknowledge : Array[@uatcp.Acknowledge?]
   token : Array[@services.ChannelSecurityToken?]
   last_error : Array[String?]
+  hello_receive_buffer : Array[Int64]
+  hello_send_buffer : Array[Int64]
 }
 
 ///|
-/// Create an idle handshake for one endpoint URL.
+/// Create an idle handshake for one endpoint URL with the default 65535
+/// buffer sizes.
 pub fn ClientHandshake::new(endpoint_url : String) -> ClientHandshake {
-  {
+  ClientHandshake::new_with_buffers(endpoint_url, 65_535L, 65_535L).unwrap()
+}
+
+///|
+/// Create an idle handshake with explicit UA-TCP buffer sizes. A zero value
+/// means "no limit" per Part 6; values are limited to the UInt32 wire range.
+/// The receive buffer declared here tells the peer how large its outbound
+/// chunks may be.
+pub fn ClientHandshake::new_with_buffers(
+  endpoint_url : String,
+  receive_buffer_size : Int64,
+  send_buffer_size : Int64,
+) -> Result[ClientHandshake, String] {
+  if endpoint_url.length() == 0 {
+    return Err("clientcore: endpoint URL cannot be empty")
+  }
+  if !is_buffer_size(receive_buffer_size) || !is_buffer_size(send_buffer_size) {
+    return Err("clientcore: buffer size is outside UInt32")
+  }
+  Ok({
     phase: [HandshakePhase::Idle],
     endpoint_url,
     sequence: @securechannel.SequenceState::new(),
@@ -34,7 +56,14 @@ pub fn ClientHandshake::new(endpoint_url : String) -> ClientHandshake {
     acknowledge: [None],
     token: [None],
     last_error: [None],
-  }
+    hello_receive_buffer: [receive_buffer_size],
+    hello_send_buffer: [send_buffer_size],
+  })
+}
+
+///|
+fn is_buffer_size(value : Int64) -> Bool {
+  value >= 0L && value <= 0xFFFF_FFFFL
 }
 
 ///|
@@ -69,8 +98,8 @@ pub fn ClientHandshake::start(
   Ok(
     @uatcp.encode_hello({
       protocol_version: 0L,
-      receive_buffer_size: 65_535L,
-      send_buffer_size: 65_535L,
+      receive_buffer_size: self.hello_receive_buffer[0],
+      send_buffer_size: self.hello_send_buffer[0],
       max_message_size: 16_777_216L,
       max_chunk_count: 256L,
       endpoint_url: self.endpoint_url,
@@ -252,10 +281,55 @@ pub fn ClientHandshake::send_service_frames(
 }
 
 ///|
-/// Validate one MSG response and return its service body.
+/// Validate one single-frame MSG response and return its service body.
 pub fn ClientHandshake::accept_service_response(
   self : ClientHandshake,
   frame : Array[Int32],
+) -> Result[Array[Int32], String] {
+  let chunk = match @securechannel.decode_symmetric_chunk(frame) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  match self.sequence.accept_inbound(chunk.sequence_header.sequence_number) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  self.correlate(chunk)
+}
+
+///|
+/// Validate an inbound MSG response that arrived as one or more `C`/`F`
+/// chunks, reassemble it, and return the service body. The caller supplies
+/// every chunk of the message in arrival order; each chunk's SequenceNumber
+/// is tracked in arrival order before the body is correlated.
+pub fn ClientHandshake::accept_service_frames(
+  self : ClientHandshake,
+  frames : Array[Array[Int32]],
+) -> Result[Array[Int32], String] {
+  let chunk = match @securechannel.reassemble_symmetric(frames) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  for frame in frames {
+    let sequence = match @uatcp.read_u32_le(frame, 16) {
+      Err(e) => return Err(e)
+      Ok((value, _)) => value
+    }
+    match self.sequence.accept_inbound(sequence) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
+  }
+  self.correlate(chunk)
+}
+
+///|
+/// Correlate one reassembled symmetric response against the outstanding
+/// request and channel token, then return its service body. Sequence tracking
+/// is done by the caller.
+fn ClientHandshake::correlate(
+  self : ClientHandshake,
+  chunk : @securechannel.SymmetricChunk,
 ) -> Result[Array[Int32], String] {
   if self.phase[0] != HandshakePhase::ChannelOpen {
     return Err("clientcore: service response requires an open SecureChannel")
@@ -268,10 +342,6 @@ pub fn ClientHandshake::accept_service_response(
     None => return Err("clientcore: SecureChannel token is missing")
     Some(value) => value
   }
-  let chunk = match @securechannel.decode_symmetric_chunk(frame) {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
   if chunk.security_header.secure_channel_id != token.channel_id ||
     chunk.security_header.token_id != token.token_id {
     return Err("clientcore: service response uses an unexpected channel token")
@@ -280,10 +350,6 @@ pub fn ClientHandshake::accept_service_response(
     return Err(
       "clientcore: service response RequestId does not match the request",
     )
-  }
-  match self.sequence.accept_inbound(chunk.sequence_header.sequence_number) {
-    Err(e) => return Err(e)
-    Ok(_) => ()
   }
   self.outstanding_request_id[0] = None
   Ok(chunk.body)
@@ -585,4 +651,78 @@ test "send_service_frames splits a large body with one correlated request id" {
     body: [4, 5, 6],
   })
   assert_eq(client.accept_service_response(response), Ok([4, 5, 6]))
+}
+
+///|
+test "accept_service_frames reassembles a multi-chunk correlated response" {
+  let client = ClientHandshake::new("opc.tcp://localhost:4840")
+  ignore(client.start())
+  client
+  .accept_transport_response(
+    @uatcp.encode_acknowledge({
+      protocol_version: 0L,
+      receive_buffer_size: 8192L,
+      send_buffer_size: 8192L,
+      max_message_size: 0L,
+      max_chunk_count: 0L,
+    }),
+  )
+  .unwrap()
+  let header = @services.RequestHeader::anonymous(0L, 1L, 1000L).unwrap()
+  let open = client
+    .open_channel(
+      @services.OpenSecureChannelRequest::issue_none(header, 60_000L).unwrap(),
+    )
+    .unwrap()
+  let open_request = @securechannel.decode_open_chunk(open).unwrap()
+  let open_response : @services.OpenSecureChannelResponse = {
+    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    server_protocol_version: 0L,
+    security_token: {
+      channel_id: 9L,
+      token_id: 3L,
+      created_at: 0L,
+      revised_lifetime: 60_000L,
+    },
+    server_nonce: [],
+  }
+  ignore(
+    client
+    .accept_open_response(
+      @securechannel.encode_open_chunk({
+        secure_channel_id: 9L,
+        security_header: {
+          security_policy_uri: @securechannel.security_policy_none_uri(),
+          sender_certificate: None,
+          receiver_certificate_thumbprint: None,
+        },
+        sequence_header: {
+          sequence_number: 10L,
+          request_id: open_request.sequence_header.request_id,
+        },
+        body: @services.encode_open_secure_channel_response(open_response),
+      }),
+    )
+    .unwrap(),
+  )
+  let request_body : Array[Int32] = []
+  for i in 0..<40 {
+    request_body.push(i % 256)
+  }
+  let request_frames = client.send_service_frames(request_body, 8).unwrap()
+  let (request_id, _) = @uatcp.read_u32_le(request_frames[0], 20).unwrap()
+  let token = client.channel_token().unwrap()
+  let response_state = @securechannel.SequenceState::new()
+  response_state.set_outbound_sequence(11L).unwrap()
+  let response_body : Array[Int32] = [4, 5, 6, 7, 8, 9, 10]
+  let response_frames = @securechannel.encode_symmetric_chunks(
+    response_state,
+    "MSG",
+    { secure_channel_id: token.channel_id, token_id: token.token_id, },
+    request_id,
+    response_body,
+    3,
+  ).unwrap()
+  assert_true(response_frames.length() > 1)
+  assert_eq(client.accept_service_frames(response_frames), Ok(response_body))
 }

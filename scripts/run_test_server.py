@@ -166,6 +166,17 @@ async def main() -> None:
         ua.VariantType.String,
     )
     await greeting.set_writable()
+    # A read-only long ASCII String gives the inbound chunking example a large
+    # response body. The client declares a small ReceiveBufferSize in its HEL,
+    # so the server splits this ReadResponse into continuation (`C`) chunks
+    # plus one final (`F`) chunk over the real UA-TCP transport.
+    large_text = ("abcdefghij" * 62)
+    await demo.add_variable(
+        ua.NodeId("Demo.LargeText", namespace),
+        "LargeText",
+        large_text,
+        ua.VariantType.String,
+    )
 
     _install_paging(server)
 
