@@ -25,7 +25,14 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
   println("Cross-check connected: " + endpoint)
 
   // Browse Objects to locate the Demo object.
-  let objects_header = match session.active_request_header(handle[0], 10_000L) {
+  let objects_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -67,7 +74,14 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
   }
 
   // Browse Demo to locate the Temperature variable.
-  let demo_header = match session.active_request_header(handle[0], 10_000L) {
+  let demo_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -105,7 +119,14 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
   println("Node: " + format_node_id(node))
 
   // Read the baseline value.
-  let read_header = match session.active_request_header(handle[0], 10_000L) {
+  let read_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -146,7 +167,14 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
 
   // Write a new value back, then read it again to close the Write loop.
   let written : Double = 25.75
-  let write_header = match session.active_request_header(handle[0], 10_000L) {
+  let write_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -184,7 +212,14 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
   }
   println("Wrote: " + written.to_string())
 
-  let reread_header = match session.active_request_header(handle[0], 10_000L) {
+  let reread_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -341,7 +376,14 @@ fn establish(
   }
 
   let activate = match
-    session.begin_activation(handle[0], 10_000L, "anonymous") {
+    session.begin_activation(
+      handle[0],
+      10_000L,
+      "anonymous",
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -378,7 +420,15 @@ fn close_session(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Unit {
-  let close = match session.begin_close(handle[0], 10_000L, true) {
+  let close = match
+    session.begin_close(
+      handle[0],
+      10_000L,
+      true,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(_) => return
     Ok(value) => value
   }

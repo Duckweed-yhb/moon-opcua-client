@@ -96,7 +96,15 @@ fn run_connected(
   }
   println("Session created")
 
-  let activate = match session.begin_activation(3L, 10_000L, "anonymous") {
+  let activate = match
+    session.begin_activation(
+      3L,
+      10_000L,
+      "anonymous",
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
@@ -123,7 +131,14 @@ fn run_connected(
   }
   println("Session activated")
 
-  let objects_header = match session.active_request_header(4L, 10_000L) {
+  let objects_header = match
+    session.active_request_header(
+      4L,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
@@ -173,7 +188,14 @@ fn run_connected(
   let paginator = @clientcore.BrowsePaginator::new(limits)
 
   let mut handle : Int64 = 5L
-  let demo_header = match session.active_request_header(handle, 10_000L) {
+  let demo_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
@@ -200,7 +222,14 @@ fn run_connected(
   }
 
   while paginator.has_more() && paginator.error() == None {
-    let next_header = match session.active_request_header(handle, 10_000L) {
+    let next_header = match
+      session.active_request_header(
+        handle,
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
       Err(e) => return Err(e)
       Ok(v) => v
     }
@@ -237,7 +266,14 @@ fn run_connected(
   }
   // Release any leftover server cursors before leaving the browse walk.
   if paginator.pending_count() > 0 {
-    let rel_header = match session.active_request_header(handle, 10_000L) {
+    let rel_header = match
+      session.active_request_header(
+        handle,
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
       Err(e) => return Err(e)
       Ok(v) => v
     }
@@ -288,7 +324,14 @@ fn run_connected(
   }
   println("Browsed: Objects/Demo/Temperature")
 
-  let read_header = match session.active_request_header(handle, 10_000L) {
+  let read_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
@@ -331,7 +374,14 @@ fn run_connected(
   // Write a new value back, then read it again to close the Write loop over
   // the real transport. The controlled server marks Temperature writable.
   let written : Double = 25.75
-  let write_header = match session.active_request_header(handle, 10_000L) {
+  let write_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
@@ -369,7 +419,14 @@ fn run_connected(
   }
   println("Wrote: " + written.to_string())
 
-  let reread_header = match session.active_request_header(handle, 10_000L) {
+  let reread_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }
@@ -411,7 +468,15 @@ fn run_connected(
   }
   println("Read back: " + reread_value.to_string())
 
-  let close = match session.begin_close(handle, 10_000L, true) {
+  let close = match
+    session.begin_close(
+      handle,
+      10_000L,
+      true,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }

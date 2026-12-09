@@ -35,6 +35,38 @@ test "Session lifecycle reaches Active and closes cleanly" {
 }
 
 ///|
+test "Session forwards an injected UA DateTime into every request header" {
+  let stamp = @services.ua_datetime_from_unix_millis(1_796_817_600_000L)
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  session
+  .accept_created(@uabinary.numeric_node_id(1, 100L).unwrap(), [1, 2])
+  .unwrap()
+  let activate = session
+    .begin_activation(2L, 5000L, "anonymous", timestamp=stamp)
+    .unwrap()
+  assert_eq(activate.request_header.timestamp, stamp)
+  session
+  .accept_activation({
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
+    server_nonce: [3, 4],
+    results: [],
+  })
+  .unwrap()
+  let header = session
+    .active_request_header(3L, 5000L, timestamp=stamp)
+    .unwrap()
+  assert_eq(header.timestamp, stamp)
+  let close = session.begin_close(4L, 5000L, true, timestamp=stamp).unwrap()
+  assert_eq(close.request_header.timestamp, stamp)
+}
+
+///|
 test "Session lifecycle rejects invalid order and bad activation" {
   let session = ClientSession::new()
   assert_eq(

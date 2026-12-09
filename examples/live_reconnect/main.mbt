@@ -185,7 +185,14 @@ fn establish(
   }
 
   let activate = match
-    session.begin_activation(handle[0], 10_000L, "anonymous") {
+    session.begin_activation(
+      handle[0],
+      10_000L,
+      "anonymous",
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -222,7 +229,14 @@ fn read_temperature(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Result[Double, String] {
-  let header = match session.active_request_header(handle[0], 10_000L) {
+  let header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -264,7 +278,15 @@ fn close_session(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Unit {
-  let close = match session.begin_close(handle[0], 10_000L, true) {
+  let close = match
+    session.begin_close(
+      handle[0],
+      10_000L,
+      true,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(_) => return
     Ok(value) => value
   }
