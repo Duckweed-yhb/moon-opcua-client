@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.2.0
+moon add Duckweed/moon-opcua-client@0.3.0
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -68,8 +68,8 @@ cmake 与 MSVC `cl`，pip 也无对应包，脚本就绪但本轮未执行，不
 交叉验证。asyncua 1.1.8 受控服务器链路在本机可复现。
 详见 CONFORMANCE.md 附录「第二实现状态」。
 
-仓库当前版本为 `0.2.0`，已于 2026-12-07 发布到 Mooncakes；上面的安装命令对应
-该版本。可用 `moon view Duckweed/moon-opcua-client@0.2.0` 核对索引与公开 API。
+仓库当前版本为 `0.3.0`，已于 2026-12-09 发布到 Mooncakes；上面的安装命令对应
+该版本。可用 `moon view Duckweed/moon-opcua-client@0.3.0` 核对索引与公开 API。
 
 ## 当前交付边界
 

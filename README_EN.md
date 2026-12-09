@@ -32,15 +32,16 @@ stage gap, a future milestone, or an explicit exclusion.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.2.0
+moon add Duckweed/moon-opcua-client@0.3.0
 ```
 
-`0.2.0` was published to Mooncakes on 2026-12-07; verify with `moon view
-Duckweed/moon-opcua-client@0.2.0`. Current `main` also contains later chunking,
-recovery, subscription-lifecycle, and response-correlation work. “Implemented
-scope” below describes the repository head and must not be read as a claim that
-all later work is already in 0.2.0. The project requires `moonc` 1.0.0-rc1 or
-newer.
+`0.3.0` was published to Mooncakes on 2026-12-09; verify with `moon view
+Duckweed/moon-opcua-client@0.3.0`. This release ships the chunk reassembly,
+reconnect, subscription-lifecycle and response `RequestHandle` correlation work
+that followed `0.2.0`, so “Implemented scope” below matches `0.3.0`. The earlier
+`0.2.0` (2026-12-07) does not contain those capabilities; when using an older
+release, follow that version's documentation and API. The project requires
+`moonc` 1.0.0-rc1 or newer.
 
 ## Live controlled-server read and write
 

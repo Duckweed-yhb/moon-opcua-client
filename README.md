@@ -22,13 +22,13 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.2.0
+moon add Duckweed/moon-opcua-client@0.3.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.2.0` 已于 2026-12-07 发布到 Mooncakes，可用 `moon view
-Duckweed/moon-opcua-client@0.2.0` 核对。当前 `main` 已包含 0.2.0 之后的分块、重连、订阅生命周期和响应关联增强；README 的“当前实现”描述仓库 `main`，不表示这些后续能力已经进入 0.2.0。使用发布包时应以对应版本文档和 API 为准。
+`0.3.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view
+Duckweed/moon-opcua-client@0.3.0` 核对。本版把 `0.2.0` 之后的分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联全部纳入发布包；README 的“当前实现”与 `0.3.0` 一致。更早的 `0.2.0`（2026-12-07）不含这些能力，使用旧版时应以对应版本文档和 API 为准。
 
 ## 当前实现
 
