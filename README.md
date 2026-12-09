@@ -22,13 +22,15 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.3.0
+moon add Duckweed/moon-opcua-client@0.4.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.3.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view
-Duckweed/moon-opcua-client@0.3.0` 核对。本版把 `0.2.0` 之后的分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联全部纳入发布包；README 的“当前实现”与 `0.3.0` 一致。更早的 `0.2.0`（2026-12-07）不含这些能力，使用旧版时应以对应版本文档和 API 为准。
+`0.4.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view
+Duckweed/moon-opcua-client@0.4.0` 核对。本版接入 open62541 `v1.3.19` 作为第三套独立实现的交叉验证，并修复该路径暴露的四个真实缺陷：ResponseHeader 拒绝非空与 null StringTable、RequestHeader 时间戳写死 0 触发 `Bad_InvalidTimestamp`、匿名 policyId 写死触发 `Bad_IdentityTokenInvalid`；README 的“当前实现”与 `0.4.0` 一致。
+
+**从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
 ## 当前实现
 
@@ -140,9 +142,10 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 ## 边界与后续
 
-后续候选里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、open62541 第三套实现交叉验证、端点发现）见
-[CONFORMANCE.md](CONFORMANCE.md) 第 8 节；open62541 的可复现 Dockerfile 与启动脚本已就绪
-（`docker/`、`scripts/open62541/`），本机因缺 docker/cmake/MSVC `cl` 工具链未执行，不构成互操作证据。
+后续候选里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、端点发现）见
+[CONFORMANCE.md](CONFORMANCE.md) 第 8 节。open62541 第三套实现交叉验证**已完成**：
+在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
+`docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
 永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节；本项目未参加
 OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（现状、验收标准、证据来源、状态）见
 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -168,7 +171,7 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 - `examples/live_crosscheck/`：对 node-opcua 第二套独立实现服务器的 Browse/Read/Write/回读/关闭闭环；
 - `examples/live_badcode/`：真实链路三类坏 StatusCode（未知节点、只读节点、未知订阅 id）拒绝路径；
 - `scripts/node-opcua/`：node-opcua 本地 oracle 服务器脚本与复现 `package.json`（`node_modules/` 不入库）。
-- `scripts/open62541/` 与 `docker/`：open62541 第三实现交叉验证的可复现 Dockerfile、compose 与启动脚本（固定 tag `v1.3.19`，端点 4842）；本机缺工具链未执行，详见 `scripts/open62541/README.md`。
+- `scripts/open62541/`：open62541 第三实现交叉验证。`demo_server.c` 是自写最小 oracle（节点集与 node-opcua oracle 对齐），`build_and_run.sh` 从源码 amalgamation 构建 `v1.3.19`（端点 4842），CI 与本机同一条路径，已在公开 CI 实跑通过。`docker/` 是走自带示例服务器的备用路径，节点集不匹配，未执行。详见 `scripts/open62541/README.md`。
 
 ## 永久非目标
 

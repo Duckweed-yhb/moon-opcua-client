@@ -32,15 +32,23 @@ stage gap, a future milestone, or an explicit exclusion.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.3.0
+moon add Duckweed/moon-opcua-client@0.4.0
 ```
 
-`0.3.0` was published to Mooncakes on 2026-12-09; verify with `moon view
-Duckweed/moon-opcua-client@0.3.0`. This release ships the chunk reassembly,
-reconnect, subscription-lifecycle and response `RequestHandle` correlation work
-that followed `0.2.0`, so “Implemented scope” below matches `0.3.0`. The earlier
-`0.2.0` (2026-12-07) does not contain those capabilities; when using an older
-release, follow that version's documentation and API. The project requires
+`0.4.0` was published to Mooncakes on 2026-12-09; verify with `moon view
+Duckweed/moon-opcua-client@0.4.0`. This release adds open62541 `v1.3.19` as a third
+independent implementation for cross-checking, and fixes four real client defects
+that path exposed: ResponseHeader rejecting non-empty and null StringTables, a
+hardcoded zero RequestHeader timestamp causing `Bad_InvalidTimestamp`, and a
+hardcoded anonymous policyId causing `Bad_IdentityTokenInvalid`. “Implemented
+scope” below matches `0.4.0`.
+
+**Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
+`string_table : Array[String]` and `CreateSessionResponse` gains
+`anonymous_policy_id : String?`; code constructing either struct must supply the
+new field. The earlier `0.2.0` (2026-12-07) lacks chunk reassembly, reconnect,
+subscription-lifecycle and response `RequestHandle` correlation; when using an
+older release, follow that version's documentation and API. The project requires
 `moonc` 1.0.0-rc1 or newer.
 
 ## Live controlled-server read and write
@@ -123,13 +131,12 @@ truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
 rejected explicitly by the decoders.
 
 Planned milestones (read timestamp/diagnostic exposure, Event/StatusChange
-notifications and acknowledgement closure, an
-open62541 third-implementation cross-check, endpoint discovery) are listed in
-[CONFORMANCE.md](CONFORMANCE.md) §8. The reproducible open62541 Dockerfile,
-compose file and launcher are ready under `docker/` and `scripts/open62541/`
-(pinned tag `v1.3.19`, endpoint 4842); they have not been executed locally
-because the machine has no docker, cmake, or MSVC `cl`, and they are not
-passed interoperability evidence. Permanent non-goals (full SDK, PubSub,
+notifications and acknowledgement closure, endpoint discovery) are listed in
+[CONFORMANCE.md](CONFORMANCE.md) §8. The open62541 third-implementation
+cross-check is **done**: CI builds `v1.3.19` from source and runs the same
+assertions; see `scripts/open62541/README.md`. The `docker/` path uses the
+bundled example server, whose node set does not match the assertions, and
+remains unexecuted fallback material. Permanent non-goals (full SDK, PubSub,
 Companion Specifications, CTT certification, signed/encrypted channels) are in
 §9. The project has not taken an OPC Foundation official certification test and
 does not claim CTT compliance. SecurityPolicy None with anonymous identity is
@@ -137,16 +144,21 @@ intended only for local or controlled development/test networks, not as a
 production security deployment.
 
 Second-implementation status: node-opcua 2.191.0 was installed and executed
-this round as an independent implementation stack; the MoonBit client ran
+locally as an independent implementation stack; the MoonBit client ran
 Browse → Read → Write → Read-back → CloseSession against it (`live_crosscheck`).
-The open62541 reproducible setup is ready (`docker/Dockerfile`,
-`docker/docker-compose.yml`, `scripts/open62541/run_open62541_server.ps1`,
-`scripts/open62541/README.md`, pinned tag `v1.3.19`, MPL-2.0, endpoint
-`opc.tcp://127.0.0.1:4842`, None policy, anonymous). It was not executed this
-round: this machine has no docker, cmake, or MSVC `cl`, and pip has no
-open62541 package; it is not interoperability evidence. The client connects
-with `moon run examples/live_crosscheck --target native 127.0.0.1 4842`.
 The asyncua 1.1.8 controlled-server chain remains reproducible.
+
+Third-implementation status: open62541 `v1.3.19` (MPL-2.0, endpoint
+`opc.tcp://127.0.0.1:4842`, None policy, anonymous) **has been executed and
+passed in public CI**. The `open62541 third-implementation cross-check` job
+builds it from source via `scripts/open62541/build_and_run.sh` (amalgamation) on
+an ubuntu runner and starts `scripts/open62541/demo_server.c`, a minimal oracle
+written in this repo whose node set matches the node-opcua oracle. First green
+run `48308550400`; after merging to main, run `48309399844` passed all five jobs,
+with logs uploaded as the `open62541-crosscheck-log` artifact. The development
+machine has no docker/cmake/MSVC `cl`, so it was never built locally — the
+evidence comes from publicly re-runnable CI. Connect with
+`moon run examples/live_crosscheck --target native 127.0.0.1 4842`.
 
 ### Outstanding-flag note (`one service request is already outstanding`)
 

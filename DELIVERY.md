@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.3.0
+moon add Duckweed/moon-opcua-client@0.4.0
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -62,14 +62,20 @@ BadSubscriptionIdInvalid 0x80280000）且坏码保留、拒绝后会话可复用
 策略并回复 OPN，TLS/安全策略失败模式不在该 harness 覆盖范围。
 
 第二独立实现交叉验证：node-opcua 2.191.0 本机已安装并执行，`live_crosscheck` 对该栈
-跑通 Browse/Read/Write/回读/CloseSession；open62541 的可复现 Dockerfile、compose 与启动脚本
-已就绪（`docker/`、`scripts/open62541/`，固定 tag `v1.3.19`，端点 4842），本机无 docker、
-cmake 与 MSVC `cl`，pip 也无对应包，脚本就绪但本轮未执行，不构成互操作证据，留待第三套实现
-交叉验证。asyncua 1.1.8 受控服务器链路在本机可复现。
-详见 CONFORMANCE.md 附录「第二实现状态」。
+跑通 Browse/Read/Write/回读/CloseSession。asyncua 1.1.8 受控服务器链路在本机可复现。
 
-仓库当前版本为 `0.3.0`，已于 2026-12-09 发布到 Mooncakes；上面的安装命令对应
-该版本。可用 `moon view Duckweed/moon-opcua-client@0.3.0` 核对索引与公开 API。
+第三独立实现交叉验证：open62541 `v1.3.19`（MPL-2.0）已在公开 CI 实跑通过。GitHub Actions
+作业 `open62541 third-implementation cross-check` 在 ubuntu runner 上按
+`scripts/open62541/build_and_run.sh` 从源码 amalgamation 构建，启动本仓自写的最小 oracle
+`scripts/open62541/demo_server.c`（端点 4842，节点集与 node-opcua oracle 对齐），
+`live_crosscheck` 跑通同一组断言。首次全绿 run `48308550400`，合并回 main 后
+run `48309399844` 五作业全 success，日志上传为 artifact `open62541-crosscheck-log`。
+开发机无 docker/cmake/MSVC `cl`，本机未构建；`docker/` 那条路径用 open62541 自带示例
+服务器、节点集与断言不匹配，仍属未执行的备用材料。
+详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
+
+仓库当前版本为 `0.4.0`，已于 2026-12-09 发布到 Mooncakes；上面的安装命令对应
+该版本。可用 `moon view Duckweed/moon-opcua-client@0.4.0` 核对索引与公开 API。
 
 ## 当前交付边界
 

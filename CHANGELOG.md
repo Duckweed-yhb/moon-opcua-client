@@ -2,7 +2,15 @@
 
 ## [Unreleased]
 
-> 本节条目尚未发布到 Mooncakes，`0.3.0` 包内不含以下内容。
+## [0.4.0] - 2026-12-09
+
+第三套独立实现接入版。open62541 `v1.3.19` 在公开 CI 从源码构建并跑通交叉验证，
+互操作证据至此覆盖 asyncua 1.1.8、node-opcua 2.191.0、open62541 三栈。
+该路径暴露的四个客户端缺陷全部修复——它们在两栈互操作时从未触发。
+
+**破坏性变更（从 0.3.0 升级必读）**：`ResponseHeader` 新增 `string_table : Array[String]`，
+`CreateSessionResponse` 新增 `anonymous_policy_id : String?`。直接构造这两个结构的
+调用方需补上新字段；只做解码与读取的调用方不受影响。
 
 ### 新增
 
