@@ -13,7 +13,7 @@
 | 通知序列号陈旧 / 跳跃区间 | 去重、陈旧判定、跳跃上报缺口仅单测；无真实陈旧/跳跃链路验证 | 订阅链路上注入重复/陈旧/跳跃通知序号，客户端去重、判陈旧并上报缺失区间，不重复投递已送达值 | CONFORMANCE.md §4.6「通知序列号追踪：去重、陈旧、跳跃区间」；`clientcore/notification_tracker.mbt` | 未开始 |
 | FailBack 丢弃与队列溢出转 FailBack | FailBack 计数、队列超上限拒绝、溢出转 FailBack 仅单测；无真实链路证据 | 真实链路构造队列溢出，超额条目转 FailBack 并返回明确容量错误，已入队条目归属与顺序不被挤占 | CONFORMANCE.md §4.6「FailBack 丢弃与队列溢出转 FailBack」；`clientcore/notification_queue.mbt` | 未开始 |
 | 分桶通知队列接入 live 示例 | 按监控项分桶、桶满丢最旧、单批超限整批拒绝仅单测；未接入任何真实示例链路 | 示例链路按多监控项分桶入队，桶满只丢本桶最旧，超单批上限整批拒绝；观察跨桶保序与不挤占行为 | CONFORMANCE.md §4.6「通知分桶队列」；`clientcore/notification_queue.mbt` | 未开始 |
-| 响应 RequestHandle 关联校验 | 当前仅按通道在途标志限制单请求；未校验响应 `RequestHandle` 与在途请求句柄的关联 | 响应 `RequestHandle` 与在途请求逐句柄配对；错配/迟到响应被拒绝并记入错误，不误配到新请求 | CONFORMANCE.md §8.1；`services/request_header.mbt`、`clientcore/handshake.mbt` | 未开始 |
+| 响应 RequestHandle 关联校验 | Session 生命周期已对 CreateSession（严格入口）、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应失败且不推进状态。兼容 `begin_create()` 因没有句柄输入不校验 | 核心 Session 建立/关闭响应逐句柄配对；后续将同一关联器扩展到全部服务调度入口 | CONFORMANCE.md §7；`clientcore/session.mbt` | 已完成 |
 | Read 时间戳与诊断数组对外暴露 | DataValue 对外暴露值与 StatusCode；源/服务时间戳与皮秒字段被消费保线位但未暴露；诊断数组未对外给出 | Read 结果可读取源/服务时间戳与诊断信息数组；时间戳选择与诊断回传在真实链路核对；未暴露字段有明确边界说明 | CONFORMANCE.md §4.5「Read」、§5「DataValue」；`services/read.mbt` | 未开始 |
 | Event / StatusChange 通知与 Ack 闭环 | 仅解码 DataChangeNotification；Event/StatusChange 通知未实现；通知重传与序列号确认（Acknowledgement）闭环缺失 | 解码 Event/StatusChange 通知；Publish 携带序列号 Ack；断线重连后按确认区间续传，不重投已确认通知 | CONFORMANCE.md §4.5「Publish 与 DataChange 通知」、§8.3；`services/subscription.mbt` | 未开始 |
 | 端点发现（GetEndpoints / FindServers） | 当前子集不做端点选择与服务发现；CreateSession 响应端点描述被解码器跳过 | 调用 GetEndpoints（及需要时 FindServers）解析端点列表；端点选择前置服务在受控服务器上跑通；跳过字段的边界写明 | CONFORMANCE.md §4.4「端点选择 / 发现服务」、§8.5 | 未开始 |

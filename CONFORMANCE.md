@@ -138,6 +138,7 @@
 | 通知队列 | 每监控项桶长与单 Publish 通知数上限由 `NotificationLimits` 配置；桶满丢本桶最旧，单批超限整批拒绝 | `clientcore/notification_queue.mbt` |
 | KeepAlive 空闲窗口 | 示例默认 3,000 ms | `clientcore/notification_tracker.mbt`、`examples/*/main.mbt` |
 | 单通道在途请求 | 同一时刻只允许一个在途 service 请求；失败后未重置通道实例时，再次发请求会报 `clientcore: one service request is already outstanding`；重连路径在重建通道前调用 `channel.reset()` 清除，非重连复用路径不自动清除 | `clientcore/handshake.mbt`、README「通道 outstanding 标志观察」 |
+| Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
 ## 8. 后续里程碑（Planned，未进入当前终点）
@@ -145,11 +146,10 @@
 以下条目是后续候选工作，不构成当前符合性承诺；每条在落地前不写入 Supported。
 条目细化（现状、验收标准、证据来源、状态）见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
-1. **响应关联校验**：补齐响应 `RequestHandle` 与在途请求句柄的关联校验。
-2. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
-3. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
-4. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）；open62541 的可复现 Dockerfile、compose 与启动脚本已就绪（`docker/`、`scripts/open62541/`，固定 tag `v1.3.19`，端点 4842），本机因缺 docker/cmake/MSVC `cl` 工具链未执行。
-5. **端点与发现**：评估并实现 GetEndpoints / FindServers 等端点选择前置服务。
+1. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
+2. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
+3. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）；open62541 的可复现 Dockerfile、compose 与启动脚本已就绪（`docker/`、`scripts/open62541/`，固定 tag `v1.3.19`，端点 4842），本机因缺 docker/cmake/MSVC `cl` 工具链未执行。
+4. **端点与发现**：评估并实现 GetEndpoints / FindServers 等端点选择前置服务。
 
 ## 9. 永久非目标（Out of scope）
 

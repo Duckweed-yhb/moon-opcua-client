@@ -18,6 +18,7 @@ pub struct ClientSession {
   phase : Array[SessionPhase]
   authentication_token : Array[@uabinary.NodeId?]
   server_nonce : Array[Array[Int32]]
+  expected_response_handle : Array[Int64?]
   last_error : Array[String?]
 }
 
@@ -27,6 +28,7 @@ pub fn ClientSession::new() -> ClientSession {
     phase: [SessionPhase::NoSession],
     authentication_token: [None],
     server_nonce: [[]],
+    expected_response_handle: [None],
     last_error: [None],
   }
 }
@@ -49,6 +51,7 @@ pub fn ClientSession::reset(self : ClientSession) -> Unit {
   self.phase[0] = SessionPhase::NoSession
   self.authentication_token[0] = None
   self.server_nonce[0] = []
+  self.expected_response_handle[0] = None
   self.last_error[0] = None
 }
 
@@ -61,7 +64,28 @@ pub fn ClientSession::begin_create(
     return Err("clientcore: CreateSession can only start without a Session")
   }
   self.phase[0] = SessionPhase::CreatePending
+  self.expected_response_handle[0] = None
   Ok(())
+}
+
+///|
+/// Mark CreateSession as in flight and retain its RequestHandle for response
+/// correlation. The legacy `begin_create` remains available for callers that
+/// construct the request elsewhere and therefore cannot provide the handle.
+pub fn ClientSession::begin_create_with_handle(
+  self : ClientSession,
+  request_handle : Int64,
+) -> Result[Unit, String] {
+  if request_handle < 0L || request_handle > 0xFFFF_FFFFL {
+    return Err("clientcore: CreateSession RequestHandle is outside UInt32")
+  }
+  match self.begin_create() {
+    Err(e) => Err(e)
+    Ok(_) => {
+      self.expected_response_handle[0] = Some(request_handle)
+      Ok(())
+    }
+  }
 }
 
 ///|
@@ -76,6 +100,7 @@ pub fn ClientSession::accept_created(
   }
   self.authentication_token[0] = Some(authentication_token)
   self.server_nonce[0] = server_nonce.copy()
+  self.expected_response_handle[0] = None
   self.phase[0] = SessionPhase::Created
   Ok(())
 }
@@ -88,6 +113,10 @@ pub fn ClientSession::accept_create_response(
 ) -> Result[Unit, String] {
   if self.phase[0] != SessionPhase::CreatePending {
     return Err("clientcore: CreateSession response is not expected")
+  }
+  match self.validate_response_handle(response.response_header.request_handle) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   if response.response_header.service_result != 0L {
     return self.fail(
@@ -129,6 +158,7 @@ pub fn ClientSession::begin_activation(
     Err(e) => return Err(e)
     Ok(value) => value
   }
+  self.expected_response_handle[0] = Some(request_handle)
   self.phase[0] = SessionPhase::ActivatePending
   Ok(request)
 }
@@ -141,6 +171,10 @@ pub fn ClientSession::accept_activation(
 ) -> Result[Unit, String] {
   if self.phase[0] != SessionPhase::ActivatePending {
     return Err("clientcore: ActivateSession response is not expected")
+  }
+  match self.validate_response_handle(response.response_header.request_handle) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   if response.response_header.service_result != 0L {
     return self.fail(
@@ -157,6 +191,7 @@ pub fn ClientSession::accept_activation(
     }
   }
   self.server_nonce[0] = response.server_nonce.copy()
+  self.expected_response_handle[0] = None
   self.phase[0] = SessionPhase::Active
   Ok(())
 }
@@ -204,6 +239,7 @@ pub fn ClientSession::begin_close(
     Some(value) => value
   }
   self.phase[0] = SessionPhase::ClosePending
+  self.expected_response_handle[0] = Some(request_handle)
   Ok({
     request_header: {
       authentication_token,
@@ -225,6 +261,10 @@ pub fn ClientSession::accept_close(
   if self.phase[0] != SessionPhase::ClosePending {
     return Err("clientcore: CloseSession response is not expected")
   }
+  match self.validate_response_handle(response.response_header.request_handle) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
   if response.response_header.service_result != 0L {
     return self.fail(
       "clientcore: CloseSession returned bad StatusCode " +
@@ -233,8 +273,30 @@ pub fn ClientSession::accept_close(
   }
   self.authentication_token[0] = None
   self.server_nonce[0] = []
+  self.expected_response_handle[0] = None
   self.phase[0] = SessionPhase::Closed
   Ok(())
+}
+
+///|
+fn ClientSession::validate_response_handle(
+  self : ClientSession,
+  actual : Int64,
+) -> Result[Unit, String] {
+  match self.expected_response_handle[0] {
+    None => Ok(())
+    Some(expected) =>
+      if actual == expected {
+        Ok(())
+      } else {
+        self.fail(
+          "clientcore: response RequestHandle mismatch: expected " +
+          expected.to_string() +
+          ", got " +
+          actual.to_string(),
+        )
+      }
+  }
 }
 
 ///|
@@ -327,4 +389,50 @@ test "Session lifecycle consumes a decoded CreateSession response" {
   .unwrap()
   assert_eq(session.phase(), SessionPhase::Created)
   ignore(session.begin_activation(2L, 5000L, "anonymous").unwrap())
+}
+
+///|
+test "Session lifecycle rejects a mismatched CreateSession RequestHandle" {
+  let session = ClientSession::new()
+  session.begin_create_with_handle(41L).unwrap()
+  let session_id = @uabinary.numeric_node_id(1, 40L).unwrap()
+  let token = @uabinary.numeric_node_id(1, 41L).unwrap()
+  assert_eq(
+    session.accept_create_response({
+      response_header: {
+        timestamp: 0L,
+        request_handle: 42L,
+        service_result: 0L,
+      },
+      session_id,
+      authentication_token: token,
+      revised_session_timeout: 60_000.0,
+      server_nonce: [],
+      max_request_message_size: 1_048_576L,
+    }),
+    Err("clientcore: response RequestHandle mismatch: expected 41, got 42"),
+  )
+  assert_eq(session.phase(), SessionPhase::Failed)
+}
+
+///|
+test "Session lifecycle rejects a mismatched activation RequestHandle" {
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  let token = @uabinary.numeric_node_id(1, 1L).unwrap()
+  session.accept_created(token, []).unwrap()
+  ignore(session.begin_activation(7L, 1000L, "anonymous").unwrap())
+  assert_eq(
+    session.accept_activation({
+      response_header: {
+        timestamp: 0L,
+        request_handle: 8L,
+        service_result: 0L,
+      },
+      server_nonce: [],
+      results: [],
+    }),
+    Err("clientcore: response RequestHandle mismatch: expected 7, got 8"),
+  )
+  assert_eq(session.phase(), SessionPhase::Failed)
 }

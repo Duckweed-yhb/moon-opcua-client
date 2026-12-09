@@ -87,12 +87,13 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
 - 有界通知队列按监控项分桶：桶满只丢弃本桶最旧（对应 `discardOldest=true` 语义），不挤占其他桶；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
 - Publish 超时处置策略：`Requeue` 把待重发请求连同原始 body、归属标签按顺序移入有界重排队列，重连后由宿主按序回放；`FailBack` 丢弃并向调用方返回明确失败。注册表拒绝负、重复与未知请求句柄；重排队列超上限时该条目转为 `FailBack` 并返回容量错误。核心只保序、保 body、保归属标签，新句柄分配、请求头重建、重编码与 deadline 重新 arm 归宿主处理；`live_requeue` 示例把这段宿主侧重放闭环接到真实重连路径上：从队列取出条目后分配新 RequestHandle、重建请求头、用旧 body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；
+- Session 生命周期记录 CreateSession、ActivateSession 与 CloseSession 的预期 `RequestHandle`，收到错配或迟到响应时进入 Failed 并返回明确错误；旧版 `begin_create()` 保持兼容，需严格关联时使用 `begin_create_with_handle(handle)`；
 - socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 141 项、JavaScript/Wasm/Wasm-GC 各 140 项测试；
+- Native 143 项、JavaScript/Wasm/Wasm-GC 各 142 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
@@ -134,7 +135,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 ## 边界与后续
 
-后续候选里程碑（响应 RequestHandle 关联校验、Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、open62541 第三套实现交叉验证、端点发现）见
+后续候选里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、open62541 第三套实现交叉验证、端点发现）见
 [CONFORMANCE.md](CONFORMANCE.md) 第 8 节；open62541 的可复现 Dockerfile 与启动脚本已就绪
 （`docker/`、`scripts/open62541/`），本机因缺 docker/cmake/MSVC `cl` 工具链未执行，不构成互操作证据。
 永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节；本项目未参加
@@ -200,7 +201,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 141/141；JavaScript、Wasm、Wasm-GC 各为 140/140。GitHub
+Native 当前为 143/143；JavaScript、Wasm、Wasm-GC 各为 142/142。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝与 KeepAlive 存活六条链路（该 job 尚未在 GitHub

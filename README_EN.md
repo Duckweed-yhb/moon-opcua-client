@@ -95,11 +95,12 @@ bad code preserved in the result array.
 - KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
 - bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
 - Publish timeout disposition policy: `Requeue` moves the pending request with its original body and ownership tag into an ordered bounded requeue queue that the host replays in order after reconnect; `FailBack` drops it and returns an explicit failure to the caller. The registry rejects negative, duplicate, and unknown request handles; when the requeue queue is full the entry falls back and returns a capacity error. The core preserves order, body, and ownership tag only; new handle allocation, request-header rebuild, re-encoding, and deadline re-arming belong to the host; the `live_requeue` example wires that host-side replay onto the real reconnect path: after draining the queue it assigns a fresh RequestHandle, rebuilds the header, re-encodes the old body, re-arms the deadline, and attributes the response through `entry_tag` on the new handle;
+- The Session lifecycle records the expected `RequestHandle` for CreateSession, ActivateSession, and CloseSession, and fails explicitly on a mismatched or late response. The legacy `begin_create()` remains compatible; strict correlation uses `begin_create_with_handle(handle)`;
 - socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 141 Native tests and 140 tests on each JS, Wasm, and Wasm-GC backend;
+- 143 Native tests and 142 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI; the `live-interop` job runs six serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, and KeepAlive liveness.
 
 ### Known boundary (caller precondition violation)
@@ -111,8 +112,8 @@ library does not silently truncate out-of-range values. Within legal ranges,
 truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
 rejected explicitly by the decoders.
 
-Planned milestones (response RequestHandle correlation, read timestamp/diagnostic
-exposure, Event/StatusChange notifications and acknowledgement closure, an
+Planned milestones (read timestamp/diagnostic exposure, Event/StatusChange
+notifications and acknowledgement closure, an
 open62541 third-implementation cross-check, endpoint discovery) are listed in
 [CONFORMANCE.md](CONFORMANCE.md) §8. The reproducible open62541 Dockerfile,
 compose file and launcher are ready under `docker/` and `scripts/open62541/`

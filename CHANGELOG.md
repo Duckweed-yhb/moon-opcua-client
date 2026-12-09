@@ -6,6 +6,9 @@
 
 ### 新增
 
+- Session 生命周期补齐响应 `RequestHandle` 关联：新增 `begin_create_with_handle`，ActivateSession 与 CloseSession 自动记录预期句柄；错配或迟到响应进入 Failed 并返回明确错误，新增 Create/Activate 两条负向回归测试，兼容入口 `begin_create` 保持原行为。
+- 本轮四后端严格检查与测试通过：Native 143/143，JavaScript/Wasm/Wasm-GC 各 142/142。
+
 - 标准符合性整改：根目录新增 `CONFORMANCE.md`，逐 Part 固定规范基线（Part 2/3 1.05.06、Part 4/6 1.05.07，访问日期 2026-12-08），固化目标符合性终点、能力矩阵、数据类型与编码范围、安全能力范围、资源限制与失败行为、后续里程碑与永久非目标；状态定义区分 Supported / Partial / Planned / Out of scope，Supported 须同时具备实现、自动测试与真实互操作证据。
 - README 中英顶部补可验收目标声明与 `CONFORMANCE.md` 链接，明确 Native 为真实网络客户端、JavaScript/Wasm/Wasm-GC 仅编译验证纯协议核心且不提供 socket I/O；`DELIVERY.md`、`PROVENANCE.md`、`CONTRIBUTION.md` 同步基线链接与第二实现状态。
 - 首轮整改无协议代码变更；四后端门禁现场复跑：`moon fmt --check` 无改动，四后端 `check --deny-warn` 通过。
