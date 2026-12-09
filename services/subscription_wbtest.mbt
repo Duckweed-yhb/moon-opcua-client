@@ -8,7 +8,12 @@ test "CreateSubscription request carries TypeId 787 and response roundtrips" {
   assert_eq(encoded[3], 0x03)
 
   let response : CreateSubscriptionResponse = {
-    response_header: { timestamp: 0L, request_handle: 11L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 11L,
+      service_result: 0L,
+      string_table: [],
+    },
     subscription_id: 42L,
     revised_publishing_interval: 500.0,
     revised_lifetime_count: 10,
@@ -45,7 +50,12 @@ test "CreateMonitoredItems response roundtrips and enforces result pairing" {
   assert_eq(encoded[3], 0x02)
 
   let response : CreateMonitoredItemsResponse = {
-    response_header: { timestamp: 0L, request_handle: 12L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 12L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [
       {
         status_code: 0L,
@@ -63,7 +73,12 @@ test "CreateMonitoredItems response roundtrips and enforces result pairing" {
   assert_eq(request.pair_response(decoded).unwrap().length(), 1)
 
   let short : CreateMonitoredItemsResponse = {
-    response_header: { timestamp: 0L, request_handle: 12L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 12L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [],
   }
   assert_eq(
@@ -81,7 +96,12 @@ test "PublishResponse decodes a DataChange notification value" {
     status_code: None,
   }
   let response : PublishResponse = {
-    response_header: { timestamp: 0L, request_handle: 13L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 13L,
+      service_result: 0L,
+      string_table: [],
+    },
     subscription_id: 42L,
     available_sequence_numbers: [1L],
     more_notifications: false,
@@ -104,7 +124,12 @@ test "PublishResponse decodes a DataChange notification value" {
 ///|
 test "DeleteSubscriptions response roundtrips and keeps bad status codes" {
   let response : DeleteSubscriptionsResponse = {
-    response_header: { timestamp: 0L, request_handle: 14L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 14L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [0L, 0x8034_0000L],
   }
   let wire = encode_delete_subscriptions_response(response)
@@ -159,7 +184,12 @@ test "PublishResponse rejects a notification for another subscription" {
     status_code: None,
   }
   let response : PublishResponse = {
-    response_header: { timestamp: 0L, request_handle: 15L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 15L,
+      service_result: 0L,
+      string_table: [],
+    },
     subscription_id: 99L,
     available_sequence_numbers: [1L],
     more_notifications: false,

@@ -27,7 +27,12 @@ fn open_test_channel(
     .unwrap()
   let open_request = @securechannel.decode_open_chunk(open).unwrap()
   let response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 9L,
@@ -82,7 +87,12 @@ test "pure handshake reaches ChannelOpen with correlated token" {
   let decoded_request = @securechannel.decode_open_chunk(open_frame).unwrap()
   assert_eq(decoded_request.sequence_header.request_id, 1L)
   let response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 42L,
@@ -151,7 +161,12 @@ test "mismatched OPN RequestId is rejected" {
     ),
   )
   let response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 1L,
@@ -201,7 +216,12 @@ test "open channel correlates one MSG service exchange" {
     .unwrap()
   let open_request = @securechannel.decode_open_chunk(open).unwrap()
   let open_response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 9L,
@@ -267,7 +287,12 @@ test "send_service_frames splits a large body with one correlated request id" {
     .unwrap()
   let open_request = @securechannel.decode_open_chunk(open).unwrap()
   let open_response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 9L,
@@ -384,7 +409,12 @@ test "accept_service_frames reassembles a multi-chunk correlated response" {
     .unwrap()
   let open_request = @securechannel.decode_open_chunk(open).unwrap()
   let open_response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 9L,

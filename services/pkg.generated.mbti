@@ -408,6 +408,7 @@ pub(all) struct ResponseHeader {
   timestamp : Int64
   request_handle : Int64
   service_result : Int64
+  string_table : Array[String]
 }
 
 #derive(Eq, @debug.Debug)

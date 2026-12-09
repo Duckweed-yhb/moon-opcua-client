@@ -93,6 +93,7 @@ test "BrowseResponse decodes reference identity and display metadata" {
       timestamp: 0L,
       request_handle: 7L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   push_browse_u32(wire, 1L) // results
@@ -148,6 +149,7 @@ test "BrowseResponse preserves indexed continuation points for BrowseNext" {
     timestamp: 0L,
     request_handle: 1L,
     service_result: 0L,
+    string_table: [],
   }
   let response : BrowseResponse = {
     response_header: header,
@@ -183,6 +185,7 @@ test "BrowseNextResponse decodes continued references and indexed CP" {
       timestamp: 0L,
       request_handle: 8L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   push_browse_u32(wire, 1L) // results
@@ -223,6 +226,7 @@ test "BrowseNextResponse rejects truncated result list and oversized counts" {
       timestamp: 0L,
       request_handle: 1L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   assert_true(decode_browse_next_response(header_only, 0) is Err(_))
@@ -257,6 +261,7 @@ test "BrowseNextResponse rejects an oversized continuation point" {
       timestamp: 0L,
       request_handle: 1L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   push_browse_u32(wire, 1L) // result

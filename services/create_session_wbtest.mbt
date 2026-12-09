@@ -32,6 +32,7 @@ test "CreateSession response exposes the negotiated Session identity" {
     timestamp: 0L,
     request_handle: 2L,
     service_result: 0L,
+    string_table: [],
   }
   let session_id = @uabinary.numeric_node_id(1, 100L).unwrap()
   let authentication_token = @uabinary.numeric_node_id(1, 101L).unwrap()

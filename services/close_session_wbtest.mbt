@@ -21,7 +21,12 @@ test "CloseSession request carries authentication token and deletion policy" {
 ///|
 test "CloseSession response roundtrips common header" {
   let response : CloseSessionResponse = {
-    response_header: { timestamp: 1L, request_handle: 12L, service_result: 0L, },
+    response_header: {
+      timestamp: 1L,
+      request_handle: 12L,
+      service_result: 0L,
+      string_table: [],
+    },
   }
   let encoded = encode_close_session_response(response)
   assert_eq(

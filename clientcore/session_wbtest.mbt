@@ -8,7 +8,12 @@ test "Session lifecycle reaches Active and closes cleanly" {
   assert_eq(activate.request_header.request_handle, 2L)
   session
   .accept_activation({
-    response_header: { timestamp: 0L, request_handle: 2L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_nonce: [3, 4],
     results: [],
   })
@@ -18,7 +23,12 @@ test "Session lifecycle reaches Active and closes cleanly" {
   assert_true(close.delete_subscriptions)
   session
   .accept_close({
-    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 3L,
+      service_result: 0L,
+      string_table: [],
+    },
   })
   .unwrap()
   assert_eq(session.phase(), SessionPhase::Closed)
@@ -41,6 +51,7 @@ test "Session lifecycle rejects invalid order and bad activation" {
         timestamp: 0L,
         request_handle: 1L,
         service_result: 0x8025_0000L,
+        string_table: [],
       },
       server_nonce: [],
       results: [],
@@ -58,7 +69,12 @@ test "Session lifecycle consumes a decoded CreateSession response" {
   let token = @uabinary.numeric_node_id(1, 41L).unwrap()
   session
   .accept_create_response({
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     session_id,
     authentication_token: token,
     revised_session_timeout: 60_000.0,
@@ -82,6 +98,7 @@ test "Session lifecycle rejects a mismatched CreateSession RequestHandle" {
         timestamp: 0L,
         request_handle: 42L,
         service_result: 0L,
+        string_table: [],
       },
       session_id,
       authentication_token: token,
@@ -107,6 +124,7 @@ test "Session lifecycle rejects a mismatched activation RequestHandle" {
         timestamp: 0L,
         request_handle: 8L,
         service_result: 0L,
+        string_table: [],
       },
       server_nonce: [],
       results: [],
@@ -125,7 +143,12 @@ test "Session lifecycle rejects a mismatched CloseSession RequestHandle" {
   ignore(session.begin_activation(7L, 1000L, "anonymous").unwrap())
   session
   .accept_activation({
-    response_header: { timestamp: 0L, request_handle: 7L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 7L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_nonce: [],
     results: [],
   })
@@ -137,6 +160,7 @@ test "Session lifecycle rejects a mismatched CloseSession RequestHandle" {
         timestamp: 0L,
         request_handle: 10L,
         service_result: 0L,
+        string_table: [],
       },
     }),
     Err("clientcore: response RequestHandle mismatch: expected 9, got 10"),
