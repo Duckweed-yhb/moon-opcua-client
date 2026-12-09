@@ -74,6 +74,18 @@ jobs:
       - name: Run deterministic handshake example
         run: moon run examples/handshake --target native
 
+  release-meta:
+    name: release metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # moon.mod 的 version、CHANGELOG 最新段标题、中英 README 与 DELIVERY 的安装版本、
+      # CONFORMANCE 的符合性基线版本必须一致。发布时漏改任何一处都不会报错，编译和
+      # 测试照样全绿，只会让文档变成谎话——用脚本挡在这里。
+      - name: Check version / CHANGELOG / README / DELIVERY / CONFORMANCE consistency
+        shell: pwsh
+        run: ./scripts/check-release.ps1
+
   live-interop:
     name: live OPC UA read/write, reconnect, replay, bad-code, liveness and subscription lifecycle (ubuntu-latest)
     runs-on: ubuntu-latest
