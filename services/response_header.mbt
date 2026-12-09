@@ -114,6 +114,63 @@ pub fn decode_response_header(
 }
 
 ///|
+/// Render a decoded TypeId so a mismatch says what actually arrived.
+fn describe_type_id(id : @uabinary.NodeId) -> String {
+  match id {
+    Numeric(namespace_index~, identifier~) =>
+      "ns=" + namespace_index.to_string() + ";i=" + identifier.to_string()
+    String(namespace_index~, identifier~) =>
+      "ns=" + namespace_index.to_string() + ";s=" + identifier
+    Guid(namespace_index~, identifier~) =>
+      "ns=" +
+      namespace_index.to_string() +
+      ";g=" +
+      identifier.length().to_string() +
+      " bytes"
+    ByteString(namespace_index~, identifier~) =>
+      "ns=" +
+      namespace_index.to_string() +
+      ";b=" +
+      identifier.length().to_string() +
+      " bytes"
+  }
+}
+
+///|
+/// A server may answer any request with ServiceFault (TypeId 397), whose body
+/// is just a ResponseHeader. Report its StatusCode instead of leaving the
+/// caller with an unexplained TypeId mismatch.
+fn describe_service_fault(
+  data : Array[Int32],
+  start : Int32,
+  type_id : @uabinary.NodeId,
+) -> String {
+  if type_id != @uabinary.numeric_node_id(0, 397L).unwrap() {
+    return ""
+  }
+  match decode_response_header(data, start) {
+    Ok((header, _)) =>
+      " (ServiceFault service_result=" +
+      format_status_code(header.service_result) +
+      ")"
+    Err(_) => " (ServiceFault with an undecodable ResponseHeader)"
+  }
+}
+
+///|
+/// StatusCodes are conventionally read in hex.
+fn format_status_code(value : Int64) -> String {
+  let bits = value.reinterpret_as_uint64()
+  let digits = "0123456789ABCDEF"
+  let mut out = "0x"
+  for shift in [28, 24, 20, 16, 12, 8, 4, 0] {
+    let nibble = ((bits >> shift) & 0xFUL).to_int()
+    out = out + digits[nibble:nibble + 1].to_owned()
+  }
+  out
+}
+
+///|
 fn push_response_u32(out : Array[Int32], value : Int64) -> Unit {
   if value < 0L || value > 0xFFFF_FFFFL {
     abort("services: response UInt32 is outside its wire range")

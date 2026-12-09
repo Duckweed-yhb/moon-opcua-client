@@ -71,6 +71,31 @@ test "CreateSession response rejects wrong service and truncation" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 461L).unwrap()),
       0,
     ),
-    Err("services: expected CreateSessionResponse binary TypeId 464"),
+    Err(
+      "services: expected CreateSessionResponse binary TypeId 464, got ns=0;i=461",
+    ),
+  )
+}
+
+///|
+test "CreateSession reports the StatusCode when the server answers ServiceFault" {
+  let wire = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 397L).unwrap(),
+  )
+  let header : ResponseHeader = {
+    timestamp: 0L,
+    request_handle: 4L,
+    service_result: 0x8001_0000L,
+    string_table: [],
+  }
+  for byte in encode_response_header(header) {
+    wire.push(byte)
+  }
+  assert_eq(
+    decode_create_session_response(wire, 0),
+    Err(
+      "services: expected CreateSessionResponse binary TypeId 464, got ns=0;i=397" +
+      " (ServiceFault service_result=0x80010000)",
+    ),
   )
 }

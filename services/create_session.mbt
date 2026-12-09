@@ -110,7 +110,11 @@ pub fn decode_create_session_response(
     Ok(value) => value
   }
   if type_id != @uabinary.numeric_node_id(0, 464L).unwrap() {
-    return Err("services: expected CreateSessionResponse binary TypeId 464")
+    return Err(
+      "services: expected CreateSessionResponse binary TypeId 464, got " +
+      describe_type_id(type_id) +
+      describe_service_fault(data, p1, type_id),
+    )
   }
   let (response_header, p2) = match decode_response_header(data, p1) {
     Err(e) => return Err(e)
