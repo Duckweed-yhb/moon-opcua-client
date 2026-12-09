@@ -7,6 +7,12 @@ devices, gateways, simulators, and data-acquisition applications. It provides
 UA-TCP transport, SecurityPolicy None SecureChannel/Session orchestration, and
 focused service codecs without claiming complete OPC UA coverage.
 
+## The real problem
+
+OPC UA is widely used for data access across PLCs, sensors, production equipment, and industrial software. The MoonBit ecosystem already has `oilleelssq-wq/moonua` for UA Binary data-model and codec primitives, but it did not provide the network client layer that owns connection, channel/session lifecycle, service calls, subscriptions, and recovery. This project fills that gap so MoonBit programs can browse nodes, collect values, write setpoints, and serve as the foundation of an edge collector or protocol gateway in a controlled network.
+
+The project is a reusable protocol library, not a one-device script or a wrapper around a Python/Node.js SDK. MoonBit owns the protocol behavior; `asyncua` and `node-opcua` are interoperability peers only.
+
 ## Goal and conformance endpoint
 
 This project targets a **bounded OPC UA Client/Server data-access client subset
@@ -30,8 +36,11 @@ moon add Duckweed/moon-opcua-client@0.2.0
 ```
 
 `0.2.0` was published to Mooncakes on 2026-12-07; verify with `moon view
-Duckweed/moon-opcua-client@0.2.0`. The Native chain described below ships in
-this version. The project requires `moonc` 1.0.0-rc1 or newer.
+Duckweed/moon-opcua-client@0.2.0`. Current `main` also contains later chunking,
+recovery, subscription-lifecycle, and response-correlation work. “Implemented
+scope” below describes the repository head and must not be read as a claim that
+all later work is already in 0.2.0. The project requires `moonc` 1.0.0-rc1 or
+newer.
 
 ## Live controlled-server read and write
 

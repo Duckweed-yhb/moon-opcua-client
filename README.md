@@ -4,6 +4,12 @@
 
 `moon-opcua-client` 是使用 MoonBit 实现的 OPC UA 客户端核心库，目标是为工业设备、网关、仿真器和数据采集程序提供可复用的 UA-TCP 传输、SecureChannel/Session 状态机及常用服务调用能力。
 
+## 解决什么真实问题
+
+OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据访问。MoonBit 生态已有 `oilleelssq-wq/moonua` 提供 UA Binary 数据模型与编解码原语，但此前缺少负责真实网络连接、通道与会话生命周期、服务调用、订阅和故障恢复的客户端。本项目补齐这一层，使 MoonBit 程序能够在受控工业网络中浏览节点、采集数据、写入设定值，并作为边缘采集器或协议网关的基础组件。
+
+本项目属于**工具库——通用协议库与可复用基础组件**。它不是针对某一台设备编写的脚本，也不是把 Python/Node.js OPC UA SDK 包一层；真实协议职责由 MoonBit 实现，`asyncua` 和 `node-opcua` 只作为互操作测试对端。
+
 ## 目标与符合性终点
 
 本项目定位为**面向受控工业数据采集场景的 OPC UA Client/Server 数据访问客户端子集**，不是完整 OPC UA SDK。
@@ -22,8 +28,7 @@ moon add Duckweed/moon-opcua-client@0.2.0
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
 `0.2.0` 已于 2026-12-07 发布到 Mooncakes，可用 `moon view
-Duckweed/moon-opcua-client@0.2.0` 现场核对。下面描述的 Native 真实链路随该版本
-一并发布。
+Duckweed/moon-opcua-client@0.2.0` 核对。当前 `main` 已包含 0.2.0 之后的分块、重连、订阅生命周期和响应关联增强；README 的“当前实现”描述仓库 `main`，不表示这些后续能力已经进入 0.2.0。使用发布包时应以对应版本文档和 API 为准。
 
 ## 当前实现
 
@@ -178,13 +183,13 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 
 本项目依赖 `oilleelssq-wq/moonua@0.3.0`（Apache-2.0）复用 OPC UA Binary Encoding 基础能力。本地 `uabinary` 包把 MoonUA 的完整数据模型适配为当前客户端所需的较小接口，并对已经记录的 TwoByte NodeId 兼容差异进行标准化处理。UA-TCP、SecureChannel、服务消息和客户端编排仍为本项目的原创实现。
 
-### 自研与复用的边界（答辩口径）
+### 自研与复用的边界（评审口径）
 
 按本机源码行数计（`_build` 与 `.mooncakes` 不计）：UA-TCP 分帧 878 行、SecureChannel 438 行、服务消息 3961 行、客户端编排 2477 行、native 传输 248 行，合计 8002 行；`uabinary` 适配层 459 行，约占 5.4%。
 
 复用的只有一件事：Variant / DataValue / StatusCode 的二进制编解码（`uabinary/variant.mbt` 调 `@moonua.UaWriter` / `UaReader`，本地只做本项目的值类型 ↔ MoonUA 值类型的转换与边界检查）。其余全部在本地：NodeId 的四种编码形式（`uabinary/node_id.mbt`，为对齐 Part 6 字节长度要求自行实现，不复用上游）、UA-TCP 帧头与分块重组、SecureChannel 序号与消息安全头、全部服务请求/响应结构，以及 Browse/Read/Write/Subscription 的会话与连接状态机。
 
-这样切分的理由是可答辩的：编解码是可替换的纯函数层，复用不会带走协议理解；而分帧、序号、服务编排是协议行为的本体，一旦照抄就等于跳过了本项目要证明的部分。反过来说，若评委追问"你只是把 MoonUA 包了一层"，可用上表的行数比例和 `uabinary/node_id.mbt` 自行实现的事实回应。
+这样切分的理由是可核验的：编解码是可替换的纯函数层，复用不会带走协议行为；分帧、序号、服务编排才是客户端协议职责的本体。评审可直接按上表的行数比例、源码位置和 `uabinary/node_id.mbt` 的本地实现判断本项目不是 MoonUA 的简单包装。
 
 依赖边界、协议规范、行为参考及许可证说明详见 [PROVENANCE.md](PROVENANCE.md)。
 
