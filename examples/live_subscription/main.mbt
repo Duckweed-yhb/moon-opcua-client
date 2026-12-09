@@ -360,7 +360,7 @@ fn establish(
     session.begin_activation(
       handle[0],
       10_000L,
-      "anonymous",
+      session.anonymous_policy_or("anonymous"),
       timestamp=@services.ua_datetime_from_unix_millis(
         @transport.wall_clock_ms(),
       ),

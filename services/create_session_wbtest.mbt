@@ -57,6 +57,7 @@ test "CreateSession response exposes the negotiated Session identity" {
     revised_session_timeout: 60_000.0,
     server_nonce: [1, 2, 3, 4],
     max_request_message_size: 1_048_576L,
+    anonymous_policy_id: None,
   }
   assert_eq(
     decode_create_session_response(encoded, 0),

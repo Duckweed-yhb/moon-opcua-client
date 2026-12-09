@@ -20,6 +20,7 @@ pub struct ClientSession {
   server_nonce : Array[Array[Int32]]
   expected_response_handle : Array[Int64?]
   last_error : Array[String?]
+  priv anonymous_policy_id : Array[String?]
 }
 
 ///|
@@ -30,6 +31,26 @@ pub fn ClientSession::new() -> ClientSession {
     server_nonce: [[]],
     expected_response_handle: [None],
     last_error: [None],
+    anonymous_policy_id: [None],
+  }
+}
+
+///|
+/// PolicyId the server advertised for anonymous access, if any.
+/// Pass it to begin_activation instead of assuming a fixed name.
+pub fn ClientSession::anonymous_policy_id(self : ClientSession) -> String? {
+  self.anonymous_policy_id[0]
+}
+
+///|
+/// The advertised anonymous PolicyId, or `fallback` when the server sent none.
+pub fn ClientSession::anonymous_policy_or(
+  self : ClientSession,
+  fallback : String,
+) -> String {
+  match self.anonymous_policy_id[0] {
+    Some(id) => id
+    None => fallback
   }
 }
 
@@ -124,6 +145,7 @@ pub fn ClientSession::accept_create_response(
       response.response_header.service_result.to_string(),
     )
   }
+  self.anonymous_policy_id[0] = response.anonymous_policy_id
   self.accept_created(response.authentication_token, response.server_nonce)
 }
 

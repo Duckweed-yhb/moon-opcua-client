@@ -67,6 +67,38 @@ test "Session forwards an injected UA DateTime into every request header" {
 }
 
 ///|
+test "Session echoes the anonymous PolicyId the server advertised" {
+  let session = ClientSession::new()
+  assert_eq(session.anonymous_policy_id(), None)
+  assert_eq(session.anonymous_policy_or("anonymous"), "anonymous")
+  session.begin_create().unwrap()
+  session
+  .accept_create_response({
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
+    session_id: @uabinary.numeric_node_id(1, 40L).unwrap(),
+    authentication_token: @uabinary.numeric_node_id(1, 41L).unwrap(),
+    revised_session_timeout: 60_000.0,
+    server_nonce: [7, 8],
+    max_request_message_size: 1_048_576L,
+    anonymous_policy_id: Some("open62541-anonymous-policy"),
+  })
+  .unwrap()
+  assert_eq(
+    session.anonymous_policy_or("anonymous"),
+    "open62541-anonymous-policy",
+  )
+  let activate = session
+    .begin_activation(2L, 5000L, session.anonymous_policy_or("anonymous"))
+    .unwrap()
+  assert_eq(activate.policy_id, "open62541-anonymous-policy")
+}
+
+///|
 test "Session lifecycle rejects invalid order and bad activation" {
   let session = ClientSession::new()
   assert_eq(
@@ -112,6 +144,7 @@ test "Session lifecycle consumes a decoded CreateSession response" {
     revised_session_timeout: 60_000.0,
     server_nonce: [7, 8],
     max_request_message_size: 1_048_576L,
+    anonymous_policy_id: None,
   })
   .unwrap()
   assert_eq(session.phase(), SessionPhase::Created)
@@ -137,6 +170,7 @@ test "Session lifecycle rejects a mismatched CreateSession RequestHandle" {
       revised_session_timeout: 60_000.0,
       server_nonce: [],
       max_request_message_size: 1_048_576L,
+      anonymous_policy_id: None,
     }),
     Err("clientcore: response RequestHandle mismatch: expected 41, got 42"),
   )

@@ -83,12 +83,15 @@ pub struct ClientSession {
   server_nonce : Array[Array[Int32]]
   expected_response_handle : Array[Int64?]
   last_error : Array[String?]
+  // private fields
 }
 pub fn ClientSession::accept_activation(Self, @services.ActivateSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_close(Self, @services.CloseSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_create_response(Self, @services.CreateSessionResponse) -> Result[Unit, String]
 pub fn ClientSession::accept_created(Self, @uabinary.NodeId, Array[Int32]) -> Result[Unit, String]
 pub fn ClientSession::active_request_header(Self, Int64, Int64, timestamp? : Int64) -> Result[@services.RequestHeader, String]
+pub fn ClientSession::anonymous_policy_id(Self) -> String?
+pub fn ClientSession::anonymous_policy_or(Self, String) -> String
 pub fn ClientSession::begin_activation(Self, Int64, Int64, String, timestamp? : Int64) -> Result[@services.ActivateSessionRequest, String]
 pub fn ClientSession::begin_close(Self, Int64, Int64, Bool, timestamp? : Int64) -> Result[@services.CloseSessionRequest, String]
 pub fn ClientSession::begin_create(Self) -> Result[Unit, String]

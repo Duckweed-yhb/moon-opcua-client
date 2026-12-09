@@ -234,6 +234,7 @@ pub(all) struct CreateSessionResponse {
   revised_session_timeout : Double
   server_nonce : Array[Int32]
   max_request_message_size : Int64
+  anonymous_policy_id : String?
 }
 
 #derive(Eq, @debug.Debug)

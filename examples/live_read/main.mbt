@@ -100,7 +100,7 @@ fn run_connected(
     session.begin_activation(
       3L,
       10_000L,
-      "anonymous",
+      session.anonymous_policy_or("anonymous"),
       timestamp=@services.ua_datetime_from_unix_millis(
         @transport.wall_clock_ms(),
       ),
