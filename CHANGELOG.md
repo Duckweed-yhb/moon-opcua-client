@@ -4,18 +4,39 @@
 
 > 本节条目尚未发布到 Mooncakes，`0.3.0` 包内不含以下内容。
 
+### 新增
+
+- open62541 第三实现交叉验证接入 CI 并实跑通过。新增 `scripts/open62541/demo_server.c`（自写最小 oracle，节点集与 node-opcua oracle 对齐）与 `scripts/open62541/build_and_run.sh`（源码 amalgamation 构建，CI 与本机同一条路径），新增作业 `open62541 third-implementation cross-check`。首次全绿 run `48308550400` @ `e4fe801`，Browse → Read 23.5 → Write 25.75 → 回读 25.75 → CloseSession 五个断言逐条校验，日志上传为 artifact。至此互操作证据覆盖 asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19 三套独立实现。
+- `services` 新增 `ua_datetime_from_unix_millis` 与 `unix_millis_from_ua_datetime`，纯函数、四后端可测；`transport` 新增 `wall_clock_ms`（Windows 用 FILETIME 减纪元偏移，POSIX 用 `CLOCK_REALTIME`），与单调的 `now_ms` 明确区分。
+- `CreateSessionResponse` 新增 `anonymous_policy_id` 字段，解码时从 EndpointDescription 捕获服务器公布的匿名 UserTokenPolicy 名；`ClientSession` 新增 `anonymous_policy_id()` 与 `anonymous_policy_or(fallback)`。
+- `ClientSession::begin_activation` / `active_request_header` / `begin_close` 新增可选标签参数 `timestamp~`（默认 0，仅适用于离线夹具），使无时钟的纯编排层也能由调用方注入真实 UA DateTime。既有调用保持兼容。
+
 ### 变更
 
-- 测试与实现分离：原先内联在 26 个实现文件里的 145 条 `test` 全部移入同包的白盒测试文件 `*_wbtest.mbt`，实现文件不再含测试块；只被测试调用的 13 个私有辅助函数（`test_chunk`、`test_sym_frame`、`browse_next_reference_wire`、`push_browse_string`、`connect_error`、`connect_timeout_error`、`fixture_reference`、`browse_response`、`browse_next_response`、`open_test_channel`、`make_liveness`、`fake_item`、`handles`）随之移入对应测试文件。断言与用例内容逐条保持不变，四后端计数不变：Native 145/145，JavaScript/Wasm/Wasm-GC 各 144/144。
+- 测试与实现分离：原先内联在 26 个实现文件里的 145 条 `test` 全部移入同包的白盒测试文件 `*_wbtest.mbt`，实现文件不再含测试块；只被测试调用的 13 个私有辅助函数（`test_chunk`、`test_sym_frame`、`browse_next_reference_wire`、`push_browse_string`、`connect_error`、`connect_timeout_error`、`fixture_reference`、`browse_response`、`browse_next_response`、`open_test_channel`、`make_liveness`、`fake_item`、`handles`）随之移入对应测试文件。断言与用例内容逐条保持不变。
+- `ResponseHeader` 新增 `string_table : Array[String]` 字段，编解码对称。构造该结构的调用方需补上此字段。
+- 服务响应的 TypeId 不匹配错误现在附带实际收到的 TypeId；若收到 ServiceFault（397），额外以十六进制报出 `service_result`，覆盖 CreateSession / ActivateSession / Browse / BrowseNext / CloseSession / OpenSecureChannel / Read / Write。相应有 6 条既有断言文案更新。
+- `transport::now_ms` 统一为单调时钟。此前 Windows 返回 FILETIME 墙钟、POSIX 返回 `CLOCK_MONOTONIC`，同一函数在两种系统上语义不同；改用 `GetTickCount64` 后，deadline 与 KeepAlive 的差值不再受系统改时间影响。
 
 ### 修复
 
-- `BrowseDirection` 与 `PublishTimeoutPolicy` 由 `pub enum` 改为 `pub(all) enum`。此前两个枚举的变体在包外只读，调用方无法构造任何方向或超时策略：`BrowseDescription` 虽是 `pub(all) struct`，其 `browse_direction` 字段却无法由外部赋值；`FailBack` 策略同理无法选用。线格式编码本就覆盖 Forward/Inverse/Both 与两种策略，本次只放开构造可见性，不改任何编码与运行时行为。
-- 该问题由上一条的测试分离暴露：测试移入白盒文件后，库构建不再看到测试侧的构造，`--deny-warn` 直接报 `unused_constructor`，说明这两个变体在生产路径与对外 API 上都不可达。
+以下四条均由 open62541 第三实现暴露，asyncua 与 node-opcua 互操作时不会触发：
+
+- ResponseHeader 拒绝非空 StringTable（`non-empty StringTable is not implemented`）。StringTable 只承载 locale 标识，不参与已实现服务的语义，现予保留，解码上限 4096。
+- ResponseHeader 把 **null** StringTable（长度 -1）当成超大计数拒绝。open62541 正是这么编码的；现按仓内既有 `null_as_empty` 约定视为无 locale，上限检查后置。
+- RequestHeader.timestamp 写死 0（即 1601 年），open62541 回 `Bad_InvalidTimestamp`（0x80230000）。11 个联网示例共 21 处直接构造点、以及 clientcore 内部 3 处，改为真实 UTC 时间戳。
+- ActivateSession 的 policyId 写死 `"anonymous"`，open62541 回 `Bad_IdentityTokenInvalid`（0x80200000）。改为回传服务器公布的 PolicyId，取不到时才退回 `"anonymous"`。
+
+另外两条同属健壮性、与 open62541 无直接关系：
+
+- `create_session` / `read` / `write` / `subscription` 四处数组长度读取器统一接受 null 数组（-1）为空，超大计数仍拒绝，错误措辞改为 `oversized`。
+- `BrowseDirection` 与 `PublishTimeoutPolicy` 由 `pub enum` 改为 `pub(all) enum`。此前两个枚举的变体在包外只读，调用方无法构造任何方向或超时策略：`BrowseDescription` 虽是 `pub(all) struct`，其 `browse_direction` 字段却无法由外部赋值；`FailBack` 策略同理无法选用。线格式编码本就覆盖 Forward/Inverse/Both 与两种策略，本次只放开构造可见性，不改任何编码与运行时行为。该问题由测试分离暴露：测试移入白盒文件后，库构建不再看到测试侧的构造，`--deny-warn` 直接报 `unused_constructor`。
 
 ### 工程
 
 - 新增 `scripts/check-release.ps1` 并接入 CI `release metadata` 作业，补齐本仓此前缺失的发布一致性检查。校验 `moon.mod` 版本、CHANGELOG 最新正式版本段、中英 README 与 `DELIVERY.md` 的安装锚点及版本声明、`CONFORMANCE.md` 的符合性基线版本；按锚点匹配，不误伤上游 `oilleelssq-wq/moonua` 与 asyncua、npm 等第三方版本号。
+- open62541 交叉验证步骤失败时输出 `::error` 注解，带上日志末三行，Checks API 可直接读到真因，不必展开网页日志；断言改为逐条循环，缺哪条报哪条。该步骤显式 `set +e`，因为 GitHub 的 `shell: bash` 自带 `-e`，否则注解分支走不到。
+- 本轮四后端计数：Native 156/156，JavaScript/Wasm/Wasm-GC 各 155/155，失败 0。
 
 ## [0.3.0] - 2026-12-09
 

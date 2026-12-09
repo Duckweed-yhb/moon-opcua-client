@@ -148,7 +148,7 @@
 
 1. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
 2. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
-3. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）；open62541 的可复现 Dockerfile、compose 与启动脚本已就绪（`docker/`、`scripts/open62541/`，固定 tag `v1.3.19`，端点 4842），本机因缺 docker/cmake/MSVC `cl` 工具链未执行。
+3. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）。~~**第三实现互操作**~~（2026-12-09 已完成 open62541 路径）：open62541 `v1.3.19` 在公开 CI 从源码构建并启动自写最小 oracle（端点 4842），`examples/live_crosscheck` 跑通同一组断言，run `48308550400` @ `e4fe801` 全绿；该路径暴露并修复了四个此前两栈互操作未触发的客户端缺陷（非空/null StringTable、RequestHeader 时间戳、匿名 PolicyId）。
 4. **端点与发现**：评估并实现 GetEndpoints / FindServers 等端点选择前置服务。
 
 ## 9. 永久非目标（Out of scope）
@@ -199,10 +199,14 @@ Publish）空闲调度仍仅由受控时钟单测覆盖，未在真实链路上�
   `cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && node run_node_opcua_server.mjs`
   （服务器默认 `opc.tcp://127.0.0.1:4841`，`OPCUA_PORT`/`OPCUA_HOST` 可覆盖）；`node_modules/` 已在 `.gitignore`，不入库。
   MoonBit 客户端对该栈跑通 Browse → Read → Write → 回读 → CloseSession；其源码未被复制进本仓库。
-- **open62541**：可复现接入材料已就绪：`docker/Dockerfile`、`docker/docker-compose.yml`、
-  `scripts/open62541/run_open62541_server.ps1` 与说明 `scripts/open62541/README.md`，固定
-  open62541 tag `v1.3.19`（MPL-2.0），端点 `opc.tcp://127.0.0.1:4842`，None 策略、匿名。
-  本机无 docker、无 cmake、无 MSVC `cl`，pip 也没有 open62541 包，**脚本就绪但本轮未执行**，
-  不构成互操作证据；待工具链具备后按 README 复跑，客户端用
-  `moon run examples/live_crosscheck --target native 127.0.0.1 4842` 接入。
+- **open62541**：`v1.3.19`（MPL-2.0），端点 `opc.tcp://127.0.0.1:4842`，None 策略、匿名。
+  **已在公开 CI 实跑通过**：GitHub Actions 作业 `open62541 third-implementation cross-check`
+  在 ubuntu runner 上按 `scripts/open62541/build_and_run.sh` 从源码 amalgamation 构建，
+  启动本仓自写的最小 oracle `scripts/open62541/demo_server.c`（节点集与 node-opcua oracle 对齐），
+  客户端 `moon run examples/live_crosscheck --target native 127.0.0.1 4842` 跑通
+  Browse → Read 23.5 → Write 25.75 → 回读 25.75 → CloseSession，五个断言全部命中。
+  首次全绿 run `48308550400` @ `e4fe801`，日志作为 artifact `open62541-crosscheck-log` 上传。
+  开发机（Windows）无 docker/cmake/MSVC `cl`，**本机未构建**，证据来自公开可复跑的 CI。
+  `docker/Dockerfile` 走的是 open62541 自带示例服务器，节点集与断言不一致，仍属未执行的备用材料。
+  其源码未被复制进本仓库。
 - **asyncua**：`1.1.8`，作为受控互操作服务器之一；其源码未被复制进本仓库。
