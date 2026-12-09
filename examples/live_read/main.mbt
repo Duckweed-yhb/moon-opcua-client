@@ -34,7 +34,11 @@ fn run_connected(
     Ok(_) => ()
   }
   println("Connected: " + endpoint)
-  let open_header = @services.RequestHeader::anonymous(0L, 1L, 10_000L).unwrap()
+  let open_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    1L,
+    10_000L,
+  ).unwrap()
   let open_request = @services.OpenSecureChannelRequest::issue_none(
     open_header, 600_000L,
   ).unwrap()
@@ -60,7 +64,11 @@ fn run_connected(
 
   let session = @clientcore.ClientSession::new()
   session.begin_create_with_handle(2L).unwrap()
-  let create_header = @services.RequestHeader::anonymous(0L, 2L, 10_000L).unwrap()
+  let create_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    2L,
+    10_000L,
+  ).unwrap()
   let create = @services.CreateSessionRequest::anonymous_none(
     create_header, "urn:moonbit:moon-opcua-client", "https://github.com/Duckweed-yhb/moon-opcua-client",
     "moon-opcua-client", endpoint, "moonbit-live-read", 60_000.0, 16_777_216L,

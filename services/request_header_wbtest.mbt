@@ -29,3 +29,27 @@ test "RequestHeader rejects unsupported AdditionalHeader body" {
     Err("services: non-null AdditionalHeader is not implemented"),
   )
 }
+
+///|
+test "UA DateTime epoch offset matches 1601-01-01" {
+  // Unix epoch 0 is 11644473600 seconds after the UA epoch.
+  assert_eq(ua_datetime_from_unix_millis(0L), 116_444_736_000_000_000L)
+  assert_eq(unix_millis_from_ua_datetime(116_444_736_000_000_000L), 0L)
+}
+
+///|
+test "UA DateTime roundtrips a real wall-clock reading" {
+  // 2026-12-09T12:00:00Z = 1796817600000 ms since the Unix epoch.
+  let millis = 1_796_817_600_000L
+  let datetime = ua_datetime_from_unix_millis(millis)
+  assert_eq(datetime, 134_412_912_000_000_000L)
+  assert_eq(unix_millis_from_ua_datetime(datetime), millis)
+}
+
+///|
+test "RequestHeader carries a non-zero timestamp through the wire" {
+  let stamp = ua_datetime_from_unix_millis(1_796_817_600_000L)
+  let header = RequestHeader::anonymous(stamp, 7L, 10_000L).unwrap()
+  let encoded = encode_request_header(header)
+  assert_eq(decode_request_header(encoded, 0), Ok((header, encoded.length())))
+}

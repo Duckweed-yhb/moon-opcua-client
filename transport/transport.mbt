@@ -20,6 +20,9 @@ extern "C" fn tcp_sleep_ffi(ms : Int32) -> Unit = "opcua_tcp_sleep"
 extern "C" fn tcp_now_ffi() -> Int64 = "opcua_tcp_now_ms"
 
 ///|
+extern "C" fn tcp_wall_ms_ffi() -> Int64 = "opcua_tcp_wall_ms"
+
+///|
 #borrow(status)
 extern "C" fn tcp_read_ffi(
   fd : Int64,
@@ -102,6 +105,14 @@ pub fn sleep_ms(ms : Int32) -> Unit {
 /// Socket-free callers must inject their own clock on JS/Wasm backends.
 pub fn now_ms() -> Int64 {
   tcp_now_ffi()
+}
+
+///|
+/// Wall-clock milliseconds since the Unix epoch, for RequestHeader timestamps.
+/// Distinct from now_ms, which is monotonic and has no calendar meaning.
+/// Socket-free callers must inject their own clock on JS/Wasm backends.
+pub fn wall_clock_ms() -> Int64 {
+  tcp_wall_ms_ffi()
 }
 
 ///|

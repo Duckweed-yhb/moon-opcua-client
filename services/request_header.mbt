@@ -11,6 +11,21 @@ pub(all) struct RequestHeader {
 }
 
 ///|
+/// UA DateTime counts 100-nanosecond ticks since 1601-01-01T00:00:00Z.
+/// Servers such as open62541 reject a RequestHeader whose timestamp is far
+/// from their own clock with Bad_InvalidTimestamp (0x80230000), so a real
+/// wall-clock reading is required rather than the placeholder 0.
+pub fn ua_datetime_from_unix_millis(unix_millis : Int64) -> Int64 {
+  unix_millis * 10_000L + 116_444_736_000_000_000L
+}
+
+///|
+/// Inverse of ua_datetime_from_unix_millis, for reading server timestamps.
+pub fn unix_millis_from_ua_datetime(datetime : Int64) -> Int64 {
+  (datetime - 116_444_736_000_000_000L) / 10_000L
+}
+
+///|
 /// Construct the common unauthenticated header used before Session activation.
 pub fn RequestHeader::anonymous(
   timestamp : Int64,
