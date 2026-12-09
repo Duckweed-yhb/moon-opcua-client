@@ -26,7 +26,10 @@ done
 
 mkdir -p "$WORK"
 if [ ! -d "$SRC/.git" ]; then
-  git clone --depth 1 --branch "$TAG" \
+  # UA_NAMESPACE_ZERO=FULL needs deps/ua-nodeset, which is a git submodule.
+  # A plain --depth 1 clone leaves it empty and CMake configure aborts with
+  # "Opc.Ua.NodeSet2.xml not found".
+  git clone --depth 1 --branch "$TAG" --recurse-submodules --shallow-submodules \
     https://github.com/open62541/open62541.git "$SRC"
 fi
 
