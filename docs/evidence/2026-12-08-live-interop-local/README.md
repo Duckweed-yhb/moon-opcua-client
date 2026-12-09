@@ -3,8 +3,11 @@
 ## 口径
 
 - 本目录是 `live-interop` CI job 六条链路在**本机按 CI 等价命令串行复跑**的原始输出与耗时
-  记录；**不是** GitHub runner 实跑结果——`live-interop` job 尚未在 GitHub Actions runner
-  上执行，runner 实跑仍属缺口。
+  记录；**不是** GitHub runner 实跑结果，两者口径不同，不互相替代。
+- **状态更新（2026-12-09）**：`live-interop` job 此后已在 GitHub ubuntu runner 实跑通过——
+  run `48332788552` @ `d33f941` 全部 17 个 step success（八条链路逐条 success），
+  此前 run `48314408182` @ `15c9860`、run `48312027320` @ `bd109cf` 同样通过。
+  因此「runner 实跑缺口」已关闭，本目录保留为历史对照记录。
 - 复跑环境：Windows 本机，Python 3.13.16，Node v22.23.2 / npm 10.9.8，asyncua 1.1.8
   （`scripts/requirements-interop.txt` 锁定版本），MoonBit `moonc v1.0.0-rc1`。
 - 六条链路复用 `127.0.0.1:4840`，串行执行避开端口冲突，顺序与 `.github/workflows/ci.yml`

@@ -16,7 +16,7 @@
 2. **重连与回放闭环**：KeepAlive 空闲超时接 `SubscriptionLiveness` → `ReconnectPlanner` 退避重连，重连后重建 SecureChannel、Session、订阅与监控项（`live_liveness`）；超时请求按 Requeue 策略连同原始 body 与归属标签入有界队列，重连后分配新 RequestHandle、重编码、重新武装 deadline 并按序回放（`live_requeue`）。
 3. **通知层语义**：序列号去重/陈旧/跳跃区间上报；队列按监控项分桶、桶满丢最旧（对应 `discardOldest`）；单次 Publish 通知数超上限整批拒绝，不静默丢跨项事件；`PublishResponse::matches_subscription` 校验归属，防串订阅。
 4. **传输层边界可复现**：本地桩 harness 覆盖连接 deadline、握手期对端关闭、半帧截断；明确声明桩不协商安全策略，TLS/策略失败模式不在覆盖内。
-5. **CI 覆盖**：`live-interop` job 现在串行跑六套链路（读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活），复用 127.0.0.1:4840 避开端口冲突；该 job 尚未在 GitHub runner 实跑，本机按 CI 等价命令复跑通过。
+5. **CI 覆盖**：`live-interop` job 串行跑八套链路（读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组），复用 127.0.0.1:4840 避开端口冲突；**已在 GitHub ubuntu runner 实跑通过**（2026-12-09 核实 run `48332788552` @ `d33f941`，17 个 step 全 success），2026-12-08 的本机等价复跑保留为历史对照。
 6. **第二独立实现交叉验证**：`scripts/node-opcua/` 起 node-opcua 2.191.0 服务器，`examples/live_crosscheck` 跑通 Browse/Read/Write/回读/CloseSession；与 asyncua 是两套完全独立的实现栈。
 7. **真实链路坏码**：`examples/live_badcode` + `run_read_write_badcode_harness.py` 复现 BadNodeIdUnknown（0x80340000）、BadUserAccessDenied（0x801F0000）、BadSubscriptionIdInvalid（0x80280000），坏码保留在结果中，会话在拒绝后可复用。
 8. **NodeId 令牌标识符**：解码并回显 Guid、ByteString 标识符，覆盖服务端会话令牌；null nonce/count 按空值容错。

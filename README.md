@@ -145,7 +145,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
 安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
 加深，不新增服务或安全策略。范围内的后续里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与
-确认闭环、以及 Renew／乱序／FailBack／分桶队列／runner 实跑等证据补齐）见第 8 节。
+确认闭环、以及 Renew／乱序／FailBack／分桶队列等证据补齐）见第 8 节。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
@@ -217,9 +217,11 @@ moon test --target wasm-gc
 Native 当前为 156/156；JavaScript、Wasm、Wasm-GC 各为 155/155。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
-重放、订阅生命周期、坏码拒绝与 KeepAlive 存活六条链路（该 job 尚未在 GitHub
-runner 实跑；2026-12-08 本机按 CI 等价命令串行复跑六条均 PASS，原始输出与耗时见
-`docs/evidence/2026-12-08-live-interop-local/`。
+重放、订阅生命周期、坏码拒绝、KeepAlive 存活，以及请求/响应双向多块分块共八条链路。
+**该 job 已在 GitHub runner 实跑通过**：2026-12-09 核实 run
+[48332788552](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48332788552)
+的 17 个 step 全 success，八条链路逐条 success；2026-12-08 本机等价复跑记录保留在
+`docs/evidence/2026-12-08-live-interop-local/` 作对照。
 
 socket 边界用例由本地桩服务端编排：
 

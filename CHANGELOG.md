@@ -15,6 +15,13 @@
     `DELIVERY.md` 的边界段同步，DELIVERY 里已完成的 RequestHandle 关联与 open62541 交叉验证不再列为
     Planned。
 - 无代码与公开 API 改动，版本号不变（`0.4.0`）。
+- 关闭「`live-interop` 未在 GitHub runner 实跑」这一长期缺口记录：2026-12-09 核实该 job 已在
+  ubuntu runner 实跑通过——run `48332788552` @ `d33f941` 全部 17 个 step success，八条链路
+  （读写、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活）逐条
+  success；此前 run `48314408182` @ `15c9860` 与 run `48312027320` @ `bd109cf` 同样通过。
+  `CONFORMANCE.md`（§4.6 两行、附录新增 runner 实跑记录表）、`docs/ROADMAP.md`（该行由阻塞改判
+  已完成）、`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md` 与
+  `docs/evidence/2026-12-08-live-interop-local/README.md` 同步；本机复跑记录保留为历史对照。
 
 ## [0.4.0] - 2026-12-09
 

@@ -96,8 +96,7 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
   Read 时间戳/诊断数组对外暴露、Event/StatusChange 通知、通知重传与序列号确认闭环，以及
-  Renew／入站乱序／通知序号陈旧／FailBack／分桶队列宿主接线／`A` 中止块触发源／`live-interop`
-  在 GitHub runner 实跑等证据补齐。
+  Renew／入站乱序／通知序号陈旧／FailBack／分桶队列宿主接线／`A` 中止块触发源等证据补齐。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；Variant 数组/矩阵
   与未列标量类型；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
@@ -107,9 +106,12 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
   出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块接收侧识别与部分缓冲清空仅单测覆盖，asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送，缺真实触发源；
   `live-interop` job 已在 CI 配置中串入坏码、存活与多块拆分链路，
-  但尚未在 GitHub runner 实跑；2026-12-08 本机按 CI 等价命令串行复跑六条链路均 PASS，原始输出与耗时见
-  `docs/evidence/2026-12-08-live-interop-local/`；open62541 第三套实现交叉验证脚本已就绪，
-  待工具链环境实跑。
+  并**已在 GitHub ubuntu runner 实跑通过**（2026-12-09 核实 run `48332788552` @ `d33f941`，
+  17 个 step 全 success，八条链路逐条 success；此前 run `48314408182`、`48312027320` 同样通过）；
+  2026-12-08 本机等价复跑六条链路均 PASS，原始输出与耗时见
+  `docs/evidence/2026-12-08-live-interop-local/`，保留为历史对照；open62541 第三套实现交叉验证
+  **已在公开 CI 从源码构建并跑通**（run `48308550400` @ `e4fe801`），开发机无 C 工具链故本机未构建，
+  `docker/` 备用路径节点集不匹配、仍未执行。
 - 编码器对越界 UInt32、非法 ByteString/字符串长度直接 abort，属调用方违约的
   前置条件，不是已处理的运行时错误路径，也不会静默截断。
 - `SecurityPolicy None` 只用于协议开发与测试，不应被解释为生产安全部署方案。

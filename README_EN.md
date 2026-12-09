@@ -119,7 +119,7 @@ bad code preserved in the result array.
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
 - 156 Native tests and 155 tests on each JS, Wasm, and Wasm-GC backend;
-- Ubuntu/Windows CI; the `live-interop` job runs six serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, and KeepAlive liveness.
+- Ubuntu/Windows CI; the `live-interop` job runs eight serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48332788552](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48332788552) (commit `d33f941`, verified 2026-12-09) reports all 17 steps successful, with each of the eight chain steps passing; runs `48314408182` and `48312027320` passed the same job earlier.
 
 ### Known boundary (caller precondition violation)
 
@@ -135,8 +135,7 @@ service set is a closed list, and the security configuration is permanently `Sec
 + `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
 services or security policies. Planned milestones **inside** that scope (read timestamp/diagnostic
 exposure, Event/StatusChange notifications and acknowledgement closure, plus evidence gaps for
-Renew, out-of-order sequence numbers, FailBack, the bucketed queue, and a GitHub-runner run of
-`live-interop`) are listed in
+Renew, out-of-order sequence numbers, FailBack and the bucketed queue) are listed in
 [CONFORMANCE.md](CONFORMANCE.md) §8. The open62541 third-implementation
 cross-check is **done**: CI builds `v1.3.19` from source and runs the same
 assertions; see `scripts/open62541/README.md`. The `docker/` path uses the

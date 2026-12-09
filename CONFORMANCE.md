@@ -104,8 +104,8 @@
 |---|---|---|---|---|---|
 | 退避重连策略：最大次数、指数退避、上限因子、可取消 | Supported | `clientcore/reconnect.mbt` | 策略参数校验、退避增长与封顶、成功重置预算、耗尽、二次超时计入、取消终态 | `run_reconnect_harness.py`：受控服务器被杀掉再拉起后重连重建、稳态读 23.5 | 耗尽/取消路径仅纯时钟单测，无真实链路证据 |
 | 通知序列号追踪：去重、陈旧、跳跃区间 | Partial | `clientcore/notification_tracker.mbt` | 严格序与缺口、重复去重、陈旧判定、首条接受推进 | 无真实陈旧/跳跃链路验证 | 仅单测覆盖 |
-| Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job；2026-12-08 本机按 CI 等价命令串行复跑 PASS（12290 ms，日志 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`），GitHub runner 尚未实跑该 job | 已补本机 liveness 链路复跑证据；仍缺 runner 实跑、耗尽/取消路径真实链路、纯静默（链路打开但不应答 Publish）场景，后两者仅受控时钟单测 |
-| KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接；2026-12-08 本机串行复跑链路见 `06-liveness.log` | 已补本机联动重连链路复跑证据；仍缺 runner 实跑、耗尽/取消路径真实链路与纯静默场景，后两者仅受控时钟单测 |
+| Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job 并**在 GitHub ubuntu runner 实跑通过**（run `48332788552` @ `d33f941`，step「KeepAlive timeout reconnect and subscription rebuild」success）；2026-12-08 本机等价复跑 PASS（12290 ms，日志 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 | 耗尽/取消路径真实链路、纯静默（链路打开但不应答 Publish）场景仍缺，二者仅受控时钟单测 |
+| KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接；runner 实跑见 run `48332788552`；2026-12-08 本机串行复跑链路见 `06-liveness.log` | 耗尽/取消路径真实链路与纯静默场景仍缺，二者仅受控时钟单测 |
 | Publish 超时处置：Requeue 有序保留原始 body 与归属标签 | Supported | `clientcore/notification_queue.mbt`（注册表部分） | 负/重复/未知句柄拒绝、按序回放、标签归属命中、回放保序 | `run_requeue_harness.py`：旧句柄→新句柄、标签命中、deadline 重新武装、回放值 23.5 | — |
 | FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | 无真实链路证据 | 仅单测覆盖 |
 | 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Partial | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | 未接入任何真实示例链路，无互操作证据 | 核心仅单测；宿主侧接线待后续 |
@@ -159,7 +159,7 @@
 1. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
 2. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
 3. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）。~~**第三实现互操作**~~（2026-12-09 已完成 open62541 路径）：open62541 `v1.3.19` 在公开 CI 从源码构建并启动自写最小 oracle（端点 4842），`examples/live_crosscheck` 跑通同一组断言，run `48308550400` @ `e4fe801` 全绿；该路径暴露并修复了四个此前两栈互操作未触发的客户端缺陷（非空/null StringTable、RequestHeader 时间戳、匿名 PolicyId）。
-4. **证据补齐（不改实现范围）**：OpenSecureChannel Renew、入站序号乱序/重放、通知序号陈旧/跳跃、FailBack 与队列溢出、分桶队列宿主接线、`A` 中止块真实触发源，以及 `live-interop` job 在 GitHub runner 上的实跑。这些能力已在第 3 节范围内，缺的是真实链路证据而非功能。
+4. **证据补齐（不改实现范围）**：OpenSecureChannel Renew、入站序号乱序/重放、通知序号陈旧/跳跃、FailBack 与队列溢出、分桶队列宿主接线、`A` 中止块真实触发源。这些能力已在第 3 节范围内，缺的是真实链路证据而非功能。`live-interop` 的 GitHub runner 实跑已于 2026-12-09 核实通过（见附录），不再列为缺口。
 
 ## 9. 永久非目标（Out of scope）
 
@@ -189,7 +189,7 @@
 | 掉线重连与会话重建 | `scripts/run_reconnect_harness.py` + `examples/live_reconnect` | 服务器被杀掉再拉起，退避重连重建通道/会话，稳态读 23.5 |
 | 超时请求入队与重放归属 | `scripts/run_requeue_harness.py` + `examples/live_requeue` | 旧句柄→新句柄、归属标签命中、deadline 重新武装、回放值 23.5 |
 | 订阅创建 / 监控项 / DataChange / 删除生命周期 | `scripts/run_subscription_lifecycle_harness.py` + `examples/live_subscription_lifecycle` | 订阅 id、监控项 id、DataChange 23.5、删除 Good、删除后 2000 ms 预算内零通知 |
-| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知；harness 已串入 `live-interop` CI job，2026-12-08 本机按 CI 等价命令串行复跑 PASS（12290 ms，原始输出见 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`），GitHub runner 尚未实跑 |
+| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知；harness 已串入 `live-interop` CI job 并在 GitHub ubuntu runner 实跑通过（run `48332788552`）；2026-12-08 本机等价复跑 PASS（12290 ms，原始输出见 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 |
 | 传输层边界 | `scripts/run_socket_edge_harness.py` + `examples/live_socket_edge` | 连接 deadline 超时、握手期对端关闭、半帧截断（本地桩，不协商安全策略、不回复 OPN） |
 | 第二实现 node-opcua 交叉验证 | `examples/live_crosscheck` + `scripts/node-opcua/run_node_opcua_server.mjs`（npm `node-opcua@2.191.0`） | Browse `Objects/Demo/Temperature`、Good、基线读取、Write 25.75、回读 25.75、CloseSession；客户端输出 `Cross-check PASS` |
 | 真实链路坏 StatusCode | `examples/live_badcode` + `scripts/run_read_write_badcode_harness.py` | 读不存在节点 `ns=2;s=Does.Not.Exist` → BadNodeIdUnknown `0x80340000`，之后会话复用仍 Good；写只读变量 `Demo.Pressure` → BadUserAccessDenied `0x801F0000`，逐节点结果保序；删未知 subscription id 999999 → BadSubscriptionIdInvalid `0x80280000`，坏码保留在结果数组 |
@@ -198,16 +198,26 @@
 
 CI：`protocol-matrix` 在 Ubuntu 与 Windows 跑格式、零警告检查、构建与四后端测试；
 `live-interop` 在 Ubuntu 串行跑 `live_read`、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条链路，
-另加发送侧拆分与入站重组两条多块分块链路（复用 `127.0.0.1:4840`，串行执行避开端口冲突；
-job 在 GitHub runner 上的实跑留待后续）。
+另加发送侧拆分与入站重组两条多块分块链路（复用 `127.0.0.1:4840`，串行执行避开端口冲突）。
+**该 job 已在 GitHub runner 实跑通过**：2026-12-09 核实 run `48332788552` @ `d33f941` 的
+`live OPC UA …` job 全部 17 个 step success，八条链路 step 逐条 success；此前
+run `48314408182` @ `15c9860`、run `48312027320` @ `bd109cf` 同样 success。
 
-### 本机等价复跑记录（2026-12-08）
+### GitHub runner 实跑记录（2026-12-09 核实）
+
+| run | 提交 | live-interop job | 说明 |
+|---|---|---|---|
+| `48332788552` | `d33f941` | success（17/17 step） | 八条链路 step 逐条 success：live_read、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活 |
+| `48314408182` | `15c9860` | success | 同上一组链路 |
+| `48312027320` | `bd109cf`（v0.4.0 发布提交） | success | 同上一组链路 |
+
+### 本机等价复跑记录（2026-12-08，历史记录）
 
 六条链路于 2026-12-08 在本机按 CI 等价命令串行复跑，原始输出与墙钟耗时存于
 `docs/evidence/2026-12-08-live-interop-local/`：`live_read` 1371 ms、重连 12896 ms、
 重放 11673 ms、订阅生命周期 5820 ms、坏码 4146 ms、KeepAlive 存活 12290 ms，合计约
-48196 ms，六条均 PASS。该记录为**本机等价复跑**；`live-interop` job 尚未在 GitHub runner
-实跑，runner 实跑仍属缺口。重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答
+48196 ms，六条均 PASS。该记录是**本机等价复跑**，现已被上表的 runner 实跑覆盖，保留作对照。
+重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答
 Publish）空闲调度仍仅由受控时钟单测覆盖，未在真实链路上复现。
 
 ### 第二实现状态
