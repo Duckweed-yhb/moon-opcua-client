@@ -76,6 +76,23 @@ test "ResponseHeader accepts a null entry inside the StringTable" {
 }
 
 ///|
+test "ResponseHeader accepts a null StringTable as no locales" {
+  // open62541 encodes the table as a null array (length -1) rather than 0.
+  let header : ResponseHeader = {
+    timestamp: 0L,
+    request_handle: 3L,
+    service_result: 0L,
+    string_table: [],
+  }
+  let encoded = encode_response_header(header)
+  encoded[17] = 0xFF
+  encoded[18] = 0xFF
+  encoded[19] = 0xFF
+  encoded[20] = 0xFF
+  assert_eq(decode_response_header(encoded, 0), Ok((header, encoded.length())))
+}
+
+///|
 test "ResponseHeader rejects a StringTable beyond the decode cap" {
   let header : ResponseHeader = {
     timestamp: 0L,

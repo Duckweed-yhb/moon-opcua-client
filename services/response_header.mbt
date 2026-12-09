@@ -70,29 +70,33 @@ pub fn decode_response_header(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if string_count > max_response_string_table.to_int64() {
-    return Err("services: response StringTable exceeds the decode cap")
-  }
+  // A null array (length -1) is a legal StringTable and means "no locales".
+  // open62541 sends it that way; asyncua and node-opcua send length 0.
   let string_table : Array[String] = []
   let mut p4 = p4_start
-  for _ in 0..<string_count.to_int() {
-    // A null UA String (length -1) is legal inside the table; keep the slot
-    // as an empty locale id instead of failing the whole header.
-    let (raw_length, after_length) = match @uatcp.read_u32_le(data, p4) {
-      Err(e) => return Err(e)
-      Ok(value) => value
+  if string_count != 0xFFFF_FFFFL {
+    if string_count > max_response_string_table.to_int64() {
+      return Err("services: response StringTable exceeds the decode cap")
     }
-    if raw_length == 0xFFFF_FFFFL {
-      string_table.push("")
-      p4 = after_length
-      continue
+    for _ in 0..<string_count.to_int() {
+      // A null UA String (length -1) is legal inside the table; keep the slot
+      // as an empty locale id instead of failing the whole header.
+      let (raw_length, after_length) = match @uatcp.read_u32_le(data, p4) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      if raw_length == 0xFFFF_FFFFL {
+        string_table.push("")
+        p4 = after_length
+        continue
+      }
+      let (entry, next) = match @uatcp.read_string(data, p4) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      string_table.push(entry)
+      p4 = next
     }
-    let (entry, next) = match @uatcp.read_string(data, p4) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    string_table.push(entry)
-    p4 = next
   }
   let (_, p5) = match @uabinary.decode_node_id(data, p4) {
     Err(e) => return Err(e)
