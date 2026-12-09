@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+> 本节条目尚未发布到 Mooncakes，`0.3.0` 包内不含以下内容。
+
+### 变更
+
+- 测试与实现分离：原先内联在 26 个实现文件里的 145 条 `test` 全部移入同包的白盒测试文件 `*_wbtest.mbt`，实现文件不再含测试块；只被测试调用的 13 个私有辅助函数（`test_chunk`、`test_sym_frame`、`browse_next_reference_wire`、`push_browse_string`、`connect_error`、`connect_timeout_error`、`fixture_reference`、`browse_response`、`browse_next_response`、`open_test_channel`、`make_liveness`、`fake_item`、`handles`）随之移入对应测试文件。断言与用例内容逐条保持不变，四后端计数不变：Native 145/145，JavaScript/Wasm/Wasm-GC 各 144/144。
+
+### 修复
+
+- `BrowseDirection` 与 `PublishTimeoutPolicy` 由 `pub enum` 改为 `pub(all) enum`。此前两个枚举的变体在包外只读，调用方无法构造任何方向或超时策略：`BrowseDescription` 虽是 `pub(all) struct`，其 `browse_direction` 字段却无法由外部赋值；`FailBack` 策略同理无法选用。线格式编码本就覆盖 Forward/Inverse/Both 与两种策略，本次只放开构造可见性，不改任何编码与运行时行为。
+- 该问题由上一条的测试分离暴露：测试移入白盒文件后，库构建不再看到测试侧的构造，`--deny-warn` 直接报 `unused_constructor`，说明这两个变体在生产路径与对外 API 上都不可达。
+
+### 工程
+
+- 新增 `scripts/check-release.ps1` 并接入 CI `release metadata` 作业，补齐本仓此前缺失的发布一致性检查。校验 `moon.mod` 版本、CHANGELOG 最新正式版本段、中英 README 与 `DELIVERY.md` 的安装锚点及版本声明、`CONFORMANCE.md` 的符合性基线版本；按锚点匹配，不误伤上游 `oilleelssq-wq/moonua` 与 asyncua、npm 等第三方版本号。
+
 ## [0.3.0] - 2026-12-09
 
 > 本节条目已随 `0.3.0` 发布到 Mooncakes；此前的 `0.2.0` 不含以下内容。

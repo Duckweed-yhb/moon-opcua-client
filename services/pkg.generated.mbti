@@ -127,7 +127,7 @@ pub(all) struct BrowseDescription {
 }
 
 #derive(Eq, @debug.Debug)
-pub enum BrowseDirection {
+pub(all) enum BrowseDirection {
   Forward
   Inverse
   Both

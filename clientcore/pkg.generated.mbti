@@ -176,7 +176,7 @@ pub fn PendingPublishRegistry::requeued_count(Self) -> Int32
 pub fn PendingPublishRegistry::take_requeue(Self) -> Array[RequeueEntry]
 
 #derive(Eq, @debug.Debug)
-pub enum PublishTimeoutPolicy {
+pub(all) enum PublishTimeoutPolicy {
   Requeue
   FailBack
 }
