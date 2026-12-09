@@ -5,6 +5,7 @@ test "OpenSecureChannelResponse and token roundtrip" {
       timestamp: 133_801_632_000_000_000L,
       request_handle: 1L,
       service_result: 0L,
+      string_table: [],
     },
     server_protocol_version: 0L,
     security_token: {
@@ -25,7 +26,12 @@ test "OpenSecureChannelResponse and token roundtrip" {
 ///|
 test "OpenSecureChannelResponse preserves a server nonce" {
   let response : OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 9L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 9L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 1L,

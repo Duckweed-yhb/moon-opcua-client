@@ -5,7 +5,12 @@ fn browse_next_response(
   status_code : Int64,
 ) -> @services.BrowseNextResponse {
   {
-    response_header: { timestamp: 0L, request_handle: 2L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [{ status_code, continuation_point, references, }],
   }
 }
@@ -16,7 +21,12 @@ fn browse_response(
   continuation_point : Array[Int32]?,
 ) -> @services.BrowseResponse {
   {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [{ status_code: 0L, continuation_point, references, }],
   }
 }
@@ -126,7 +136,12 @@ test "BrowseNext cardinality mismatch is rejected" {
   .unwrap()
   // Response carries two results while only one continuation point was sent.
   let mismatched : @services.BrowseNextResponse = {
-    response_header: { timestamp: 0L, request_handle: 2L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [
       { status_code: 0L, continuation_point: None, references: [], },
       { status_code: 0L, continuation_point: None, references: [], },
@@ -168,7 +183,12 @@ test "release acceptance accepts a clean release response" {
   let header = @services.RequestHeader::anonymous(0L, 3L, 1000L).unwrap()
   ignore(paginator.release_request(header).unwrap())
   let release_ok : @services.BrowseNextResponse = {
-    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 3L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [{ status_code: 0L, continuation_point: None, references: [], }],
   }
   assert_eq(paginator.accept_release(release_ok), Ok(()))
@@ -186,6 +206,7 @@ test "release acceptance rejects a failed service result" {
       timestamp: 0L,
       request_handle: 3L,
       service_result: 0x8025_0000L,
+      string_table: [],
     },
     results: [],
   }
@@ -203,7 +224,12 @@ test "release acceptance rejects a per-result bad status" {
   .begin_browse(browse_response([fixture_reference("A")], Some([8])))
   .unwrap()
   let release_bad_result : @services.BrowseNextResponse = {
-    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 3L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [
       { status_code: 0x804A_0000L, continuation_point: None, references: [], },
     ],
@@ -219,7 +245,12 @@ test "initial Browse rejects a failed result status" {
   let limits = PagedBrowseLimits::new(4, 100).unwrap()
   let paginator = BrowsePaginator::new(limits)
   let failed : @services.BrowseResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [
       { status_code: 0x8034_0000L, continuation_point: None, references: [], },
     ],

@@ -31,7 +31,12 @@ fn main {
   )
 
   let response : @services.OpenSecureChannelResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_protocol_version: 0L,
     security_token: {
       channel_id: 42L,

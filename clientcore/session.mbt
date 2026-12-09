@@ -20,6 +20,7 @@ pub struct ClientSession {
   server_nonce : Array[Array[Int32]]
   expected_response_handle : Array[Int64?]
   last_error : Array[String?]
+  priv anonymous_policy_id : Array[String?]
 }
 
 ///|
@@ -30,6 +31,26 @@ pub fn ClientSession::new() -> ClientSession {
     server_nonce: [[]],
     expected_response_handle: [None],
     last_error: [None],
+    anonymous_policy_id: [None],
+  }
+}
+
+///|
+/// PolicyId the server advertised for anonymous access, if any.
+/// Pass it to begin_activation instead of assuming a fixed name.
+pub fn ClientSession::anonymous_policy_id(self : ClientSession) -> String? {
+  self.anonymous_policy_id[0]
+}
+
+///|
+/// The advertised anonymous PolicyId, or `fallback` when the server sent none.
+pub fn ClientSession::anonymous_policy_or(
+  self : ClientSession,
+  fallback : String,
+) -> String {
+  match self.anonymous_policy_id[0] {
+    Some(id) => id
+    None => fallback
   }
 }
 
@@ -124,16 +145,21 @@ pub fn ClientSession::accept_create_response(
       response.response_header.service_result.to_string(),
     )
   }
+  self.anonymous_policy_id[0] = response.anonymous_policy_id
   self.accept_created(response.authentication_token, response.server_nonce)
 }
 
 ///|
 /// Build an anonymous ActivateSession request using the installed token.
+/// `timestamp` is a UA DateTime; the default 0 is only for offline fixtures,
+/// because servers such as open62541 reject it with Bad_InvalidTimestamp.
+/// This package stays clock-free, so live callers inject their own reading.
 pub fn ClientSession::begin_activation(
   self : ClientSession,
   request_handle : Int64,
   timeout_hint : Int64,
   policy_id : String,
+  timestamp~ : Int64 = 0L,
 ) -> Result[@services.ActivateSessionRequest, String] {
   if self.phase[0] != SessionPhase::Created {
     return Err("clientcore: ActivateSession can only start after CreateSession")
@@ -147,7 +173,7 @@ pub fn ClientSession::begin_activation(
   }
   let header : @services.RequestHeader = {
     authentication_token,
-    timestamp: 0L,
+    timestamp,
     request_handle,
     return_diagnostics: 0L,
     audit_entry_id: "",
@@ -198,10 +224,12 @@ pub fn ClientSession::accept_activation(
 
 ///|
 /// Build a common RequestHeader for services issued by the active Session.
+/// `timestamp` is a UA DateTime; see begin_activation for why 0 is unsafe live.
 pub fn ClientSession::active_request_header(
   self : ClientSession,
   request_handle : Int64,
   timeout_hint : Int64,
+  timestamp~ : Int64 = 0L,
 ) -> Result[@services.RequestHeader, String] {
   if self.phase[0] != SessionPhase::Active {
     return Err("clientcore: service request requires an active Session")
@@ -212,7 +240,7 @@ pub fn ClientSession::active_request_header(
   }
   Ok({
     authentication_token,
-    timestamp: 0L,
+    timestamp,
     request_handle,
     return_diagnostics: 0L,
     audit_entry_id: "",
@@ -227,6 +255,7 @@ pub fn ClientSession::begin_close(
   request_handle : Int64,
   timeout_hint : Int64,
   delete_subscriptions : Bool,
+  timestamp~ : Int64 = 0L,
 ) -> Result[@services.CloseSessionRequest, String] {
   if self.phase[0] != SessionPhase::Active {
     return Err("clientcore: CloseSession requires an active Session")
@@ -243,7 +272,7 @@ pub fn ClientSession::begin_close(
   Ok({
     request_header: {
       authentication_token,
-      timestamp: 0L,
+      timestamp,
       request_handle,
       return_diagnostics: 0L,
       audit_entry_id: "",

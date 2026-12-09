@@ -27,7 +27,12 @@ test "Write constructor rejects an empty node list" {
 ///|
 test "WriteResponse decodes ordered status codes" {
   let response : WriteResponse = {
-    response_header: { timestamp: 0L, request_handle: 6L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 6L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [0L, 0x8034_0000L],
   }
   let encoded = encode_write_response(response)
@@ -41,10 +46,15 @@ test "WriteResponse rejects wrong service and unsupported diagnostics" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 673L).unwrap()),
       0,
     ),
-    Err("services: expected WriteResponse binary TypeId 676"),
+    Err("services: expected WriteResponse binary TypeId 676, got ns=0;i=673"),
   )
   let response : WriteResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [],
   }
   let encoded = encode_write_response(response)
@@ -69,12 +79,22 @@ test "Write response pairing preserves order and rejects missing results" {
     write_value(second, value),
   ]).unwrap()
   let response : WriteResponse = {
-    response_header: { timestamp: 0L, request_handle: 7L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 7L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [0L, 0L],
   }
   assert_eq(request.pair_response(response), Ok([0L, 0L]))
   let short : WriteResponse = {
-    response_header: { timestamp: 0L, request_handle: 7L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 7L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [0L],
   }
   assert_eq(

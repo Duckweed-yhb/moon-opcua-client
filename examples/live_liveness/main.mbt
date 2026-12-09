@@ -63,7 +63,14 @@ fn run() -> Result[Unit, String] {
   let mut rounds = 0
   while rounds < 40 && !resumed {
     rounds = rounds + 1
-    let pub_header = match session.active_request_header(handle[0], 10_000L) {
+    let pub_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
       Err(e) => return Err(e)
       Ok(value) => value
     }
@@ -232,7 +239,14 @@ fn create_subscription(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Result[Int64, String] {
-  let sub_header = match session.active_request_header(handle[0], 10_000L) {
+  let sub_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -276,7 +290,14 @@ fn create_monitored(
   handle : Array[Int64],
   subscription_id : Int64,
 ) -> Result[Unit, String] {
-  let item_header = match session.active_request_header(handle[0], 10_000L) {
+  let item_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -334,7 +355,14 @@ fn delete_subscription(
   handle : Array[Int64],
   subscription_id : Int64,
 ) -> Unit {
-  let del_header = match session.active_request_header(handle[0], 10_000L) {
+  let del_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(_) => return
     Ok(value) => value
   }
@@ -388,7 +416,11 @@ fn establish(
     Ok(_) => ()
   }
 
-  let open_header = @services.RequestHeader::anonymous(0L, handle[0], 10_000L).unwrap()
+  let open_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    handle[0],
+    10_000L,
+  ).unwrap()
   handle[0] = handle[0] + 1L
   let open_request = @services.OpenSecureChannelRequest::issue_none(
     open_header, 600_000L,
@@ -414,7 +446,11 @@ fn establish(
     Err(e) => return Err(e)
     Ok(_) => ()
   }
-  let create_header = @services.RequestHeader::anonymous(0L, handle[0], 10_000L).unwrap()
+  let create_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    handle[0],
+    10_000L,
+  ).unwrap()
   handle[0] = handle[0] + 1L
   let create = @services.CreateSessionRequest::anonymous_none(
     create_header, "urn:moonbit:moon-opcua-client", "https://github.com/Duckweed-yhb/moon-opcua-client",
@@ -443,7 +479,14 @@ fn establish(
   }
 
   let activate = match
-    session.begin_activation(handle[0], 10_000L, "anonymous") {
+    session.begin_activation(
+      handle[0],
+      10_000L,
+      session.anonymous_policy_or("anonymous"),
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -480,7 +523,15 @@ fn close_session(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Unit {
-  let close = match session.begin_close(handle[0], 10_000L, true) {
+  let close = match
+    session.begin_close(
+      handle[0],
+      10_000L,
+      true,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(_) => return
     Ok(value) => value
   }

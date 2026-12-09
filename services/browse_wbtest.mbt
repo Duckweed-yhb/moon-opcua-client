@@ -93,6 +93,7 @@ test "BrowseResponse decodes reference identity and display metadata" {
       timestamp: 0L,
       request_handle: 7L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   push_browse_u32(wire, 1L) // results
@@ -134,7 +135,7 @@ test "BrowseResponse rejects a wrong service and malformed Boolean" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 527L).unwrap()),
       0,
     ),
-    Err("services: expected BrowseResponse binary TypeId 530"),
+    Err("services: expected BrowseResponse binary TypeId 530, got ns=0;i=527"),
   )
   assert_eq(
     read_browse_bool([2], 0),
@@ -148,6 +149,7 @@ test "BrowseResponse preserves indexed continuation points for BrowseNext" {
     timestamp: 0L,
     request_handle: 1L,
     service_result: 0L,
+    string_table: [],
   }
   let response : BrowseResponse = {
     response_header: header,
@@ -183,6 +185,7 @@ test "BrowseNextResponse decodes continued references and indexed CP" {
       timestamp: 0L,
       request_handle: 8L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   push_browse_u32(wire, 1L) // results
@@ -208,7 +211,9 @@ test "BrowseNextResponse rejects another service TypeId" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 530L).unwrap()),
       0,
     ),
-    Err("services: expected BrowseNextResponse binary TypeId 536"),
+    Err(
+      "services: expected BrowseNextResponse binary TypeId 536, got ns=0;i=530",
+    ),
   )
 }
 
@@ -223,6 +228,7 @@ test "BrowseNextResponse rejects truncated result list and oversized counts" {
       timestamp: 0L,
       request_handle: 1L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   assert_true(decode_browse_next_response(header_only, 0) is Err(_))
@@ -257,6 +263,7 @@ test "BrowseNextResponse rejects an oversized continuation point" {
       timestamp: 0L,
       request_handle: 1L,
       service_result: 0L,
+      string_table: [],
     }),
   )
   push_browse_u32(wire, 1L) // result

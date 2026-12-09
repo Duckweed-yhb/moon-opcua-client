@@ -21,7 +21,12 @@ test "CloseSession request carries authentication token and deletion policy" {
 ///|
 test "CloseSession response roundtrips common header" {
   let response : CloseSessionResponse = {
-    response_header: { timestamp: 1L, request_handle: 12L, service_result: 0L, },
+    response_header: {
+      timestamp: 1L,
+      request_handle: 12L,
+      service_result: 0L,
+      string_table: [],
+    },
   }
   let encoded = encode_close_session_response(response)
   assert_eq(
@@ -37,6 +42,8 @@ test "CloseSession response rejects another service TypeId" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 470L).unwrap()),
       0,
     ),
-    Err("services: expected CloseSessionResponse binary TypeId 476"),
+    Err(
+      "services: expected CloseSessionResponse binary TypeId 476, got ns=0;i=470",
+    ),
   )
 }

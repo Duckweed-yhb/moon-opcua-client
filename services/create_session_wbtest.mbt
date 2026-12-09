@@ -32,6 +32,7 @@ test "CreateSession response exposes the negotiated Session identity" {
     timestamp: 0L,
     request_handle: 2L,
     service_result: 0L,
+    string_table: [],
   }
   let session_id = @uabinary.numeric_node_id(1, 100L).unwrap()
   let authentication_token = @uabinary.numeric_node_id(1, 101L).unwrap()
@@ -56,6 +57,7 @@ test "CreateSession response exposes the negotiated Session identity" {
     revised_session_timeout: 60_000.0,
     server_nonce: [1, 2, 3, 4],
     max_request_message_size: 1_048_576L,
+    anonymous_policy_id: None,
   }
   assert_eq(
     decode_create_session_response(encoded, 0),
@@ -70,6 +72,46 @@ test "CreateSession response rejects wrong service and truncation" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 461L).unwrap()),
       0,
     ),
-    Err("services: expected CreateSessionResponse binary TypeId 464"),
+    Err(
+      "services: expected CreateSessionResponse binary TypeId 464, got ns=0;i=461",
+    ),
+  )
+}
+
+///|
+test "CreateSession array counts accept the null encoding as empty" {
+  // open62541 sends serverSoftwareCertificates as a null array.
+  let null_array : Array[Int32] = [0xFF, 0xFF, 0xFF, 0xFF]
+  assert_eq(
+    read_session_count(null_array, 0, "software certificates"),
+    Ok((0, 4)),
+  )
+  let oversized : Array[Int32] = [0x00, 0x00, 0x00, 0x80]
+  assert_eq(
+    read_session_count(oversized, 0, "software certificates"),
+    Err("services: oversized software certificates array"),
+  )
+}
+
+///|
+test "CreateSession reports the StatusCode when the server answers ServiceFault" {
+  let wire = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 397L).unwrap(),
+  )
+  let header : ResponseHeader = {
+    timestamp: 0L,
+    request_handle: 4L,
+    service_result: 0x8001_0000L,
+    string_table: [],
+  }
+  for byte in encode_response_header(header) {
+    wire.push(byte)
+  }
+  assert_eq(
+    decode_create_session_response(wire, 0),
+    Err(
+      "services: expected CreateSessionResponse binary TypeId 464, got ns=0;i=397" +
+      " (ServiceFault service_result=0x80010000)",
+    ),
   )
 }

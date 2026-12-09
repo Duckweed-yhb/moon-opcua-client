@@ -169,3 +169,83 @@ jobs:
       - name: KeepAlive timeout reconnect and subscription rebuild
         shell: bash
         run: python scripts/run_liveness_harness.py
+
+  # Third independent implementation. asyncua (Python) and node-opcua (JS) are
+  # already covered above; open62541 is a C stack with its own encoder, view
+  # service and session state machine. Building it here rather than only on the
+  # author's machine is what turns "scripts ready" into published evidence.
+  open62541-crosscheck:
+    name: open62541 third-implementation cross-check (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      - name: Update Mooncakes registry
+        run: moon update
+
+      - name: Build the pinned open62541 oracle (v1.3.19, amalgamated)
+        shell: bash
+        run: OPEN62541_BUILD_ONLY=1 bash scripts/open62541/build_and_run.sh
+
+      - name: Cross-check Browse / Read / Write / read-back / close against open62541
+        shell: bash
+        run: |
+          # GitHub's `shell: bash` injects -e; turn it off so the failure
+          # branches below can emit an annotation before exiting.
+          set +e -uo pipefail
+          /tmp/open62541-oracle/oracle > /tmp/open62541-oracle.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if grep -q "open62541 oracle ready" /tmp/open62541-oracle.log; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "::error title=open62541 oracle died::$(tail -n 3 /tmp/open62541-oracle.log | tr '\n' ' ')"
+              cat /tmp/open62541-oracle.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if ! grep -q "open62541 oracle ready" /tmp/open62541-oracle.log; then
+            echo "::error title=open62541 oracle never became ready::$(tail -n 3 /tmp/open62541-oracle.log | tr '\n' ' ')"
+            exit 1
+          fi
+          moon run examples/live_crosscheck --target native 127.0.0.1 4842 \
+            | tee /tmp/open62541-crosscheck.log
+          run_status=${PIPESTATUS[0]}
+          if [ "$run_status" -ne 0 ]; then
+            # Surface the reason as an annotation so it is readable from the
+            # Checks API without expanding the raw log.
+            echo "::error title=open62541 cross-check failed::$(tail -n 3 /tmp/open62541-crosscheck.log | tr '\n' ' ')"
+            echo "--- oracle log ---"
+            cat /tmp/open62541-oracle.log
+            exit 1
+          fi
+          for assertion in \
+            "Browsed: Objects/Demo/Temperature" \
+            "Value: 23.5" \
+            "Wrote: 25.75" \
+            "Read back: 25.75" \
+            "Cross-check PASS"; do
+            if ! grep -q "$assertion" /tmp/open62541-crosscheck.log; then
+              echo "::error title=open62541 assertion missing::$assertion"
+              exit 1
+            fi
+          done
+
+      - name: Upload cross-check logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: open62541-crosscheck-log
+          path: |
+            /tmp/open62541-oracle.log
+            /tmp/open62541-crosscheck.log
+          if-no-files-found: warn

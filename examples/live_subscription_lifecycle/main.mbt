@@ -25,7 +25,14 @@ fn run() -> Result[Unit, String] {
   }
 
   // 1. CreateSubscription (TypeId 787 -> 790).
-  let sub_header = match session.active_request_header(handle[0], 10_000L) {
+  let sub_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -66,7 +73,14 @@ fn run() -> Result[Unit, String] {
   println("Subscription created: id=" + subscription_id.to_string())
 
   // 2. CreateMonitoredItems (TypeId 751 -> 754).
-  let item_header = match session.active_request_header(handle[0], 10_000L) {
+  let item_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -122,7 +136,14 @@ fn run() -> Result[Unit, String] {
   let mut publish_round = 0
   while publish_round < 5 && !notified {
     publish_round = publish_round + 1
-    let pub_header = match session.active_request_header(handle[0], 10_000L) {
+    let pub_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
       Err(e) => return Err(e)
       Ok(value) => value
     }
@@ -204,7 +225,14 @@ fn run() -> Result[Unit, String] {
 
   // 4. DeleteSubscriptions (TypeId 847 -> 850); the per-subscription result
   //    must be Good (0).
-  let del_header = match session.active_request_header(handle[0], 10_000L) {
+  let del_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -248,7 +276,13 @@ fn run() -> Result[Unit, String] {
   while silence_rounds < 2 && !silence_broken {
     silence_rounds = silence_rounds + 1
     let silence_header = match
-      session.active_request_header(handle[0], 1_000L) {
+      session.active_request_header(
+        handle[0],
+        1_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
       Err(e) => {
         println("Post-delete silence: header failed: " + e)
         break
@@ -351,7 +385,11 @@ fn establish(
     Ok(_) => ()
   }
 
-  let open_header = @services.RequestHeader::anonymous(0L, handle[0], 10_000L).unwrap()
+  let open_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    handle[0],
+    10_000L,
+  ).unwrap()
   handle[0] = handle[0] + 1L
   let open_request = @services.OpenSecureChannelRequest::issue_none(
     open_header, 600_000L,
@@ -377,7 +415,11 @@ fn establish(
     Err(e) => return Err(e)
     Ok(_) => ()
   }
-  let create_header = @services.RequestHeader::anonymous(0L, handle[0], 10_000L).unwrap()
+  let create_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    handle[0],
+    10_000L,
+  ).unwrap()
   handle[0] = handle[0] + 1L
   let create = @services.CreateSessionRequest::anonymous_none(
     create_header, "urn:moonbit:moon-opcua-client", "https://github.com/Duckweed-yhb/moon-opcua-client",
@@ -407,7 +449,14 @@ fn establish(
   }
 
   let activate = match
-    session.begin_activation(handle[0], 10_000L, "anonymous") {
+    session.begin_activation(
+      handle[0],
+      10_000L,
+      session.anonymous_policy_or("anonymous"),
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -444,7 +493,15 @@ fn close_session(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Unit {
-  let close = match session.begin_close(handle[0], 10_000L, true) {
+  let close = match
+    session.begin_close(
+      handle[0],
+      10_000L,
+      true,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(_) => return
     Ok(value) => value
   }

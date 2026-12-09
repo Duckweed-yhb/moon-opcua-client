@@ -91,7 +91,11 @@ pub fn decode_activate_session_response(
     Ok(value) => value
   }
   if type_id != @uabinary.numeric_node_id(0, 470L).unwrap() {
-    return Err("services: expected ActivateSessionResponse binary TypeId 470")
+    return Err(
+      "services: expected ActivateSessionResponse binary TypeId 470, got " +
+      describe_type_id(type_id) +
+      describe_service_fault(data, p1, type_id),
+    )
   }
   let (response_header, p2) = match decode_response_header(data, p1) {
     Err(e) => return Err(e)

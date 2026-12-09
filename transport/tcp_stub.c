@@ -183,15 +183,28 @@ int64_t opcua_tcp_connect_timeout(moonbit_string_t host, int32_t port,
 
 int64_t opcua_tcp_now_ms(void) {
 #ifdef _WIN32
+  /* Monotonic since boot; matches CLOCK_MONOTONIC below so deadlines and
+     KeepAlive deltas mean the same thing on every host. */
+  return (int64_t)GetTickCount64();
+#else
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
+}
+
+int64_t opcua_tcp_wall_ms(void) {
+#ifdef _WIN32
   FILETIME ft;
   GetSystemTimeAsFileTime(&ft);
   ULARGE_INTEGER u;
   u.LowPart = ft.dwLowDateTime;
   u.HighPart = ft.dwHighDateTime;
-  return (int64_t)(u.QuadPart / 10000);
+  /* FILETIME is 100ns ticks since 1601-01-01; shift to the Unix epoch. */
+  return (int64_t)(u.QuadPart / 10000) - 11644473600000LL;
 #else
   struct timespec ts;
-  clock_gettime(CLOCK_MONOTONIC, &ts);
+  clock_gettime(CLOCK_REALTIME, &ts);
   return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 #endif
 }

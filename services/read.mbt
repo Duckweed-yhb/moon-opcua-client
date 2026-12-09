@@ -180,7 +180,11 @@ pub fn decode_read_response(
     Ok(value) => value
   }
   if type_id != @uabinary.numeric_node_id(0, 634L).unwrap() {
-    return Err("services: expected ReadResponse binary TypeId 634")
+    return Err(
+      "services: expected ReadResponse binary TypeId 634, got " +
+      describe_type_id(type_id) +
+      describe_service_fault(data, p1, type_id),
+    )
   }
   let (response_header, p2) = match decode_response_header(data, p1) {
     Err(e) => return Err(e)
@@ -248,8 +252,13 @@ fn read_read_array_length(
     Err(e) => return Err(e)
     Ok(value) => value
   }
+  if length == 0xFFFF_FFFFL {
+    // A null array is the spec's encoding of "no elements"; open62541 uses it
+    // where asyncua and node-opcua send an explicit zero length.
+    return Ok((0, next))
+  }
   if length > 0x7FFF_FFFFL {
-    return Err("services: null or oversized " + field + " array")
+    return Err("services: oversized " + field + " array")
   }
   Ok((length.to_int(), next))
 }

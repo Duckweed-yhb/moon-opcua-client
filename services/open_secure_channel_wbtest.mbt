@@ -38,6 +38,8 @@ test "OpenSecureChannel decoder rejects wrong service TypeId" {
   )
   assert_eq(
     decode_open_secure_channel_request(wrong, 0),
-    Err("services: expected OpenSecureChannelRequest binary TypeId 446"),
+    Err(
+      "services: expected OpenSecureChannelRequest binary TypeId 446, got ns=0;i=449",
+    ),
   )
 }

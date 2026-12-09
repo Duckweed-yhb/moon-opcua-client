@@ -41,7 +41,12 @@ test "Read constructor rejects invalid work" {
 ///|
 test "ReadResponse decodes ordered values and status codes" {
   let response : ReadResponse = {
-    response_header: { timestamp: 0L, request_handle: 17L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 17L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [
       { value: Some(@uabinary.double_variant(23.75)), status_code: None, },
       {
@@ -61,10 +66,15 @@ test "ReadResponse rejects wrong service and unsupported diagnostics" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 631L).unwrap()),
       0,
     ),
-    Err("services: expected ReadResponse binary TypeId 634"),
+    Err("services: expected ReadResponse binary TypeId 634, got ns=0;i=631"),
   )
   let response : ReadResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [],
   }
   let encoded = encode_read_response(response)
@@ -85,7 +95,12 @@ test "Read response pairing preserves node identity and order" {
     read_value(second),
   ]).unwrap()
   let response : ReadResponse = {
-    response_header: { timestamp: 0L, request_handle: 9L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 9L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [
       { value: Some(@uabinary.double_variant(23.5)), status_code: None, },
       { value: Some(@uabinary.double_variant(101.3)), status_code: None, },
@@ -105,7 +120,12 @@ test "Read response pairing rejects missing results" {
     read_value(@uabinary.numeric_node_id(0, 2258L).unwrap()),
   ]).unwrap()
   let response : ReadResponse = {
-    response_header: { timestamp: 0L, request_handle: 10L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 10L,
+      service_result: 0L,
+      string_table: [],
+    },
     results: [],
   }
   assert_eq(

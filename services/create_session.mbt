@@ -38,6 +38,10 @@ pub(all) struct CreateSessionResponse {
   revised_session_timeout : Double
   server_nonce : Array[Int32]
   max_request_message_size : Int64
+  /// PolicyId of the first anonymous UserTokenPolicy the server advertises.
+  /// Servers name it differently ("anonymous", "open62541-anonymous-policy",
+  /// ...), so a client must echo the advertised id rather than assume one.
+  anonymous_policy_id : String?
 }
 
 ///|
@@ -110,7 +114,11 @@ pub fn decode_create_session_response(
     Ok(value) => value
   }
   if type_id != @uabinary.numeric_node_id(0, 464L).unwrap() {
-    return Err("services: expected CreateSessionResponse binary TypeId 464")
+    return Err(
+      "services: expected CreateSessionResponse binary TypeId 464, got " +
+      describe_type_id(type_id) +
+      describe_service_fault(data, p1, type_id),
+    )
   }
   let (response_header, p2) = match decode_response_header(data, p1) {
     Err(e) => return Err(e)
@@ -141,10 +149,15 @@ pub fn decode_create_session_response(
     Ok(value) => value
   }
   let mut position = p8
+  let mut anonymous_policy_id : String? = None
   for _ in 0..<endpoint_count {
-    position = match skip_endpoint_description(data, position) {
+    let (next, found) = match scan_endpoint_description(data, position) {
       Err(e) => return Err(e)
       Ok(value) => value
+    }
+    position = next
+    if anonymous_policy_id is None {
+      anonymous_policy_id = found
     }
   }
   let (certificate_count, first_certificate) = match
@@ -185,6 +198,7 @@ pub fn decode_create_session_response(
         revised_session_timeout,
         server_nonce,
         max_request_message_size,
+        anonymous_policy_id,
       },
       end,
     ),
@@ -192,10 +206,11 @@ pub fn decode_create_session_response(
 }
 
 ///|
-fn skip_endpoint_description(
+/// Walk one EndpointDescription, keeping the first anonymous PolicyId.
+fn scan_endpoint_description(
   data : Array[Int32],
   start : Int32,
-) -> Result[Int32, String] {
+) -> Result[(Int32, String?), String] {
   let mut p = match skip_session_string(data, start) {
     Err(e) => return Err(e)
     Ok(v) => v
@@ -255,14 +270,21 @@ fn skip_endpoint_description(
     Ok(v) => v
   }
   p = first_token
+  let mut anonymous : String? = None
   for _ in 0..<token_count {
-    p = match skip_session_string(data, p) {
+    let (policy_id, after_policy) = match read_session_string(data, p) {
       Err(e) => return Err(e)
       Ok(v) => v
     }
-    p = match skip_fixed(data, p, 4, "user token type") {
+    p = after_policy
+    let (token_type, after_type) = match @uatcp.read_u32_le(data, p) {
       Err(e) => return Err(e)
       Ok(v) => v
+    }
+    p = after_type
+    // UserTokenType.Anonymous is 0.
+    if token_type == 0L && anonymous is None {
+      anonymous = Some(policy_id)
     }
     p = match skip_session_string(data, p) {
       Err(e) => return Err(e)
@@ -281,7 +303,18 @@ fn skip_endpoint_description(
     Err(e) => return Err(e)
     Ok(v) => v
   }
-  skip_fixed(data, p, 1, "security level")
+  match skip_fixed(data, p, 1, "security level") {
+    Err(e) => Err(e)
+    Ok(end) => Ok((end, anonymous))
+  }
+}
+
+///|
+fn read_session_string(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(String, Int32), String] {
+  @uatcp.read_string(data, start)
 }
 
 ///|
@@ -322,8 +355,13 @@ fn read_session_count(
     Err(e) => return Err(e)
     Ok(v) => v
   }
+  if count == 0xFFFF_FFFFL {
+    // A null array is the spec's encoding of "no elements"; open62541 uses it
+    // where asyncua and node-opcua send an explicit zero length.
+    return Ok((0, next))
+  }
   if count > 0x7FFF_FFFFL {
-    return Err("services: null or oversized " + field + " array")
+    return Err("services: oversized " + field + " array")
   }
   Ok((count.to_int(), next))
 }

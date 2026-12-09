@@ -1,14 +1,15 @@
-# open62541 第三实现交叉验证（脚本就绪，本机未执行）
+# open62541 第三实现交叉验证（已在公开 CI 实跑通过）
 
 ## 状态与口径
 
-- **本机未执行**：当前机器无 `docker`、无 `cmake`、无 MSVC `cl`，pip 也没有 open62541
-  包；以下 Dockerfile / compose / 启动脚本是**可复现材料**，尚未在本机构建或运行，
-  **不构成任何已通过的互操作证据**。
-- 本项目未参加 OPC Foundation 官方认证测试，不声称通过 CTT；open62541 仅作为后续
-  第三套独立实现交叉验证对象，未出现在任何 Supported 条目的互操作证据中。
-- 待工具链具备后，按本文件复跑；实跑结果与断言输出再记入 `CONFORMANCE.md` 附录，
-  矩阵状态结论不因脚本就绪而改动。
+- **已执行并通过**：GitHub Actions 作业 `open62541 third-implementation cross-check (ubuntu-latest)`
+  在 ubuntu runner 上从源码构建 open62541 `v1.3.19`，启动最小 oracle，
+  由 `examples/live_crosscheck` 跑通 Browse → Read → Write → 回读 → CloseSession。
+  首次全绿：run [`48308550400`](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48308550400)
+  @ `e4fe801`，五个断言全部命中，日志作为 artifact `open62541-crosscheck-log` 上传。
+- **本机仍未执行**：开发机（Windows）无 `docker`、`cmake`、MSVC `cl`，因此本机没有构建过
+  open62541。上面的证据来自公开 CI，任何人都可按同一脚本复跑，不依赖本机环境。
+- 本项目未参加 OPC Foundation 官方认证测试，不声称通过 CTT。
 
 ## 固定来源
 
@@ -20,63 +21,68 @@
 | 本地端点 | `opc.tcp://127.0.0.1:4842` |
 | 安全策略 | `SecurityPolicy None` + `MessageSecurityMode None` + 匿名身份令牌 |
 
-端口 4842 刻意避开本机既有 oracle：asyncua 1.1.8 用 4840，node-opcua 2.191.0 用 4841。
+端口 4842 刻意避开既有 oracle：asyncua 1.1.8 用 4840，node-opcua 2.191.0 用 4841。
 
-## 文件清单
+## 两条路径
 
-- `docker/Dockerfile`：拉取 open62541 `v1.3.19`，关闭加密，编译示例服务器，监听 4842。
-- `docker/docker-compose.yml`：把容器 4842 端口映射到 `127.0.0.1:4842`。
-- `scripts/open62541/run_open62541_server.ps1`：前置检查 `docker`（`cmake`/`cl` 仅提示），
-  然后 `docker compose up --build`；缺工具时明确报「未执行」并以退出码 2 退出。
+### 1. 源码构建（CI 走这条，已验证）
 
-## 构建与启动（Docker 路径）
+```bash
+# 只构建，不启动；CI 与本机共用同一脚本
+OPEN62541_BUILD_ONLY=1 bash scripts/open62541/build_and_run.sh
+# 构建并前台启动
+bash scripts/open62541/build_and_run.sh
+```
+
+脚本要点：
+
+- `git clone --depth 1 --branch v1.3.19 --recurse-submodules --shallow-submodules`。
+  **子模块必须拉**：`UA_NAMESPACE_ZERO=FULL` 需要 `deps/ua-nodeset/Schema/Opc.Ua.NodeSet2.xml`，
+  缺子模块时 CMake 在 `CMakeLists.txt:1210` 直接报错。
+- 用 amalgamation 构建（`-DUA_ENABLE_AMALGAMATION=ON -DUA_ENABLE_ENCRYPTION=OFF
+  -DUA_NAMESPACE_ZERO=FULL -DUA_BUILD_EXAMPLES=OFF`），再
+  `gcc demo_server.c build/open62541.c -Ibuild -lpthread`。
+- `scripts/open62541/demo_server.c` 是本仓自写的最小 oracle，**不是** open62541 自带示例服务器：
+  `UA_ServerConfig_setMinimal(config, 4842, NULL)`，命名空间
+  `urn:moonbit:moon-opcua-client:test`，Objects 下 Organizes 挂 `Demo`，
+  `Demo` 下 HasComponent 挂 `Demo.Temperature`（Double，基线 23.5，READ|WRITE，SCALAR），
+  与 node-opcua oracle 的节点集对齐。就绪时打印 `open62541 oracle ready: ...`。
+
+### 2. Docker（备用，仍未实跑）
 
 ```powershell
-# 在仓库根目录
 pwsh scripts/open62541/run_open62541_server.ps1
 ```
 
-等价手动命令：
-
-```bash
-docker compose -f docker/docker-compose.yml up --build
-```
-
-容器内示例服务器首次构建后，需核对两点（当前未核对，留待实跑）：
-
-1. 二进制路径：Dockerfile 入口在构建树内查找 `server` / `ua-server`；首次成功构建后
-   确认实际选中的就是示例服务器可执行文件。
-2. 节点集：示例服务器暴露的节点与本仓 `live_crosscheck` 断言的
-   `Objects/Demo/Temperature`（Double，基线 23.5，可写回 25.75）是否一致；不一致时
-   以 open62541 示例地址空间为准调整断言，或在镜像内补一个与 node-opcua oracle 对齐
-   的最小节点集。
+`docker/Dockerfile` 与 `docker/docker-compose.yml` 编译的是 open62541 **自带示例服务器**，
+其地址空间不含 `Objects/Demo/Temperature`，与本仓断言不一致。这条路径保留为备查材料，
+**未执行、不构成证据**；要用它必须先按 `demo_server.c` 的节点集改造镜像入口。
 
 ## 客户端指向
-
-服务器就绪后，在另一终端用既有交叉检查示例连接 4842：
 
 ```bash
 moon run examples/live_crosscheck --target native 127.0.0.1 4842
 ```
 
-通过判据与 node-opcua 路径一致：Browse → Read 基线 → Write 25.75 → 回读 25.75 →
-CloseSession，客户端输出 `Cross-check PASS`。
+注意参数直接跟在示例路径后，**没有 `--` 分隔符**。通过判据与 node-opcua 路径一致：
+Browse → Read 基线 23.5 → Write 25.75 → 回读 25.75 → CloseSession，输出 `Cross-check PASS`。
 
-## 原生构建备选（本机不具备，仅备查）
+## 这条路径挖出的四个真实缺陷
 
-不走 Docker 时需本机安装 cmake 与 C 工具链（Windows 为 MSVC `cl`）：
+第三套独立实现的价值不在于再跑一遍同样的断言，而在于它发了另外两栈不发的东西。
+以下四条都是 asyncua 与 node-opcua 互操作时**从未暴露**的客户端缺陷，已逐条修复并补回归测试：
 
-```bash
-git clone --depth 1 --branch v1.3.19 https://github.com/open62541/open62541.git
-cd open62541
-cmake -Bbuild -DBUILD_EXAMPLES=ON -DUA_ENABLE_ENCRYPTION=OFF
-cmake --build build -j"$(nproc)"
-# 将示例服务器端点端口改为 4842 后启动（与 Dockerfile 内同一处修改）
-```
+| 现象 | 真因 | 修复 |
+|---|---|---|
+| `non-empty StringTable is not implemented` | ResponseHeader 解码器把非空 StringTable 判为未实现 | 增加 `string_table` 字段，编解码对称，上限 4096 |
+| `response StringTable exceeds the decode cap` | open62541 把 StringTable 编成 **null 数组**（长度 -1），上限比较先行把 `0xFFFFFFFF` 当超大计数 | null 视为无 locale，上限检查后置 |
+| `ServiceFault service_result=0x80230000`（Bad_InvalidTimestamp） | RequestHeader.timestamp 写死 0，即 1601 年 | 新增 UA DateTime 换算与 `wall_clock_ms`，Session 三个入口支持注入时间戳 |
+| `ServiceFault service_result=0x80200000`（Bad_IdentityTokenInvalid） | policyId 写死 `"anonymous"`，各实现命名不同 | 解析 EndpointDescription 里 Anonymous 策略的 PolicyId 并回传 |
+
+另外顺带修正两处与 open62541 无关但同属健壮性的问题：服务解码统一接受 null 数组；
+`transport::now_ms` 在 Windows 返回墙钟、POSIX 返回单调钟的语义不一致。
 
 ## 证据边界
 
-- open62541 在本仓所有文档中只出现在「未执行 / 后续里程碑」语境；`CONFORMANCE.md`
-  第 4 节矩阵的 Supported 条目互操作证据只引用 asyncua 与 node-opcua 两套栈。
-- 本轮不新增功能、不改公共 API、不改动矩阵任何条目的 Supported / Partial / Planned /
-  Out of scope 结论。
+- `CONFORMANCE.md` 第 4 节矩阵的 Supported 条目，其互操作证据现在可引用三套栈。
+- open62541 源码未被复制进本仓库；构建在 CI 临时目录进行。

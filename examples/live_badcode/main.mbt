@@ -32,7 +32,14 @@ fn run() -> Result[Unit, String] {
   // 1. Read an unknown NodeId. The response result must be bad; the session
   //    is then reused for a Good Read to prove the client did not break.
   let unknown = @uabinary.string_node_id(2, "Does.Not.Exist").unwrap()
-  let read_header = match session.active_request_header(handle[0], 10_000L) {
+  let read_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -68,7 +75,14 @@ fn run() -> Result[Unit, String] {
 
   // Session reuse: a normal Good Read on Temperature after the bad Read.
   let temperature = @uabinary.string_node_id(2, "Demo.Temperature").unwrap()
-  let reuse_header = match session.active_request_header(handle[0], 10_000L) {
+  let reuse_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -108,7 +122,14 @@ fn run() -> Result[Unit, String] {
   // 2. Write a read-only variable (Pressure). The per-node Write result must
   //    be bad; the result array keeps request order.
   let pressure = @uabinary.string_node_id(2, "Demo.Pressure").unwrap()
-  let write_header = match session.active_request_header(handle[0], 10_000L) {
+  let write_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -145,7 +166,14 @@ fn run() -> Result[Unit, String] {
 
   // 3. DeleteSubscriptions for an unknown subscription id. The bad result
   //    must be retained in the response array, not dropped.
-  let delete_header = match session.active_request_header(handle[0], 10_000L) {
+  let delete_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -237,7 +265,11 @@ fn establish(
     Ok(_) => ()
   }
 
-  let open_header = @services.RequestHeader::anonymous(0L, handle[0], 10_000L).unwrap()
+  let open_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    handle[0],
+    10_000L,
+  ).unwrap()
   handle[0] = handle[0] + 1L
   let open_request = @services.OpenSecureChannelRequest::issue_none(
     open_header, 600_000L,
@@ -263,7 +295,11 @@ fn establish(
     Err(e) => return Err(e)
     Ok(_) => ()
   }
-  let create_header = @services.RequestHeader::anonymous(0L, handle[0], 10_000L).unwrap()
+  let create_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    handle[0],
+    10_000L,
+  ).unwrap()
   handle[0] = handle[0] + 1L
   let create = @services.CreateSessionRequest::anonymous_none(
     create_header, "urn:moonbit:moon-opcua-client", "https://github.com/Duckweed-yhb/moon-opcua-client",
@@ -292,7 +328,14 @@ fn establish(
   }
 
   let activate = match
-    session.begin_activation(handle[0], 10_000L, "anonymous") {
+    session.begin_activation(
+      handle[0],
+      10_000L,
+      session.anonymous_policy_or("anonymous"),
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -329,7 +372,15 @@ fn close_session(
   session : @clientcore.ClientSession,
   handle : Array[Int64],
 ) -> Unit {
-  let close = match session.begin_close(handle[0], 10_000L, true) {
+  let close = match
+    session.begin_close(
+      handle[0],
+      10_000L,
+      true,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
     Err(_) => return
     Ok(value) => value
   }

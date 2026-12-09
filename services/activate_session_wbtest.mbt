@@ -19,7 +19,12 @@ test "anonymous ActivateSession request uses service and token TypeIds" {
 ///|
 test "ActivateSession response roundtrips nonce and status results" {
   let response : ActivateSessionResponse = {
-    response_header: { timestamp: 0L, request_handle: 8L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 8L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_nonce: [1, 2, 3, 4],
     results: [0L, 0x8012_0000L],
   }
@@ -38,7 +43,12 @@ test "ActivateSession validates identity and response diagnostics" {
     Err("services: anonymous token policy id cannot be empty"),
   )
   let response : ActivateSessionResponse = {
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_nonce: [],
     results: [],
   }

@@ -8,7 +8,12 @@ test "Session lifecycle reaches Active and closes cleanly" {
   assert_eq(activate.request_header.request_handle, 2L)
   session
   .accept_activation({
-    response_header: { timestamp: 0L, request_handle: 2L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_nonce: [3, 4],
     results: [],
   })
@@ -18,10 +23,79 @@ test "Session lifecycle reaches Active and closes cleanly" {
   assert_true(close.delete_subscriptions)
   session
   .accept_close({
-    response_header: { timestamp: 0L, request_handle: 3L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 3L,
+      service_result: 0L,
+      string_table: [],
+    },
   })
   .unwrap()
   assert_eq(session.phase(), SessionPhase::Closed)
+}
+
+///|
+test "Session forwards an injected UA DateTime into every request header" {
+  let stamp = @services.ua_datetime_from_unix_millis(1_796_817_600_000L)
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  session
+  .accept_created(@uabinary.numeric_node_id(1, 100L).unwrap(), [1, 2])
+  .unwrap()
+  let activate = session
+    .begin_activation(2L, 5000L, "anonymous", timestamp=stamp)
+    .unwrap()
+  assert_eq(activate.request_header.timestamp, stamp)
+  session
+  .accept_activation({
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
+    server_nonce: [3, 4],
+    results: [],
+  })
+  .unwrap()
+  let header = session
+    .active_request_header(3L, 5000L, timestamp=stamp)
+    .unwrap()
+  assert_eq(header.timestamp, stamp)
+  let close = session.begin_close(4L, 5000L, true, timestamp=stamp).unwrap()
+  assert_eq(close.request_header.timestamp, stamp)
+}
+
+///|
+test "Session echoes the anonymous PolicyId the server advertised" {
+  let session = ClientSession::new()
+  assert_eq(session.anonymous_policy_id(), None)
+  assert_eq(session.anonymous_policy_or("anonymous"), "anonymous")
+  session.begin_create().unwrap()
+  session
+  .accept_create_response({
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
+    session_id: @uabinary.numeric_node_id(1, 40L).unwrap(),
+    authentication_token: @uabinary.numeric_node_id(1, 41L).unwrap(),
+    revised_session_timeout: 60_000.0,
+    server_nonce: [7, 8],
+    max_request_message_size: 1_048_576L,
+    anonymous_policy_id: Some("open62541-anonymous-policy"),
+  })
+  .unwrap()
+  assert_eq(
+    session.anonymous_policy_or("anonymous"),
+    "open62541-anonymous-policy",
+  )
+  let activate = session
+    .begin_activation(2L, 5000L, session.anonymous_policy_or("anonymous"))
+    .unwrap()
+  assert_eq(activate.policy_id, "open62541-anonymous-policy")
 }
 
 ///|
@@ -41,6 +115,7 @@ test "Session lifecycle rejects invalid order and bad activation" {
         timestamp: 0L,
         request_handle: 1L,
         service_result: 0x8025_0000L,
+        string_table: [],
       },
       server_nonce: [],
       results: [],
@@ -58,12 +133,18 @@ test "Session lifecycle consumes a decoded CreateSession response" {
   let token = @uabinary.numeric_node_id(1, 41L).unwrap()
   session
   .accept_create_response({
-    response_header: { timestamp: 0L, request_handle: 1L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
     session_id,
     authentication_token: token,
     revised_session_timeout: 60_000.0,
     server_nonce: [7, 8],
     max_request_message_size: 1_048_576L,
+    anonymous_policy_id: None,
   })
   .unwrap()
   assert_eq(session.phase(), SessionPhase::Created)
@@ -82,12 +163,14 @@ test "Session lifecycle rejects a mismatched CreateSession RequestHandle" {
         timestamp: 0L,
         request_handle: 42L,
         service_result: 0L,
+        string_table: [],
       },
       session_id,
       authentication_token: token,
       revised_session_timeout: 60_000.0,
       server_nonce: [],
       max_request_message_size: 1_048_576L,
+      anonymous_policy_id: None,
     }),
     Err("clientcore: response RequestHandle mismatch: expected 41, got 42"),
   )
@@ -107,6 +190,7 @@ test "Session lifecycle rejects a mismatched activation RequestHandle" {
         timestamp: 0L,
         request_handle: 8L,
         service_result: 0L,
+        string_table: [],
       },
       server_nonce: [],
       results: [],
@@ -125,7 +209,12 @@ test "Session lifecycle rejects a mismatched CloseSession RequestHandle" {
   ignore(session.begin_activation(7L, 1000L, "anonymous").unwrap())
   session
   .accept_activation({
-    response_header: { timestamp: 0L, request_handle: 7L, service_result: 0L, },
+    response_header: {
+      timestamp: 0L,
+      request_handle: 7L,
+      service_result: 0L,
+      string_table: [],
+    },
     server_nonce: [],
     results: [],
   })
@@ -137,6 +226,7 @@ test "Session lifecycle rejects a mismatched CloseSession RequestHandle" {
         timestamp: 0L,
         request_handle: 10L,
         service_result: 0L,
+        string_table: [],
       },
     }),
     Err("clientcore: response RequestHandle mismatch: expected 9, got 10"),

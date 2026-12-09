@@ -49,7 +49,11 @@ fn perform_handshake(
     Ok(_) => ()
   }
   println("Transport acknowledged: ACK received")
-  let header = @services.RequestHeader::anonymous(0L, 1L, 10_000L).unwrap()
+  let header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    1L,
+    10_000L,
+  ).unwrap()
   let request = @services.OpenSecureChannelRequest::issue_none(header, 600_000L).unwrap()
   let open = match handshake.open_channel(request) {
     Err(e) => return Err(e)
