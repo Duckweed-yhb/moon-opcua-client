@@ -436,3 +436,45 @@ test "Session lifecycle rejects a mismatched activation RequestHandle" {
   )
   assert_eq(session.phase(), SessionPhase::Failed)
 }
+
+///|
+test "Session lifecycle rejects a mismatched CloseSession RequestHandle" {
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  let token = @uabinary.numeric_node_id(1, 1L).unwrap()
+  session.accept_created(token, []).unwrap()
+  ignore(session.begin_activation(7L, 1000L, "anonymous").unwrap())
+  session
+  .accept_activation({
+    response_header: { timestamp: 0L, request_handle: 7L, service_result: 0L, },
+    server_nonce: [],
+    results: [],
+  })
+  .unwrap()
+  ignore(session.begin_close(9L, 1000L, true).unwrap())
+  assert_eq(
+    session.accept_close({
+      response_header: {
+        timestamp: 0L,
+        request_handle: 10L,
+        service_result: 0L,
+      },
+    }),
+    Err("clientcore: response RequestHandle mismatch: expected 9, got 10"),
+  )
+  assert_eq(session.phase(), SessionPhase::Failed)
+}
+
+///|
+test "strict CreateSession RequestHandle rejects values outside UInt32" {
+  let session = ClientSession::new()
+  assert_eq(
+    session.begin_create_with_handle(-1L),
+    Err("clientcore: CreateSession RequestHandle is outside UInt32"),
+  )
+  assert_eq(
+    session.begin_create_with_handle(0x1_0000_0000L),
+    Err("clientcore: CreateSession RequestHandle is outside UInt32"),
+  )
+  assert_eq(session.phase(), SessionPhase::NoSession)
+}

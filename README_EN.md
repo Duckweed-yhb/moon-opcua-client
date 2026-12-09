@@ -100,7 +100,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 143 Native tests and 142 tests on each JS, Wasm, and Wasm-GC backend;
+- 145 Native tests and 144 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI; the `live-interop` job runs six serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, and KeepAlive liveness.
 
 ### Known boundary (caller precondition violation)

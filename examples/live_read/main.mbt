@@ -59,7 +59,7 @@ fn run_connected(
   println("Secure channel opened")
 
   let session = @clientcore.ClientSession::new()
-  session.begin_create().unwrap()
+  session.begin_create_with_handle(2L).unwrap()
   let create_header = @services.RequestHeader::anonymous(0L, 2L, 10_000L).unwrap()
   let create = @services.CreateSessionRequest::anonymous_none(
     create_header, "urn:moonbit:moon-opcua-client", "https://github.com/Duckweed-yhb/moon-opcua-client",

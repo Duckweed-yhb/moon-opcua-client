@@ -327,7 +327,7 @@ fn establish(
     Ok(_) => ()
   }
 
-  match session.begin_create() {
+  match session.begin_create_with_handle(handle[0]) {
     Err(e) => return Err(e)
     Ok(_) => ()
   }
