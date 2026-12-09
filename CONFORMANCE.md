@@ -26,20 +26,27 @@
 > 注意：Part 4 为 1.05.07，而 Part 2/Part 3 为 1.05.06。这正是必须逐 Part 固定版本、
 > 不能写成「OPC UA 1.05」的原因。
 
-## 3. 目标符合性终点（本版本）
+## 3. 最终符合性目标（项目终态）
+
+**本节即项目的最终协议范围，不是阶段性快照。** 后续版本只在这张表的范围内加深实现与补
+齐证据，不新增服务、不新增安全策略或身份模式、不扩大数据类型范围。凡不在本表内的能力，
+一律属于第 9 节永久非目标，而不是「以后会做」；第 8 节的后续里程碑全部落在本表范围内。
 
 | 维度 | 终点范围 |
 |---|---|
 | 传输 | UA-TCP（Part 6 UA-TCP 映射），端点方案 `opc.tcp://` |
 | 编码 | OPC UA Binary（Part 6 Binary 映射） |
-| SecurityPolicy | 仅 `http://opcfoundation.org/UA/SecurityPolicy#None` |
-| MessageSecurityMode | 仅 `None` |
-| 身份模式 | 仅 Anonymous IdentityToken |
-| 服务集合 | OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions |
-| 数据范围 | 见第 5 节：NodeId（Numeric/String）、标量 Variant 子集、DataValue（值 + StatusCode） |
+| SecurityPolicy | 仅 `http://opcfoundation.org/UA/SecurityPolicy#None`（终态即如此；签名/加密策略为永久非目标） |
+| MessageSecurityMode | 仅 `None`（终态即如此） |
+| 身份模式 | 仅 Anonymous IdentityToken（终态即如此；用户名口令与 X.509 令牌为永久非目标） |
+| 服务集合 | **封闭列表**：OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions。未列入的服务均为永久非目标 |
+| 通知载荷 | DataChangeNotification（已支持）；StatusChange / Event 通知解码与序列号确认（Acknowledgement）闭环属终点内待补项，见第 8 节 |
+| 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、标量 Variant 子集（Null/Boolean/Int32/UInt32/Double/String）、DataValue（值 + StatusCode，时间戳与诊断对外暴露属终点内待补项）。数组/矩阵与其余标量类型为永久非目标 |
 | 可靠性 | 连接阶段超时映射、传输无关退避重连规划、Publish 超时处置（Requeue/FailBack）、KeepAlive 空闲监督、通知序列号追踪、有界通知队列 |
-| 互操作 | 两套独立实现交叉验证：受控服务器 asyncua 1.1.8（`SecurityPolicy None`，`opc.tcp://127.0.0.1:4840`）与 node-opcua 2.191.0（`opc.tcp://127.0.0.1:4841`）；MoonBit 客户端对两套栈均跑通 Browse → Read → Write → 回读 → CloseSession |
-| 平台分层 | Native 为真实网络客户端（含 Native TCP FFI）；JavaScript / Wasm / Wasm-GC 仅编译并验证纯协议核心（编解码、状态机、队列与策略），不提供 socket I/O |
+| 资源限制与失败行为 | 见第 7 节，逐项给出实际值与来源；范围内的失败一律显式拒绝并返回错误，不静默截断 |
+| 互操作 | 三套独立实现交叉验证：asyncua 1.1.8（`SecurityPolicy None`，`opc.tcp://127.0.0.1:4840`）、node-opcua 2.191.0（`opc.tcp://127.0.0.1:4841`）、open62541 v1.3.19（`opc.tcp://127.0.0.1:4842`，公开 CI 从源码构建）；MoonBit 客户端对三套栈均跑通 Browse → Read → Write → 回读 → CloseSession |
+| 平台分层 | Native 为真实网络客户端（含 Native TCP FFI）；JavaScript / Wasm / Wasm-GC 仅编译并验证纯协议核心（编解码、状态机、队列与策略），不提供 socket I/O。该分层是终态设计，不是待补平台 |
+| 认证测试 | 不参加 OPC Foundation CTT，不声称官方认证（永久非目标） |
 
 ## 4. 能力矩阵
 
@@ -47,8 +54,8 @@
 
 - **Supported**：有 MoonBit 实现 + 自动测试 + 真实服务器互操作证据，三者齐备。
 - **Partial**：只有部分字段/类型/行为；或核心有实现与单测，但缺少真实互操作证据；或仅覆盖成功路径。
-- **Planned**：未进入当前符合性终点，列入第 8 节后续里程碑。
-- **Out of scope**：明确不做，见第 9 节。
+- **Planned**：已在第 3 节最终目标范围内，但当前实现或证据尚未到位，列入第 8 节后续里程碑。
+- **Out of scope**：不在第 3 节最终范围内，永久不做，见第 9 节；不得同时出现在第 8 节。
 
 ### 4.2 传输与分帧（Part 6）
 
@@ -76,7 +83,7 @@
 | CreateSession（匿名、None） | Supported | `services/create_session.mbt` | TypeId 461/464、协商限额校验、会话身份暴露、错误 TypeId 拒绝 | `live_read` 真实建会 | 端点描述与服务器证书被解码器跳过、不保留 |
 | ActivateSession（匿名令牌） | Supported | `services/activate_session.mbt` | TypeId 467/470、nonce 与逐证书结果往返、诊断数组非空拒绝 | `live_read` 真实激活 | 仅匿名身份；诊断信息数组非空时显式报错 |
 | CloseSession（含 delete_subscriptions） | Supported | `services/close_session.mbt` | TypeId 473/476、删除策略标志、错误 TypeId 拒绝 | `live_read` 主动关闭会话 | — |
-| 端点选择 / 发现服务（GetEndpoints、FindServers） | Out of scope | — | — | — | 当前子集不做端点选择与服务发现 |
+| 端点选择 / 发现服务（GetEndpoints、FindServers） | Out of scope | — | — | — | 永久非目标（第 9 节）：本项目不做端点选择与服务发现，端点由调用方直接给定；CreateSession 响应中的端点描述被解码器跳过 |
 
 ### 4.5 服务调用（Part 4）
 
@@ -108,8 +115,8 @@
 | 类型 | 状态 | 范围与限制 | 实现文件 |
 |---|---|---|---|
 | NodeId | Supported | 标识符覆盖 Numeric / String / Guid / ByteString；线序支持 TwoByte / FourByte / Numeric / String 紧凑编码；Guid/ByteString 用于解码服务端会话令牌并在请求头中原样回送，客户端不主动构造这两类 NodeId | `uabinary/node_id.mbt` |
-| Variant | Partial | 标量仅 Null、Boolean、Int32、UInt32、Double、String；数组/矩阵与其余标量类型显式拒绝 | `uabinary/variant.mbt` |
-| DataValue | Partial | 对外暴露值与 StatusCode；源/服务时间戳与皮秒字段被消费以保持线位，但**未对外暴露**；保留编码位显式拒绝 | `uabinary/variant.mbt` |
+| Variant | Partial | 标量仅 Null、Boolean、Int32、UInt32、Double、String；数组/矩阵与其余标量类型显式拒绝，且属永久非目标（第 9 节），不作为后续里程碑 | `uabinary/variant.mbt` |
+| DataValue | Partial | 对外暴露值与 StatusCode；源/服务时间戳与皮秒字段被消费以保持线位，但**未对外暴露**（对外暴露属第 3 节终点内待补项，见第 8 节）；保留编码位显式拒绝 | `uabinary/variant.mbt` |
 | ExpandedNodeId | Partial | 嵌入 NodeId + 可选 NamespaceUri + ServerIndex；仅 Browse 引用描述解码使用 | `uabinary/node_id.mbt` |
 
 编解码复用边界：Variant / DataValue / StatusCode 的二进制编解码委托给
@@ -121,7 +128,8 @@
 - **本版本唯一安全配置**：`SecurityPolicy None` + `MessageSecurityMode None` + 匿名身份令牌，
   客户端不携带客户端证书，服务端证书字段为空或被跳过。
 - 该配置**只用于本地、受控开发与测试网络**，**不是生产安全部署方案**，不得被描述为可用于生产环境。
-- 签名、加密（Sign / SignAndEncrypt）、证书链校验、用户名口令与 X.509 身份令牌均未实现，见第 9 节。
+- 签名、加密（Sign / SignAndEncrypt）、证书链校验、用户名口令与 X.509 身份令牌均未实现，
+  且**属永久非目标**（第 9 节），不列入任何后续里程碑；本项目不规划安全面扩张。
 - 编码器对越界 UInt32 字段、非法 ByteString/字符串长度直接 `abort`，属调用方违反前置条件的
   已知行为，不是已处理并返回错误的运行时路径；库不对越界数值做静默截断。
 
@@ -141,26 +149,35 @@
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
-## 8. 后续里程碑（Planned，未进入当前终点）
+## 8. 后续里程碑（Planned，全部落在第 3 节最终范围内）
 
-以下条目是后续候选工作，不构成当前符合性承诺；每条在落地前不写入 Supported。
+以下条目是**终点内加深**：只补齐已声明服务/类型的字段、行为与证据，不新增服务、不新增安全
+策略或身份模式、不扩大数据类型范围。每条在落地前不写入 Supported。
 条目细化（现状、验收标准、证据来源、状态）见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+与本节互斥的排除项一律在第 9 节，两处不得重复出现同一条能力。
 
 1. **读取结果元数据**：对外暴露 Read 响应的时间戳与诊断信息数组。
 2. **订阅通知深度**：支持 Event / StatusChange 通知；补齐通知重传与序列号确认（Acknowledgement）闭环。
 3. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）。~~**第三实现互操作**~~（2026-12-09 已完成 open62541 路径）：open62541 `v1.3.19` 在公开 CI 从源码构建并启动自写最小 oracle（端点 4842），`examples/live_crosscheck` 跑通同一组断言，run `48308550400` @ `e4fe801` 全绿；该路径暴露并修复了四个此前两栈互操作未触发的客户端缺陷（非空/null StringTable、RequestHeader 时间戳、匿名 PolicyId）。
-4. **端点与发现**：评估并实现 GetEndpoints / FindServers 等端点选择前置服务。
+4. **证据补齐（不改实现范围）**：OpenSecureChannel Renew、入站序号乱序/重放、通知序号陈旧/跳跃、FailBack 与队列溢出、分桶队列宿主接线、`A` 中止块真实触发源，以及 `live-interop` job 在 GitHub runner 上的实跑。这些能力已在第 3 节范围内，缺的是真实链路证据而非功能。
 
 ## 9. 永久非目标（Out of scope）
 
-- 实现全部 OPC UA 服务；本项目只覆盖第 3 节列出的服务集合。
+以下能力**不在第 3 节最终范围内，本项目永久不做**，不会作为后续里程碑出现在任何文档或申报材料中：
+
+- 实现全部 OPC UA 服务；本项目只覆盖第 3 节列出的封闭服务集合。
 - 替代完整 OPC UA 服务器 SDK，或提供服务器侧地址空间/会话管理实现。
 - OPC UA PubSub（发布订阅消息代理模型）。
 - 全部 Companion Specification（机器人、机床、楼宇等配套信息模型）。
 - OPC Foundation CTT 认证；本项目未参加官方认证测试，不声称通过 CTT，任何文档均不表述为获得官方认证。
-- TLS、签名/加密通道、证书签发链校验、用户名口令与证书身份令牌。
+- **TLS、签名/加密通道（Sign / SignAndEncrypt）、证书签发链校验、用户名口令与 X.509 证书身份令牌。**
+  本项目终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名，仅面向受控网络；
+  安全面扩张不属于本项目目标，如需生产级安全通道应由宿主网关或另一项目承担。
+- **端点选择与服务发现（GetEndpoints / FindServers）**：端点由调用方直接给定。
+- **Variant 数组 / 矩阵与第 5 节未列出的标量类型**：解码器显式拒绝，不计划扩展。
 - HistoryRead / HistoryUpdate、MethodCall、TranslateBrowsePathsToNodeIds、RegisterNodes/UnregisterNodes、Query 等未列入第 3 节的服务。
 - 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
+- 为 JavaScript / Wasm / Wasm-GC 提供 socket I/O；这三个后端只验证纯协议核心。
 
 ## 附：互操作证据与环境探测
 

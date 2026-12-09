@@ -142,11 +142,16 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 ## 边界与后续
 
-后续候选里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与确认闭环、端点发现）见
-[CONFORMANCE.md](CONFORMANCE.md) 第 8 节。open62541 第三套实现交叉验证**已完成**：
+项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
+安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
+加深，不新增服务或安全策略。范围内的后续里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与
+确认闭环、以及 Renew／乱序／FailBack／分桶队列／runner 实跑等证据补齐）见第 8 节。
+open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
-永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、加密签名通道等）见第 9 节；本项目未参加
+永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、**签名/加密通道与证书链校验、用户名口令与
+X.509 令牌**、端点发现 GetEndpoints/FindServers、Variant 数组与未列标量类型等）见第 9 节——这些
+不是「以后会做」，本项目永久不做，申报材料同口径；本项目未参加
 OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（现状、验收标准、证据来源、状态）见
 [docs/ROADMAP.md](docs/ROADMAP.md)。
 当前版本只跑 `SecurityPolicy None` + 匿名身份，该配置仅限本地与受控开发测试网络，不是生产安全方案。

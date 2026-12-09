@@ -130,15 +130,23 @@ library does not silently truncate out-of-range values. Within legal ranges,
 truncated payloads, wrong TypeIds, illegal array lengths, and resource caps are
 rejected explicitly by the decoders.
 
-Planned milestones (read timestamp/diagnostic exposure, Event/StatusChange
-notifications and acknowledgement closure, endpoint discovery) are listed in
+The project's **final protocol scope** is fixed in [CONFORMANCE.md](CONFORMANCE.md) §3: the
+service set is a closed list, and the security configuration is permanently `SecurityPolicy None`
++ `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
+services or security policies. Planned milestones **inside** that scope (read timestamp/diagnostic
+exposure, Event/StatusChange notifications and acknowledgement closure, plus evidence gaps for
+Renew, out-of-order sequence numbers, FailBack, the bucketed queue, and a GitHub-runner run of
+`live-interop`) are listed in
 [CONFORMANCE.md](CONFORMANCE.md) §8. The open62541 third-implementation
 cross-check is **done**: CI builds `v1.3.19` from source and runs the same
 assertions; see `scripts/open62541/README.md`. The `docker/` path uses the
 bundled example server, whose node set does not match the assertions, and
 remains unexecuted fallback material. Permanent non-goals (full SDK, PubSub,
-Companion Specifications, CTT certification, signed/encrypted channels) are in
-§9. The project has not taken an OPC Foundation official certification test and
+Companion Specifications, CTT certification, **signed/encrypted channels, certificate-chain
+validation, username/password and X.509 identity tokens**, endpoint discovery
+GetEndpoints/FindServers, Variant arrays and unlisted scalar types) are in
+§9 — these are not "later work", this project will never do them, and the entry materials use the
+same wording. The project has not taken an OPC Foundation official certification test and
 does not claim CTT compliance. SecurityPolicy None with anonymous identity is
 intended only for local or controlled development/test networks, not as a
 production security deployment.
