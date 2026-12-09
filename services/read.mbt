@@ -248,8 +248,13 @@ fn read_read_array_length(
     Err(e) => return Err(e)
     Ok(value) => value
   }
+  if length == 0xFFFF_FFFFL {
+    // A null array is the spec's encoding of "no elements"; open62541 uses it
+    // where asyncua and node-opcua send an explicit zero length.
+    return Ok((0, next))
+  }
   if length > 0x7FFF_FFFFL {
-    return Err("services: null or oversized " + field + " array")
+    return Err("services: oversized " + field + " array")
   }
   Ok((length.to_int(), next))
 }

@@ -326,8 +326,13 @@ fn read_session_count(
     Err(e) => return Err(e)
     Ok(v) => v
   }
+  if count == 0xFFFF_FFFFL {
+    // A null array is the spec's encoding of "no elements"; open62541 uses it
+    // where asyncua and node-opcua send an explicit zero length.
+    return Ok((0, next))
+  }
   if count > 0x7FFF_FFFFL {
-    return Err("services: null or oversized " + field + " array")
+    return Err("services: oversized " + field + " array")
   }
   Ok((count.to_int(), next))
 }

@@ -78,6 +78,21 @@ test "CreateSession response rejects wrong service and truncation" {
 }
 
 ///|
+test "CreateSession array counts accept the null encoding as empty" {
+  // open62541 sends serverSoftwareCertificates as a null array.
+  let null_array : Array[Int32] = [0xFF, 0xFF, 0xFF, 0xFF]
+  assert_eq(
+    read_session_count(null_array, 0, "software certificates"),
+    Ok((0, 4)),
+  )
+  let oversized : Array[Int32] = [0x00, 0x00, 0x00, 0x80]
+  assert_eq(
+    read_session_count(oversized, 0, "software certificates"),
+    Err("services: oversized software certificates array"),
+  )
+}
+
+///|
 test "CreateSession reports the StatusCode when the server answers ServiceFault" {
   let wire = @uabinary.encode_node_id(
     @uabinary.numeric_node_id(0, 397L).unwrap(),
