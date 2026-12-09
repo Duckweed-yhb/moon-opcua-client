@@ -118,7 +118,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 145 Native tests and 144 tests on each JS, Wasm, and Wasm-GC backend;
+- 156 Native tests and 155 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI; the `live-interop` job runs six serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, and KeepAlive liveness.
 
 ### Known boundary (caller precondition violation)
@@ -209,6 +209,8 @@ moon test --target js
 moon test --target wasm
 moon test --target wasm-gc
 ```
+
+Native currently runs 156/156; JS, Wasm and Wasm-GC each run 155/155.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
