@@ -169,3 +169,62 @@ jobs:
       - name: KeepAlive timeout reconnect and subscription rebuild
         shell: bash
         run: python scripts/run_liveness_harness.py
+
+  # Third independent implementation. asyncua (Python) and node-opcua (JS) are
+  # already covered above; open62541 is a C stack with its own encoder, view
+  # service and session state machine. Building it here rather than only on the
+  # author's machine is what turns "scripts ready" into published evidence.
+  open62541-crosscheck:
+    name: open62541 third-implementation cross-check (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      - name: Update Mooncakes registry
+        run: moon update
+
+      - name: Build the pinned open62541 oracle (v1.3.19, amalgamated)
+        shell: bash
+        run: OPEN62541_BUILD_ONLY=1 bash scripts/open62541/build_and_run.sh
+
+      - name: Cross-check Browse / Read / Write / read-back / close against open62541
+        shell: bash
+        run: |
+          set -euo pipefail
+          /tmp/open62541-oracle/oracle > /tmp/open62541-oracle.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if grep -q "open62541 oracle ready" /tmp/open62541-oracle.log; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/open62541-oracle.log
+              exit 1
+            fi
+            sleep 1
+          done
+          grep -q "open62541 oracle ready" /tmp/open62541-oracle.log
+          moon run examples/live_crosscheck --target native 127.0.0.1 4842 \
+            | tee /tmp/open62541-crosscheck.log
+          grep -q "Browsed: Objects/Demo/Temperature" /tmp/open62541-crosscheck.log
+          grep -q "Value: 23.5" /tmp/open62541-crosscheck.log
+          grep -q "Wrote: 25.75" /tmp/open62541-crosscheck.log
+          grep -q "Read back: 25.75" /tmp/open62541-crosscheck.log
+          grep -q "Cross-check PASS" /tmp/open62541-crosscheck.log
+
+      - name: Upload cross-check logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: open62541-crosscheck-log
+          path: |
+            /tmp/open62541-oracle.log
+            /tmp/open62541-crosscheck.log
+          if-no-files-found: warn
