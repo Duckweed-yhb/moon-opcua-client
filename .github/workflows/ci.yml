@@ -196,7 +196,9 @@ jobs:
       - name: Cross-check Browse / Read / Write / read-back / close against open62541
         shell: bash
         run: |
-          set -uo pipefail
+          # GitHub's `shell: bash` injects -e; turn it off so the failure
+          # branches below can emit an annotation before exiting.
+          set +e -uo pipefail
           /tmp/open62541-oracle/oracle > /tmp/open62541-oracle.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
