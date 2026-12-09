@@ -135,7 +135,7 @@ test "BrowseResponse rejects a wrong service and malformed Boolean" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 527L).unwrap()),
       0,
     ),
-    Err("services: expected BrowseResponse binary TypeId 530"),
+    Err("services: expected BrowseResponse binary TypeId 530, got ns=0;i=527"),
   )
   assert_eq(
     read_browse_bool([2], 0),
@@ -211,7 +211,9 @@ test "BrowseNextResponse rejects another service TypeId" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 530L).unwrap()),
       0,
     ),
-    Err("services: expected BrowseNextResponse binary TypeId 536"),
+    Err(
+      "services: expected BrowseNextResponse binary TypeId 536, got ns=0;i=530",
+    ),
   )
 }
 

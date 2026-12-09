@@ -92,7 +92,11 @@ pub fn decode_open_secure_channel_request(
     Ok(value) => value
   }
   if type_id != @uabinary.numeric_node_id(0, 446L).unwrap() {
-    return Err("services: expected OpenSecureChannelRequest binary TypeId 446")
+    return Err(
+      "services: expected OpenSecureChannelRequest binary TypeId 446, got " +
+      describe_type_id(type_id) +
+      describe_service_fault(data, p1, type_id),
+    )
   }
   let (request_header, p2) = match decode_request_header(data, p1) {
     Err(e) => return Err(e)

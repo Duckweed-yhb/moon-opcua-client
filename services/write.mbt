@@ -116,7 +116,11 @@ pub fn decode_write_response(
     Ok(value) => value
   }
   if type_id != @uabinary.numeric_node_id(0, 676L).unwrap() {
-    return Err("services: expected WriteResponse binary TypeId 676")
+    return Err(
+      "services: expected WriteResponse binary TypeId 676, got " +
+      describe_type_id(type_id) +
+      describe_service_fault(data, p1, type_id),
+    )
   }
   let (response_header, p2) = match decode_response_header(data, p1) {
     Err(e) => return Err(e)

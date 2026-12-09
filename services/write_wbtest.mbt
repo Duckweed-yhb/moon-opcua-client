@@ -46,7 +46,7 @@ test "WriteResponse rejects wrong service and unsupported diagnostics" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 673L).unwrap()),
       0,
     ),
-    Err("services: expected WriteResponse binary TypeId 676"),
+    Err("services: expected WriteResponse binary TypeId 676, got ns=0;i=673"),
   )
   let response : WriteResponse = {
     response_header: {

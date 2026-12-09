@@ -66,7 +66,7 @@ test "ReadResponse rejects wrong service and unsupported diagnostics" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 631L).unwrap()),
       0,
     ),
-    Err("services: expected ReadResponse binary TypeId 634"),
+    Err("services: expected ReadResponse binary TypeId 634, got ns=0;i=631"),
   )
   let response : ReadResponse = {
     response_header: {

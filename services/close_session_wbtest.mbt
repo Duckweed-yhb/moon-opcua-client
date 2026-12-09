@@ -42,6 +42,8 @@ test "CloseSession response rejects another service TypeId" {
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 470L).unwrap()),
       0,
     ),
-    Err("services: expected CloseSessionResponse binary TypeId 476"),
+    Err(
+      "services: expected CloseSessionResponse binary TypeId 476, got ns=0;i=470",
+    ),
   )
 }
