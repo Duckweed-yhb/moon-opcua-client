@@ -45,7 +45,7 @@ cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && 
 moon run examples/live_crosscheck --target native 127.0.0.1 4841
 ```
 
-Native 当前为 141/141，其余三个后端为 140/140。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 156/156，其余三个后端各为 155/155（2026-12-10 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`

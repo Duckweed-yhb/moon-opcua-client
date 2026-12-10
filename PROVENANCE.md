@@ -36,20 +36,27 @@ milestone.
   Part 4 service parameters.
 - The OPC UA Core baseline (Part 2/3/4/6 release versions and access date) and
   the conformance endpoint are recorded in [CONFORMANCE.md](CONFORMANCE.md) §2.
-- Controlled-server interoperability this round runs against asyncua 1.1.8,
-  `SecurityPolicy None`, endpoint `opc.tcp://127.0.0.1:4840`.
+- Controlled-server interoperability runs against three independent stacks:
+  asyncua 1.1.8 (`opc.tcp://127.0.0.1:4840`), node-opcua 2.191.0
+  (`opc.tcp://127.0.0.1:4841`) and open62541 v1.3.19 (`opc.tcp://127.0.0.1:4842`),
+  all with `SecurityPolicy None` and anonymous identity.
 - The socket-edge harness uses a local Python stub that only drives transport-layer
   close, half-frame truncation, and connect-deadline paths; it does not negotiate a
   security policy or reply OPN, so TLS/policy-failure modes are out of its scope.
 - Second independent implementation: [node-opcua](https://github.com/node-opcua/node-opcua)
   2.191.0 (npm) was installed and executed locally as an independent oracle stack;
   the MoonBit client ran Browse → Read → Write → Read-back → CloseSession against it
-  (`scripts/node-opcua/`, `node_modules/` is not committed). [open62541](https://github.com/open62541/open62541),
-  MPL-2.0, remains a later third-implementation option. Its reproducible setup is
-  ready under `docker/` and `scripts/open62541/` (pinned tag `v1.3.19`, endpoint
-  `opc.tcp://127.0.0.1:4842`, None policy, anonymous); it was not executed this
-  round because the build machine has neither docker, cmake, nor an MSVC `cl`, and
-  pip has no open62541 package. The setup is not interoperability evidence.
+  (`scripts/node-opcua/`, `node_modules/` is not committed). [open62541](https://github.com/open62541/open62541)
+  `v1.3.19`, MPL-2.0, is the third independent stack and **has been built from source
+  and run in public CI**: the `open62541 third-implementation cross-check` job builds
+  the amalgamation via `scripts/open62541/build_and_run.sh`, starts this repository's
+  own minimal oracle `scripts/open62541/demo_server.c` (endpoint
+  `opc.tcp://127.0.0.1:4842`, None policy, anonymous), and `examples/live_crosscheck`
+  passes the same assertions (first green run `48308550400` @ `e4fe801`, log uploaded
+  as artifact `open62541-crosscheck-log`). The Windows development machine has neither
+  docker, cmake, nor an MSVC `cl`, so it was **not built locally**; the evidence comes
+  from publicly reproducible CI. The `docker/` path uses open62541's bundled example
+  server whose node set does not match the assertions and remains unexecuted.
   Node v22.23.2 and npm 10.9.8 are available locally.
 - [Eclipse Milo](https://github.com/eclipse/milo), EPL-2.0, is a behavioral
   reference for client concepts. No Milo source code is copied or translated.

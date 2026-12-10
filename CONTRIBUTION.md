@@ -17,7 +17,7 @@
 3. **通知层语义**：序列号去重/陈旧/跳跃区间上报；队列按监控项分桶、桶满丢最旧（对应 `discardOldest`）；单次 Publish 通知数超上限整批拒绝，不静默丢跨项事件；`PublishResponse::matches_subscription` 校验归属，防串订阅。
 4. **传输层边界可复现**：本地桩 harness 覆盖连接 deadline、握手期对端关闭、半帧截断；明确声明桩不协商安全策略，TLS/策略失败模式不在覆盖内。
 5. **CI 覆盖**：`live-interop` job 串行跑八套链路（读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组），复用 127.0.0.1:4840 避开端口冲突；**已在 GitHub ubuntu runner 实跑通过**（2026-12-09 核实 run `48332788552` @ `d33f941`，17 个 step 全 success），2026-12-08 的本机等价复跑保留为历史对照。
-6. **第二独立实现交叉验证**：`scripts/node-opcua/` 起 node-opcua 2.191.0 服务器，`examples/live_crosscheck` 跑通 Browse/Read/Write/回读/CloseSession；与 asyncua 是两套完全独立的实现栈。
+6. **三套独立实现交叉验证**：`scripts/node-opcua/` 起 node-opcua 2.191.0 服务器，`examples/live_crosscheck` 跑通 Browse/Read/Write/回读/CloseSession；open62541 `v1.3.19` 在公开 CI 从源码构建后跑通同一组断言（端点 4842）。三套栈与 asyncua 彼此完全独立。
 7. **真实链路坏码**：`examples/live_badcode` + `run_read_write_badcode_harness.py` 复现 BadNodeIdUnknown（0x80340000）、BadUserAccessDenied（0x801F0000）、BadSubscriptionIdInvalid（0x80280000），坏码保留在结果中，会话在拒绝后可复用。
 8. **NodeId 令牌标识符**：解码并回显 Guid、ByteString 标识符，覆盖服务端会话令牌；null nonce/count 按空值容错。
 
@@ -26,7 +26,7 @@
 ```
 moon fmt --check                             # 无改动
 moon check --target all                      # native/js/wasm/wasm-gc 全通过
-moon test --target all                       # native 141/141，js/wasm/wasm-gc 各 140/140
+moon test --target all                       # native 156/156，js/wasm/wasm-gc 各 155/155
 python scripts/run_subscription_lifecycle_harness.py    # PASS
 python scripts/run_read_write_badcode_harness.py         # PASS
 ```
@@ -59,6 +59,6 @@ badcode harness: PASS (read=0x80340000, write=0x801F0000, delete=0x80280000)
 - **安全策略**：只跑 `SecurityPolicy None`；签名/加密通道、证书校验、用户名口令认证未实现，也未进入 CI。
 - **服务覆盖**：Browse/BrowseNext/Read/Write/Subscription 之外的服务（HistoryRead、Method Call、TranslateBrowsePaths 等）未做。
 - **订阅深度**：不支持多订阅并发隔离下的队列上限调优、不支持 Event 通知与 StatusChange 通知，只做 DataChange。
-- **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二实现 node-opcua 2.191.0 已本机交叉验证；open62541 可复现脚本已就绪（`docker/`、`scripts/open62541/`，tag `v1.3.19`，端口 4842），本机无 docker/cmake/MSVC `cl`，本轮未执行，不构成互操作证据，留待第三套实现交叉验证，详见 CONFORMANCE.md 附录。
+- **删除后语义**：只证明观察窗口内无通知，不证明服务端队列被清空；服务端（asyncua 1.1.8）行为为准。第二实现 node-opcua 2.191.0 已本机交叉验证；第三实现 open62541 `v1.3.19`（端口 4842）**已在公开 CI 从源码构建并跑通同一组断言**（run `48308550400` @ `e4fe801`，artifact `open62541-crosscheck-log`），开发机无 docker/cmake/MSVC `cl` 故本机未构建，`docker/` 备用路径节点集不匹配、仍未执行，详见 CONFORMANCE.md 附录。
 - **多块拆分与重组**：发送侧已支持把大 MSG 拆为 `C` 中间块 + `F` 终块；入站重组侧按序聚合跨块正文并校验序号连续、RequestId 一致。2026-12-08 本机真实链路双向验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读一致；响应方向 Read 2500 字节 String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）。出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块接收侧识别与部分缓冲清空仅单测覆盖，asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送，缺真实触发源。
 - **删除后首轮提前结束**：接收超时 1000 ms 是客户端侧设置，换成更短/更长的窗口结论会变，报告里按窗口口径陈述而非绝对结论。

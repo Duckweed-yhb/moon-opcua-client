@@ -22,6 +22,12 @@
   `CONFORMANCE.md`（§4.6 两行、附录新增 runner 实跑记录表）、`docs/ROADMAP.md`（该行由阻塞改判
   已完成）、`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md` 与
   `docs/evidence/2026-12-08-live-interop-local/README.md` 同步；本机复跑记录保留为历史对照。
+- 清掉三处与当前事实矛盾的残留表述（2026-12-10 复核）：`DELIVERY.md` 与 `CONTRIBUTION.md` 的
+  测试计数从 141/140 更新为本机复跑的 **native 156/156、js/wasm/wasm-gc 各 155/155**；
+  `CONTRIBUTION.md`「删除后语义」与 `PROVENANCE.md` 中 open62541「本轮未执行、不构成互操作证据、
+  留待第三套实现」的旧口径改为**已在公开 CI 从源码构建并跑通**（run `48308550400` @ `e4fe801`），
+  本机未构建与 `docker/` 备用路径未执行的事实保留；`PROVENANCE.md` 互操作段由只列 asyncua 一套
+  改为三套栈并列，`CONTRIBUTION.md` 亮点第 6 条同步为三套独立实现。
 
 ## [0.4.0] - 2026-12-09
 
