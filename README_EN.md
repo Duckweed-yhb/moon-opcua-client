@@ -11,16 +11,34 @@ focused service codecs without claiming complete OPC UA coverage.
 
 OPC UA is widely used for data access across PLCs, sensors, production equipment, and industrial software. The MoonBit ecosystem already has `oilleelssq-wq/moonua` for UA Binary data-model and codec primitives, but it did not provide the network client layer that owns connection, channel/session lifecycle, service calls, subscriptions, and recovery. This project fills that gap so MoonBit programs can browse nodes, collect values, write setpoints, and serve as the foundation of an edge collector or protocol gateway in a controlled network.
 
-The project is a reusable protocol library, not a one-device script or a wrapper around a Python/Node.js SDK. MoonBit owns the protocol behavior; `asyncua` and `node-opcua` are interoperability peers only.
+The project is a reusable protocol library, not a one-device script or a wrapper around an existing OPC UA SDK. MoonBit owns the protocol behavior; `asyncua`, `node-opcua`, and `open62541` are interoperability peers only.
 
-## Goal and conformance endpoint
+## Final conformance target
 
-This project targets a **bounded OPC UA Client/Server data-access client subset
-for controlled industrial data acquisition**, not a full OPC UA SDK. The
-specification baseline, conformance endpoint, capability matrix, resource
-limits, planned milestones, and permanent non-goals are fixed in
-[CONFORMANCE.md](CONFORMANCE.md); each limitation can be reviewed there as a
-stage gap, a future milestone, or an explicit exclusion.
+This project targets a **closed, bounded OPC UA Client/Server data-access client
+subset for controlled industrial data acquisition**. It does not claim to be a
+complete OPC UA SDK or CTT-certified product. The following is the final delivery
+boundary, not a temporary limitation:
+
+| Dimension | Final target |
+| --- | --- |
+| Specification baseline | OPC UA Part 2/3 1.05.06; Part 4/6 1.05.07 |
+| Transport and encoding | `opc.tcp`, UA-TCP, UA Binary |
+| Security and identity | `SecurityPolicy None`, `MessageSecurityMode None`, Anonymous only |
+| Service set | OpenSecureChannel; Create/Activate/CloseSession; Browse/BrowseNext; Read/Write; CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
+| Live networking target | Native |
+| Pure protocol-core targets | JavaScript, Wasm, Wasm-GC (no socket I/O) |
+
+**Permanent non-goals:** signed or encrypted channels, certificate-chain
+validation, username or X.509 identities, endpoint discovery, Variant
+arrays/matrices, services outside the set above, server-side support, PubSub,
+Companion Specifications, and CTT certification. Future work only completes
+fields, behavior, interoperability evidence, and reliability inside this final
+scope; it does not expand the protocol or security boundary.
+
+The complete capability matrix, limits, and evidence links are kept in
+[CONFORMANCE.md](CONFORMANCE.md), while [docs/ROADMAP.md](docs/ROADMAP.md)
+records implementation order. Both documents use the same endpoint.
 
 - **Native**: a real network client with a Native TCP FFI that can connect to a
   live OPC UA endpoint and complete handshake, session, browse, read/write, and
@@ -35,13 +53,20 @@ stage gap, a future milestone, or an explicit exclusion.
 moon add Duckweed/moon-opcua-client@0.4.0
 ```
 
-`0.4.0` was published to Mooncakes on 2026-12-09; verify with `moon view
-Duckweed/moon-opcua-client@0.4.0`. This release adds open62541 `v1.3.19` as a third
+`0.4.0` was published to Mooncakes on 2026-12-09; verify with `moon view Duckweed/moon-opcua-client@0.4.0`. This release adds open62541 `v1.3.19` as a third
 independent implementation for cross-checking, and fixes four real client defects
 that path exposed: ResponseHeader rejecting non-empty and null StringTables, a
 hardcoded zero RequestHeader timestamp causing `Bad_InvalidTimestamp`, and a
-hardcoded anonymous policyId causing `Bad_IdentityTokenInvalid`. “Implemented
-scope” below matches `0.4.0`.
+hardcoded anonymous policyId causing `Bad_IdentityTokenInvalid`. Changes on
+`main` after the release are documentation-only; protocol implementation and
+public APIs still match `0.4.0`.
+
+### Quick review entry points
+
+- Package: `moon add Duckweed/moon-opcua-client@0.4.0` and `moon view Duckweed/moon-opcua-client@0.4.0`
+- Automated tests: 156 Native; 155 each on JavaScript, Wasm, and Wasm-GC
+- Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
+- [Submission-head CI: all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48509106777)
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains

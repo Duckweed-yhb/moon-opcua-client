@@ -2,19 +2,30 @@
 
 简体中文 | [English](README_EN.md)
 
-`moon-opcua-client` 是使用 MoonBit 实现的 OPC UA 客户端核心库，目标是为工业设备、网关、仿真器和数据采集程序提供可复用的 UA-TCP 传输、SecureChannel/Session 状态机及常用服务调用能力。
+`moon-opcua-client` 是使用 MoonBit 实现的 OPC UA 客户端核心库，为本地及受控工业网络提供可复用的 UA-TCP 传输、SecureChannel/Session 状态机、数据访问、订阅和故障恢复能力。项目终态明确限定为 `SecurityPolicy None + MessageSecurityMode None + Anonymous`，不把生产安全接入作为目标。
 
 ## 解决什么真实问题
 
 OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据访问。MoonBit 生态已有 `oilleelssq-wq/moonua` 提供 UA Binary 数据模型与编解码原语，但此前缺少负责真实网络连接、通道与会话生命周期、服务调用、订阅和故障恢复的客户端。本项目补齐这一层，使 MoonBit 程序能够在受控工业网络中浏览节点、采集数据、写入设定值，并作为边缘采集器或协议网关的基础组件。
 
-本项目属于**工具库——通用协议库与可复用基础组件**。它不是针对某一台设备编写的脚本，也不是把 Python/Node.js OPC UA SDK 包一层；真实协议职责由 MoonBit 实现，`asyncua` 和 `node-opcua` 只作为互操作测试对端。
+本项目属于**工具库——通用协议库与可复用基础组件**。它不是针对某一台设备编写的脚本，也不是把现有 OPC UA SDK 包一层；真实协议职责由 MoonBit 实现，`asyncua`、`node-opcua` 和 `open62541` 只作为互操作测试对端。
 
-## 目标与符合性终点
+## 最终符合性目标（项目终态）
 
-本项目定位为**面向受控工业数据采集场景的 OPC UA Client/Server 数据访问客户端子集**，不是完整 OPC UA SDK。
-目标规范基线、符合性终点、能力矩阵、资源限制、后续里程碑与永久非目标统一固化在
-[CONFORMANCE.md](CONFORMANCE.md)，审核者可按该文件逐项判断每项限制属于阶段待办、后续里程碑还是明确排除项。
+本项目定位为**面向受控工业数据采集场景的、边界封闭的 OPC UA Client/Server 数据访问客户端子集**，不宣称完整 OPC UA SDK 或 CTT 认证。以下内容是最终交付边界，而非临时限制：
+
+| 维度 | 最终目标 |
+| --- | --- |
+| 规范基线 | OPC UA Part 2/3 1.05.06；Part 4/6 1.05.07 |
+| 传输与编码 | `opc.tcp`、UA-TCP、UA Binary |
+| 安全与身份 | 仅 `SecurityPolicy None`、`MessageSecurityMode None`、Anonymous |
+| 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext；Read/Write；CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
+| 真实网络目标 | Native |
+| 纯协议核心目标 | JavaScript、Wasm、Wasm-GC（不提供 socket I/O） |
+
+**永久非目标**：签名或加密通道、证书链校验、用户名或 X.509 身份、端点发现、Variant 数组/矩阵、上述集合之外的服务、服务器侧、PubSub、Companion Specification 与 CTT 认证。后续开发只补齐这一最终范围内的字段、行为、互操作证据和可靠性，不扩张协议或安全范围。
+
+完整能力矩阵、限制和证据入口统一记录在 [CONFORMANCE.md](CONFORMANCE.md)，开发顺序见 [docs/ROADMAP.md](docs/ROADMAP.md)；两份文档采用同一终点。
 
 - **Native**：真实网络客户端，含 Native TCP FFI，可连接真实 OPC UA 端点完成握手、会话、浏览、读写与订阅闭环。
 - **JavaScript / Wasm / Wasm-GC**：仅编译并验证纯协议核心（编解码、状态机、队列与策略），不提供 socket I/O，不能独立发起网络连接。
@@ -27,8 +38,14 @@ moon add Duckweed/moon-opcua-client@0.4.0
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.4.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view
-Duckweed/moon-opcua-client@0.4.0` 核对。本版接入 open62541 `v1.3.19` 作为第三套独立实现的交叉验证，并修复该路径暴露的四个真实缺陷：ResponseHeader 拒绝非空与 null StringTable、RequestHeader 时间戳写死 0 触发 `Bad_InvalidTimestamp`、匿名 policyId 写死触发 `Bad_IdentityTokenInvalid`；README 的“当前实现”与 `0.4.0` 一致。
+`0.4.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.4.0` 核对。本版接入 open62541 `v1.3.19` 作为第三套独立实现的交叉验证，并修复该路径暴露的四个真实缺陷：ResponseHeader 拒绝非空与 null StringTable、RequestHeader 时间戳写死 0 触发 `Bad_InvalidTimestamp`、匿名 policyId 写死触发 `Bad_IdentityTokenInvalid`。发布后的 `main` 仅增加文档，协议实现和公开 API 与 `0.4.0` 一致。
+
+### 快速验收入口
+
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.4.0`、`moon view Duckweed/moon-opcua-client@0.4.0`
+- 自动测试：Native 156 项；JavaScript、Wasm、Wasm-GC 各 155 项
+- 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
+- [当前申报版本 CI（五个作业全部通过）](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48509106777)
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
