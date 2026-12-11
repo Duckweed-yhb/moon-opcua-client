@@ -1,4 +1,4 @@
-# scripts/check-release.ps1 — 发布一致性检查（CI 里跑，本地也能手跑）。
+﻿# scripts/check-release.ps1 — 发布一致性检查（CI 里跑，本地也能手跑）。
 #
 # 起因：本仓有多处各自写着「当前版本」——moon.mod 的 version、CHANGELOG 的第一段
 # 正式版本标题、中英 README 的 `moon add ...@x.y.z`、DELIVERY.md 的安装命令与版本
@@ -38,7 +38,7 @@ foreach ($p in @($modPath, $clPath, $readmePath, $deliveryPath, $conformancePath
   if (-not (Test-Path -LiteralPath $p)) { throw ('missing file: ' + $p) }
 }
 
-$mod = Get-Content -LiteralPath $modPath -Raw
+$mod = Get-Content -LiteralPath $modPath -Raw -Encoding UTF8
 $nameMatch = [regex]::Match($mod, '(?m)^\s*name\s*=\s*"([^"]+)"')
 if (-not $nameMatch.Success) { throw 'moon.mod: no name field' }
 $moduleName = $nameMatch.Groups[1].Value
@@ -50,7 +50,7 @@ if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
   throw ('moon.mod: version is not x.y.z: ' + $version)
 }
 
-$cl = Get-Content -LiteralPath $clPath -Raw
+$cl = Get-Content -LiteralPath $clPath -Raw -Encoding UTF8
 $heads = @()
 foreach ($m in [regex]::Matches($cl, '(?m)^##\s+\[([0-9]+\.[0-9]+\.[0-9]+)\]')) {
   $heads += $m.Groups[1].Value
@@ -82,7 +82,7 @@ foreach ($doc in @(
     @{ path = $deliveryPath; name = 'DELIVERY.md' }
   )) {
   if (-not (Test-Path -LiteralPath $doc.path)) { continue }
-  $text = Get-Content -LiteralPath $doc.path -Raw
+  $text = Get-Content -LiteralPath $doc.path -Raw -Encoding UTF8
   $checked += $doc.name
 
   foreach ($m in [regex]::Matches($text, $modPattern)) {
@@ -100,7 +100,7 @@ foreach ($doc in @(
 }
 
 # DELIVERY.md 的版本声明句。
-$delivery = Get-Content -LiteralPath $deliveryPath -Raw
+$delivery = Get-Content -LiteralPath $deliveryPath -Raw -Encoding UTF8
 $dm = [regex]::Match($delivery, '仓库当前版本为\s*`([0-9]+\.[0-9]+\.[0-9]+)`')
 if (-not $dm.Success) {
   $problems += 'DELIVERY.md: no "仓库当前版本为 `x.y.z`" declaration'
@@ -111,7 +111,7 @@ if (-not $dm.Success) {
 
 # CONFORMANCE.md 的符合性基线版本。这一处最要紧：符合性终点声明的是哪个版本，
 # 决定了评审拿哪份能力矩阵去对照发布包。
-$conf = Get-Content -LiteralPath $conformancePath -Raw
+$conf = Get-Content -LiteralPath $conformancePath -Raw -Encoding UTF8
 $cm = [regex]::Match($conf, '当前版本（`([0-9]+\.[0-9]+\.[0-9]+)`）')
 if (-not $cm.Success) {
   $problems += 'CONFORMANCE.md: no "当前版本（`x.y.z`）" baseline declaration'
