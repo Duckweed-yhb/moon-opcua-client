@@ -61,7 +61,7 @@ moon add Duckweed/moon-opcua-client@0.4.0
 - Package: `moon add Duckweed/moon-opcua-client@0.4.0` and `moon view Duckweed/moon-opcua-client@0.4.0`
 - Automated tests: 159 Native; 158 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
-- [Submission-head CI: all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48509106777)
+- [`0.4.0` baseline CI: all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48509106777); the same workflow revalidates current `main` after push
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
