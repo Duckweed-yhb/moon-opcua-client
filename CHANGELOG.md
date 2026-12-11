@@ -101,6 +101,7 @@ BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与�
 
 ### 变更
 
+- CI：run `48774662326` @ `47cb104` 五个作业全 success（`protocol matrix` ubuntu/windows、`release metadata`、`open62541 third-implementation cross-check`、`live OPC UA …` 17 步），2026-12-11 经 GitHub API 核实。
 - 测试与实现分离：原先内联在 26 个实现文件里的 145 条 `test` 全部移入同包的白盒测试文件 `*_wbtest.mbt`，实现文件不再含测试块；只被测试调用的 13 个私有辅助函数（`test_chunk`、`test_sym_frame`、`browse_next_reference_wire`、`push_browse_string`、`connect_error`、`connect_timeout_error`、`fixture_reference`、`browse_response`、`browse_next_response`、`open_test_channel`、`make_liveness`、`fake_item`、`handles`）随之移入对应测试文件。断言与用例内容逐条保持不变。
 - `ResponseHeader` 新增 `string_table : Array[String]` 字段，编解码对称。构造该结构的调用方需补上此字段。
 - 服务响应的 TypeId 不匹配错误现在附带实际收到的 TypeId；若收到 ServiceFault（397），额外以十六进制报出 `service_result`，覆盖 CreateSession / ActivateSession / Browse / BrowseNext / CloseSession / OpenSecureChannel / Read / Write。相应有 6 条既有断言文案更新。
