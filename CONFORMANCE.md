@@ -226,7 +226,8 @@ run `48314408182` @ `15c9860`、run `48312027320` @ `bd109cf` 同样 success。
 
 | run | 提交 | live-interop job | 说明 |
 |---|---|---|---|
-| `48774662326` | `47cb104`（v0.5.0 发布提交） | success（17/17 step） | 五个作业均 success：`protocol matrix`（ubuntu/windows）、`release metadata`、`open62541 third-implementation cross-check`、`live OPC UA …`；2026-12-11 经 GitHub API 核实 conclusion=success |
+| `48775457973` | `74101e2`（`v0.5.0` 标签提交） | success（17/17 step） | 与上一行同一工作流，含 `release metadata` 作业，即 `scripts/check-release.ps1` 在该提交上实跑通过 |
+| `48774662326` | `47cb104`（0.5.0 功能提交） | success（17/17 step） | 五个作业均 success：`protocol matrix`（ubuntu/windows）、`release metadata`、`open62541 third-implementation cross-check`、`live OPC UA …`；2026-12-11 经 GitHub API 核实 conclusion=success |
 | `48332788552` | `d33f941` | success（17/17 step） | 八条链路 step 逐条 success：live_read、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活 |
 | `48314408182` | `15c9860` | success | 同上一组链路 |
 | `48312027320` | `bd109cf`（v0.4.0 发布提交） | success | 同上一组链路 |

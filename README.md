@@ -46,7 +46,7 @@ moon add Duckweed/moon-opcua-client@0.5.0
 - 安装与包信息：`moon add Duckweed/moon-opcua-client@0.5.0`、`moon view Duckweed/moon-opcua-client@0.5.0`
 - 自动测试：Native 183 项；JavaScript、Wasm、Wasm-GC 各 179 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
-- [0.5.0 提交的 CI（run 48774662326，五个作业全部通过，含 `live OPC UA …` 17 步）](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48774662326)；对应提交 `47cb104`；此前的 Variant 基线为 run 48734028198 @ `e61230f`（同样通过）
+- [0.5.0 标签提交的 CI（run 48775457973，五个作业全部通过）](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48775457973)；对应提交 `74101e2`（`v0.5.0`）；功能提交 `47cb104` 的 run [48774662326](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48774662326) 同样五个作业通过，含 `live OPC UA …` 17 步与 `release metadata`
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 

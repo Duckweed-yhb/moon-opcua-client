@@ -61,7 +61,7 @@ moon add Duckweed/moon-opcua-client@0.5.0
 - Package: `moon add Duckweed/moon-opcua-client@0.5.0` and `moon view Duckweed/moon-opcua-client@0.5.0`
 - Automated tests: 183 Native; 179 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
-- [CI for the 0.5.0 commit: run 48774662326, all five jobs passed including `live OPC UA …` with 17 steps](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48774662326), for commit `47cb104`; the earlier Variant baseline is run 48734028198 @ `e61230f`, which also passed
+- [CI for the 0.5.0 tag commit: run 48775457973, all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48775457973) for commit `74101e2` (`v0.5.0`); the feature commit `47cb104` passed run [48774662326](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48774662326) with the same five jobs, including `live OPC UA …` with 17 steps and `release metadata`
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
