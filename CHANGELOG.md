@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 补齐 OPC UA Variant 数据访问范围：支持 BuiltInType 0–22 标量、同质一维/空数组及带维度校验的
+  多维矩阵；拒绝嵌套或混合类型数组、非法维度和越界标量。四后端往返测试覆盖上述类型，受控
+  asyncua 服务器真实读取 Float[3] 与 Float[2,2]。当前实测为 Native 159/159，
+  JavaScript/Wasm/Wasm-GC 各 158/158。
+
 ### 文档
 
 - 符合性口径收敛为「最终范围 + 范围内加深 + 永久非目标」三分法，回应十二月黑客松初审第二次驳回
@@ -9,12 +16,15 @@
   - `CONFORMANCE.md` §3 改为**最终符合性目标（项目终态）**，明确服务集合是封闭列表、安全配置终态即
     `None` + 匿名，并补入通知载荷、资源限制与失败行为、认证测试三个维度；§4.1 收紧 Planned /
     Out of scope 定义，规定同一能力不得同时出现在 §8 与 §9。
-  - 端点发现（GetEndpoints / FindServers）与 Variant 数组/未列标量类型从「未开始」改判**永久非目标**，
-    与 §3 封闭范围一致；§8 后续里程碑只保留范围内加深项，并新增「证据补齐」条目。
+  - 端点发现（GetEndpoints / FindServers）保持永久非目标。Variant 数组与未列标量类型曾在
+    2026-12-09 被判为永久非目标；该判断已被 2026-12-11 的实际实现取代：当前终态纳入
+    BuiltInType 0–22、同质一维/空数组及多维矩阵，仅递归 Variant、嵌套数组和 BuiltInType 23–25
+    保持永久非目标。
   - `docs/ROADMAP.md` 增范围纪律说明，两行状态改判永久非目标；`README.md`、`README_EN.md`、
     `DELIVERY.md` 的边界段同步，DELIVERY 里已完成的 RequestHandle 关联与 open62541 交叉验证不再列为
     Planned。
-- 无代码与公开 API 改动，版本号不变（`0.4.0`）。
+- 当前 `main` 包含尚未发布的 Variant 类型、数组与矩阵 API；已发布版本仍为 `0.4.0`，下一版本发布前
+  不把这些新增能力描述为 `0.4.0` 已交付内容。
 - 关闭「`live-interop` 未在 GitHub runner 实跑」这一长期缺口记录：2026-12-09 核实该 job 已在
   ubuntu runner 实跑通过——run `48332788552` @ `d33f941` 全部 17 个 step success，八条链路
   （读写、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活）逐条
@@ -22,8 +32,9 @@
   `CONFORMANCE.md`（§4.6 两行、附录新增 runner 实跑记录表）、`docs/ROADMAP.md`（该行由阻塞改判
   已完成）、`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md` 与
   `docs/evidence/2026-12-08-live-interop-local/README.md` 同步；本机复跑记录保留为历史对照。
-- 清掉三处与当前事实矛盾的残留表述（2026-12-10 复核）：`DELIVERY.md` 与 `CONTRIBUTION.md` 的
-  测试计数从 141/140 更新为本机复跑的 **native 156/156、js/wasm/wasm-gc 各 155/155**；
+- 清掉三处与当日事实矛盾的残留表述（2026-12-10 历史快照）：`DELIVERY.md` 与 `CONTRIBUTION.md` 的
+  测试计数从 141/140 更新为当日本机复跑的 **native 156/156、js/wasm/wasm-gc 各 155/155**；
+  2026-12-11 Variant 扩展后的当前计数见本节“新增”；
   `CONTRIBUTION.md`「删除后语义」与 `PROVENANCE.md` 中 open62541「本轮未执行、不构成互操作证据、
   留待第三套实现」的旧口径改为**已在公开 CI 从源码构建并跑通**（run `48308550400` @ `e4fe801`），
   本机未构建与 `docker/` 备用路径未执行的事实保留；`PROVENANCE.md` 互操作段由只列 asyncua 一套

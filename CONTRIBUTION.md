@@ -20,13 +20,14 @@
 6. **三套独立实现交叉验证**：`scripts/node-opcua/` 起 node-opcua 2.191.0 服务器，`examples/live_crosscheck` 跑通 Browse/Read/Write/回读/CloseSession；open62541 `v1.3.19` 在公开 CI 从源码构建后跑通同一组断言（端点 4842）。三套栈与 asyncua 彼此完全独立。
 7. **真实链路坏码**：`examples/live_badcode` + `run_read_write_badcode_harness.py` 复现 BadNodeIdUnknown（0x80340000）、BadUserAccessDenied（0x801F0000）、BadSubscriptionIdInvalid（0x80280000），坏码保留在结果中，会话在拒绝后可复用。
 8. **NodeId 令牌标识符**：解码并回显 Guid、ByteString 标识符，覆盖服务端会话令牌；null nonce/count 按空值容错。
+9. **Variant 数据范围补齐**：BuiltInType 0–22 标量、同质一维/空数组和多维矩阵均可往返；混合类型、非法维度与越界值显式拒绝，受控 asyncua 节点真实读取 Float[3] 和 Float[2,2]。
 
 ## 验证命令与实测数字
 
 ```
 moon fmt --check                             # 无改动
 moon check --target all                      # native/js/wasm/wasm-gc 全通过
-moon test --target all                       # native 156/156，js/wasm/wasm-gc 各 155/155
+moon test --target all                       # native 159/159，js/wasm/wasm-gc 各 158/158
 python scripts/run_subscription_lifecycle_harness.py    # PASS
 python scripts/run_read_write_badcode_harness.py         # PASS
 ```
@@ -52,7 +53,7 @@ badcode harness: PASS (read=0x80340000, write=0x801F0000, delete=0x80280000)
 
 ## 自研与复用边界
 
-按源码行数（`_build`、`.mooncakes` 不计）：UA-TCP 878 + SecureChannel 438 + services 3961 + clientcore 2477 + transport 248 = 8002 行自研；`uabinary` 适配层 459 行，约占 5.4%。复用的只有 Variant / DataValue / StatusCode 编解码；NodeId 四种编码形式、帧头与分块、序号与安全头、全部服务结构、会话与连接状态机均为本地实现，详见 README「自研与复用的边界（答辩口径）」与 `PROVENANCE.md`。
+复用的只有 `oilleelssq-wq/moonua@0.3.0` 的 Variant / DataValue / StatusCode 编解码原语；NodeId 四种编码形式、帧头与分块、序号与安全头、全部服务结构、会话与连接状态机均为本地 MoonBit 实现。职责边界以源码目录和 `PROVENANCE.md` 为准，不使用会随测试拆分变化的历史行数作为归属证明。
 
 ## 未覆盖边界
 
