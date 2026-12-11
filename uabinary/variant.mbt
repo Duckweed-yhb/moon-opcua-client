@@ -181,26 +181,43 @@ pub fn decode_variant(
 }
 
 ///|
-/// A focused DataValue representation for Read responses.
+/// A focused DataValue representation for Read responses: the value, the
+/// status code, both timestamps, and their picosecond fractions. Every field
+/// is optional because each one has its own wire encoding bit.
 #derive(Eq, Debug)
 pub(all) struct DataValue {
   value : Variant?
   status_code : Int64?
+  /// Source timestamp in UA DateTime ticks (100 ns since 1601-01-01).
+  source_timestamp : Int64?
+  /// Server timestamp in UA DateTime ticks.
+  server_timestamp : Int64?
+  source_picoseconds : Int32?
+  server_picoseconds : Int32?
 }
 
 ///|
-/// Encode Value and StatusCode fields. Timestamp and picosecond fields are
-/// rejected by design until DateTime support is added.
+/// Encode Value, StatusCode, both timestamps, and their picosecond fractions.
+/// A picosecond fraction outside 0..9999, or one without its timestamp, is a
+/// caller precondition violation and aborts instead of being truncated.
 pub fn encode_data_value(value : DataValue) -> Array[Int32] {
+  match validate_data_value_picoseconds(value) {
+    Err(error) => abort(error)
+    Ok(_) => ()
+  }
   let upstream : @moonua.DataValue = {
     value: value.value.map(to_moonua_variant),
     status: value.status_code.map(code => {
       @moonua.StatusCode::new(code.to_uint())
     }),
-    source_timestamp: None,
-    server_timestamp: None,
-    source_picoseconds: None,
-    server_picoseconds: None,
+    source_timestamp: value.source_timestamp.map(ticks => {
+      @moonua.UaDateTime::from_ticks(ticks)
+    }),
+    server_timestamp: value.server_timestamp.map(ticks => {
+      @moonua.UaDateTime::from_ticks(ticks)
+    }),
+    source_picoseconds: value.source_picoseconds.map(ps => ps.to_uint16()),
+    server_picoseconds: value.server_picoseconds.map(ps => ps.to_uint16()),
   }
   let writer = @moonua.UaWriter::new()
   writer.write_data_value(upstream) catch {
@@ -210,9 +227,9 @@ pub fn encode_data_value(value : DataValue) -> Array[Int32] {
 }
 
 ///|
-/// Decode a DataValue containing Value and optional StatusCode. Timestamp and
-/// picosecond metadata are consumed by MoonUA to preserve the correct wire
-/// position; the focused public model does not expose them yet.
+/// Decode a DataValue, including both timestamps and their picosecond
+/// fractions. Every encoded field is returned to the caller; nothing is
+/// decoded only to advance the wire position.
 pub fn decode_data_value(
   data : Array[Int32],
   start : Int32,
@@ -237,7 +254,67 @@ pub fn decode_data_value(
     None => None
   }
   let status_code = decoded.status.map(status => status.raw().to_int64())
-  Ok(({ value, status_code, }, start + reader.position()))
+  Ok(
+    (
+      {
+        value,
+        status_code,
+        source_timestamp: decoded.source_timestamp.map(item => item.ticks),
+        server_timestamp: decoded.server_timestamp.map(item => item.ticks),
+        source_picoseconds: decoded.source_picoseconds.map(item => item.to_int()),
+        server_picoseconds: decoded.server_picoseconds.map(item => item.to_int()),
+      },
+      start + reader.position(),
+    ),
+  )
+}
+
+///|
+/// Build a DataValue carrying only a value and an optional StatusCode, which
+/// is the encoding most write paths need. All four timestamp fields stay unset
+/// so the wire mask matches.
+pub fn data_value(value : Variant?, status_code : Int64?) -> DataValue {
+  {
+    value,
+    status_code,
+    source_timestamp: None,
+    server_timestamp: None,
+    source_picoseconds: None,
+    server_picoseconds: None,
+  }
+}
+
+///|
+/// A picosecond fraction is only meaningful with its own timestamp and must
+/// stay in 0..9999 per Part 6.
+fn validate_data_value_picoseconds(value : DataValue) -> Result[Unit, String] {
+  match value.source_picoseconds {
+    Some(ps) => {
+      if ps < 0 || ps > 9999 {
+        return Err("uabinary: source picoseconds must be in 0..9999")
+      }
+      match value.source_timestamp {
+        None =>
+          return Err("uabinary: source picoseconds require a source timestamp")
+        Some(_) => ()
+      }
+    }
+    None => ()
+  }
+  match value.server_picoseconds {
+    Some(ps) => {
+      if ps < 0 || ps > 9999 {
+        return Err("uabinary: server picoseconds must be in 0..9999")
+      }
+      match value.server_timestamp {
+        None =>
+          return Err("uabinary: server picoseconds require a server timestamp")
+        Some(_) => ()
+      }
+    }
+    None => ()
+  }
+  Ok(())
 }
 
 ///|

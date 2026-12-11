@@ -134,10 +134,10 @@ fn run() -> Result[Unit, String] {
     Ok(value) => value
   }
   handle[0] = handle[0] + 1L
-  let write_payload : @uabinary.DataValue = {
-    value: Some(@uabinary.double_variant(99.9)),
-    status_code: None,
-  }
+  let write_payload : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(99.9)),
+    None,
+  )
   let write_request = @services.WriteRequest::new(write_header, [
     @services.write_value(pressure, write_payload),
   ]).unwrap()

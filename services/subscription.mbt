@@ -1,17 +1,19 @@
 ///|
-/// Subscription minimal closed loop: CreateSubscription, CreateMonitoredItems,
-/// Publish (DataChange notifications), and DeleteSubscriptions.
+/// Subscription closed loop: CreateSubscription, CreateMonitoredItems,
+/// Publish (DataChange, Event, and StatusChange notifications, with sequence
+/// acknowledgements), and DeleteSubscriptions.
 ///
 /// Binary TypeIds below are from OPC UA Part 5 ObjectIds (asyncua
-/// `ua/object_ids.py`):
+/// `ua/object_ids.py`, node-opcua `opcua_node_ids`):
 ///   CreateSubscriptionRequest 787 / Response 790
 ///   CreateMonitoredItemsRequest 751 / Response 754
 ///   PublishRequest 826 / Response 829
 ///   DeleteSubscriptionsRequest 847 / Response 850
-///   DataChangeNotification 809
-///
-/// DiagnosticInfo arrays are rejected when non-empty, matching the rest of
-/// this focused client milestone.
+/// NotificationData bodies carry the DefaultBinary encoding ids, not the data
+/// type ids: DataChangeNotification 811, StatusChangeNotification 820,
+/// EventNotificationList 916. DiagnosticInfo entries are decoded and exposed on
+/// the Read, Publish, and DataChange paths; the remaining services still reject
+/// a non-empty diagnostic array explicitly (see CONFORMANCE.md §8).
 
 ///|
 /// One monitored item requested by CreateMonitoredItems.
@@ -101,11 +103,12 @@ pub(all) struct MonitoredItemNotification {
 }
 
 ///|
-/// Decoded DataChangeNotification (NotificationData TypeId 809).
+/// Decoded DataChangeNotification (NotificationData TypeId 811).
 #derive(Eq, Debug)
 pub(all) struct DataChangeNotification {
   sequence_number : Int64
   items : Array[MonitoredItemNotification]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -117,8 +120,13 @@ pub(all) struct PublishResponse {
   subscription_id : Int64
   available_sequence_numbers : Array[Int64]
   more_notifications : Bool
+  /// Ordered per-body view of everything this response carried.
+  notifications : Array[SubscriptionNotification]
+  /// Aggregated DataChange view: the response sequence number plus the
+  /// monitored-item notifications of every DataChange body in order.
   notification : DataChangeNotification
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -497,25 +505,44 @@ pub fn decode_publish_response(
     Ok(value) => value
   }
   position = p7
-  let items : Array[MonitoredItemNotification] = []
+  let notifications : Array[SubscriptionNotification] = []
   for _ in 0..<notification_count {
-    let (body_start, body_end, next) = match
-      read_extension_body(data, position) {
+    let (body_type, body_start, body_end, next) = match
+      read_extension_object(data, position) {
       Err(e) => return Err(e)
       Ok(value) => value
     }
-    let change = match decode_data_change_body(data, body_start, body_end) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    for item in change.items {
-      items.push(item)
+    if body_type == data_change_notification_body_id() {
+      let change = match decode_data_change_body(data, body_start, body_end) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      notifications.push(SubscriptionNotification::DataChange(change))
+    } else if body_type == event_notification_list_body_id() {
+      let events = match
+        decode_event_notification_list_body(data, body_start, body_end) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      notifications.push(SubscriptionNotification::Events(events))
+    } else if body_type == status_change_notification_body_id() {
+      let change = match decode_status_change_body(data, body_start, body_end) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      notifications.push(SubscriptionNotification::StatusChange(change))
+    } else {
+      return Err(
+        "services: unsupported NotificationData type " +
+        describe_type_id(body_type),
+      )
     }
     position = next
   }
   let notification : DataChangeNotification = {
     sequence_number: message_sequence,
-    items,
+    items: aggregated_data_change_items(notifications),
+    diagnostics: [],
   }
   let (result_count, p8) = match
     read_sub_array_length(data, position, "Publish results") {
@@ -537,9 +564,12 @@ pub fn decode_publish_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: PublishResponse DiagnosticInfo is not implemented")
+  let diagnostics = match
+    decode_diagnostic_info_array(data, end, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
+  let (diagnostics, diagnostic_end) = diagnostics
   Ok(
     (
       {
@@ -547,10 +577,12 @@ pub fn decode_publish_response(
         subscription_id,
         available_sequence_numbers,
         more_notifications,
+        notifications,
         notification,
         results,
+        diagnostics,
       },
-      end,
+      diagnostic_end,
     ),
   )
 }
@@ -662,7 +694,9 @@ pub fn encode_create_monitored_items_response(
 }
 
 ///|
-/// Encode TypeId 829 and a PublishResponse with one DataChange notification.
+/// Encode TypeId 829 and a PublishResponse. Bodies come from `notifications`
+/// when it is non-empty, otherwise from the aggregated `notification`; that
+/// keeps a DataChange-only fixture working.
 pub fn encode_publish_response(value : PublishResponse) -> Array[Int32] {
   let out = @uabinary.encode_node_id(
     @uabinary.numeric_node_id(0, 829L).unwrap(),
@@ -679,27 +713,102 @@ pub fn encode_publish_response(value : PublishResponse) -> Array[Int32] {
   for _ in 0..<8 {
     out.push(0x00)
   }
-  push_sub_u32(out, 1L) // one NotificationData ExtensionObject
-  // DataChangeNotification body.
-  let body : Array[Int32] = []
-  push_sub_u32(body, value.notification.items.length().to_int64())
-  for item in value.notification.items {
-    push_sub_u32(body, item.client_handle)
-    body.append(@uabinary.encode_data_value(item.value))
+  let bodies = publish_fixture_bodies(value)
+  push_sub_u32(out, bodies.length().to_int64())
+  for body_info in bodies {
+    let (body_type, body) = body_info
+    out.append(@uabinary.encode_node_id(body_type))
+    out.push(0x01) // ExtensionObject: binary body present
+    push_sub_u32(out, body.length().to_int64())
+    out.append(body)
   }
-  push_sub_u32(body, 0L) // DataChange DiagnosticInfos[]
-  out.append(
-    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 809L).unwrap()),
-  )
-  out.push(0x01) // ExtensionObject: binary body present
-  push_sub_u32(out, body.length().to_int64())
-  out.append(body)
   push_sub_u32(out, value.results.length().to_int64())
   for status in value.results {
     push_sub_u32(out, status)
   }
-  push_sub_u32(out, 0L) // DiagnosticInfos[]
+  push_sub_u32(out, value.diagnostics.length().to_int64())
+  for diagnostic in value.diagnostics {
+    out.append(@uabinary.encode_diagnostic_info(diagnostic))
+  }
   out
+}
+
+///|
+/// The NotificationData bodies a PublishResponse fixture should encode, each
+/// as (body TypeId, body bytes).
+fn publish_fixture_bodies(
+  value : PublishResponse,
+) -> Array[(@uabinary.NodeId, Array[Int32])] {
+  let bodies : Array[(@uabinary.NodeId, Array[Int32])] = []
+  for notification in value.notifications {
+    match notification {
+      DataChange(change) =>
+        bodies.push(
+          (data_change_notification_body_id(), push_data_change_body(change)),
+        )
+      Events(list) =>
+        bodies.push(
+          (event_notification_list_body_id(), push_event_list_body(list)),
+        )
+      StatusChange(change) =>
+        bodies.push(
+          (
+            status_change_notification_body_id(),
+            push_status_change_body(change),
+          ),
+        )
+    }
+  }
+  if bodies.length() == 0 && value.notification.items.length() > 0 {
+    bodies.push(
+      (
+        data_change_notification_body_id(),
+        push_data_change_body(value.notification),
+      ),
+    )
+  }
+  bodies
+}
+
+///|
+fn push_data_change_body(change : DataChangeNotification) -> Array[Int32] {
+  let body : Array[Int32] = []
+  push_sub_u32(body, change.items.length().to_int64())
+  for item in change.items {
+    push_sub_u32(body, item.client_handle)
+    body.append(@uabinary.encode_data_value(item.value))
+  }
+  push_sub_u32(body, change.diagnostics.length().to_int64())
+  for diagnostic in change.diagnostics {
+    body.append(@uabinary.encode_diagnostic_info(diagnostic))
+  }
+  body
+}
+
+///|
+fn push_event_list_body(list : EventNotificationList) -> Array[Int32] {
+  let body : Array[Int32] = []
+  push_sub_u32(body, list.events.length().to_int64())
+  for event in list.events {
+    push_sub_u32(body, event.client_handle)
+    push_sub_u32(body, event.event_fields.length().to_int64())
+    for field in event.event_fields {
+      body.append(@uabinary.encode_variant(field))
+    }
+  }
+  push_sub_u32(body, list.diagnostics.length().to_int64())
+  for diagnostic in list.diagnostics {
+    body.append(@uabinary.encode_diagnostic_info(diagnostic))
+  }
+  body
+}
+
+///|
+fn push_status_change_body(change : StatusChangeNotification) -> Array[Int32] {
+  let body : Array[Int32] = []
+  push_sub_u32(body, change.status)
+  body.append(@uabinary.encode_diagnostic_info(change.diagnostic))
+  body
 }
 
 ///|
@@ -758,13 +867,16 @@ fn decode_data_change_body(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: DataChange DiagnosticInfo is not implemented")
+  let diagnostics = match
+    decode_diagnostic_info_array(data, after, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  if after != body_end {
+  let (diagnostics, end) = diagnostics
+  if end != body_end {
     return Err("services: trailing bytes in DataChangeNotification body")
   }
-  Ok({ sequence_number: 0L, items, })
+  Ok({ sequence_number: 0L, items, diagnostics, })
 }
 
 ///|
@@ -922,3 +1034,260 @@ fn read_sub_array_length_at(
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+///|
+/// One event notification: the client handle it belongs to plus the field
+/// values in select-clause order. The raw Variants are kept so no
+/// select-clause interpretation is lost.
+#derive(Eq, Debug)
+pub(all) struct EventNotification {
+  client_handle : Int64
+  event_fields : Array[@uabinary.Variant]
+}
+
+///|
+/// Decoded EventNotificationList (NotificationData TypeId 916).
+#derive(Eq, Debug)
+pub(all) struct EventNotificationList {
+  events : Array[EventNotification]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
+}
+
+///|
+/// Decoded StatusChangeNotification (NotificationData TypeId 820). This body
+/// carries one DiagnosticInfo, not an array.
+#derive(Eq, Debug)
+pub(all) struct StatusChangeNotification {
+  status : Int64
+  diagnostic : @uabinary.DiagnosticInfo
+}
+
+///|
+/// One decoded NotificationData body, in the order the server sent it. A single
+/// Publish response may carry several bodies, so this ordered list is the
+/// authoritative view; `PublishResponse::notification` keeps the aggregated
+/// DataChange view for callers that only read value changes.
+#derive(Eq, Debug)
+pub(all) enum SubscriptionNotification {
+  DataChange(DataChangeNotification)
+  Events(EventNotificationList)
+  StatusChange(StatusChangeNotification)
+}
+
+///|
+/// The sequence number of this Publish response's NotificationMessage, which is
+/// the number a Publish acknowledgement refers to.
+pub fn PublishResponse::sequence_number(self : PublishResponse) -> Int64 {
+  self.notification.sequence_number
+}
+
+///|
+/// Every event of this response, flattened in body order.
+pub fn PublishResponse::events(
+  self : PublishResponse,
+) -> Array[EventNotification] {
+  let out : Array[EventNotification] = []
+  for notification in self.notifications {
+    match notification {
+      Events(list) =>
+        for event in list.events {
+          out.push(event)
+        }
+      _ => ()
+    }
+  }
+  out
+}
+
+///|
+/// The first StatusChange body of this response, if it carried one.
+pub fn PublishResponse::status_change(
+  self : PublishResponse,
+) -> StatusChangeNotification? {
+  for notification in self.notifications {
+    match notification {
+      StatusChange(change) => return Some(change)
+      _ => ()
+    }
+  }
+  None
+}
+
+///|
+/// Upper bound on decoded DiagnosticInfo entries in one subscription response,
+/// so a hostile response cannot drive unbounded decoding work.
+const MAX_SUBSCRIPTION_DIAGNOSTICS : Int32 = 4096
+
+///|
+/// DefaultBinary encoding id of DataChangeNotification.
+fn data_change_notification_body_id() -> @uabinary.NodeId {
+  @uabinary.numeric_node_id(0, 811L).unwrap()
+}
+
+///|
+/// DefaultBinary encoding id of EventNotificationList.
+fn event_notification_list_body_id() -> @uabinary.NodeId {
+  @uabinary.numeric_node_id(0, 916L).unwrap()
+}
+
+///|
+/// DefaultBinary encoding id of StatusChangeNotification.
+fn status_change_notification_body_id() -> @uabinary.NodeId {
+  @uabinary.numeric_node_id(0, 820L).unwrap()
+}
+
+///|
+/// Flatten the monitored-item notifications of every DataChange body, keeping
+/// body order, for the aggregated `PublishResponse::notification` view.
+fn aggregated_data_change_items(
+  notifications : Array[SubscriptionNotification],
+) -> Array[MonitoredItemNotification] {
+  let items : Array[MonitoredItemNotification] = []
+  for entry in notifications {
+    match entry {
+      DataChange(change) =>
+        for item in change.items {
+          items.push(item)
+        }
+      _ => ()
+    }
+  }
+  items
+}
+
+///|
+/// Decode `count` DiagnosticInfo entries starting at `start`.
+fn decode_diagnostic_info_array(
+  data : Array[Int32],
+  start : Int32,
+  count : Int32,
+) -> Result[(Array[@uabinary.DiagnosticInfo], Int32), String] {
+  if count > MAX_SUBSCRIPTION_DIAGNOSTICS {
+    return Err("services: diagnostic array exceeds the decode cap")
+  }
+  let mut position = start
+  let diagnostics : Array[@uabinary.DiagnosticInfo] = []
+  for _ in 0..<count {
+    let (diagnostic, next) = match
+      @uabinary.decode_diagnostic_info(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    diagnostics.push(diagnostic)
+    position = next
+  }
+  Ok((diagnostics, position))
+}
+
+///|
+/// Read an ExtensionObject and return its body TypeId, body slice boundaries,
+/// and the position after it. The TypeId is what tells the NotificationData
+/// kinds apart, so it must not be discarded.
+fn read_extension_object(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(@uabinary.NodeId, Int32, Int32, Int32), String] {
+  let (type_id, after_type) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if after_type >= data.length() {
+    return Err("services: truncated ExtensionObject encoding byte")
+  }
+  let encoding = data[after_type]
+  let position = after_type + 1
+  if (encoding & 0x01) == 0 {
+    return Ok((type_id, position, position, position))
+  }
+  let (length, after_length) = match read_sub_u32(data, position) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if length < 0L {
+    return Err("services: negative ExtensionObject body length")
+  }
+  let body_start = after_length
+  let body_end = body_start + length.to_int()
+  if body_end > data.length() {
+    return Err("services: truncated ExtensionObject body")
+  }
+  Ok((type_id, body_start, body_end, body_end))
+}
+
+///|
+/// Decode one EventNotificationList body: EventNotification[] then
+/// DiagnosticInfo[]. Each EventNotification is ClientHandle + EventFields[].
+fn decode_event_notification_list_body(
+  data : Array[Int32],
+  body_start : Int32,
+  body_end : Int32,
+) -> Result[EventNotificationList, String] {
+  let (event_count, first_event) = match
+    read_sub_array_length_at(data, body_start, body_end, "EventNotifications") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = first_event
+  let events : Array[EventNotification] = []
+  for _ in 0..<event_count {
+    let (client_handle, next) = match read_sub_u32(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (field_count, first_field) = match
+      read_sub_array_length_at(data, next, body_end, "EventFields") {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let mut field_position = first_field
+    let event_fields : Array[@uabinary.Variant] = []
+    for _ in 0..<field_count {
+      let (field, after) = match
+        @uabinary.decode_variant(data, field_position) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      event_fields.push(field)
+      field_position = after
+    }
+    events.push({ client_handle, event_fields, })
+    position = field_position
+  }
+  let (diagnostic_count, after_codes) = match
+    read_sub_array_length_at(data, position, body_end, "Event diagnostics") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let diagnostics = match
+    decode_diagnostic_info_array(data, after_codes, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (diagnostics, end) = diagnostics
+  if end != body_end {
+    return Err("services: trailing bytes in EventNotificationList body")
+  }
+  Ok({ events, diagnostics, })
+}
+
+///|
+/// Decode one StatusChangeNotification body: StatusCode then one
+/// DiagnosticInfo.
+fn decode_status_change_body(
+  data : Array[Int32],
+  body_start : Int32,
+  body_end : Int32,
+) -> Result[StatusChangeNotification, String] {
+  let (status, next) = match read_sub_u32(data, body_start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (diagnostic, end) = match @uabinary.decode_diagnostic_info(data, next) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if end != body_end {
+    return Err("services: trailing bytes in StatusChangeNotification body")
+  }
+  Ok({ status, diagnostic, })
+}

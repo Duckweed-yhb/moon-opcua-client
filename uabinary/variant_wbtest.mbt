@@ -100,13 +100,37 @@ test "Variant arrays reject mixed values and invalid matrix dimensions" {
 
 ///|
 test "DataValue preserves value and bad status code" {
-  let value : DataValue = {
-    value: Some(Variant::Double(12.75)),
-    status_code: Some(0x8034_0000L),
-  }
+  let value : DataValue = data_value(
+    Some(Variant::Double(12.75)),
+    Some(0x8034_0000L),
+  )
   let encoded = encode_data_value(value)
   assert_eq(encoded[0], 0x03)
   assert_eq(decode_data_value(encoded, 0), Ok((value, encoded.length())))
+}
+
+///|
+test "DataValue timestamps and picosecond fractions roundtrip" {
+  let value : DataValue = {
+    value: Some(Variant::Double(23.5)),
+    status_code: Some(0L),
+    source_timestamp: Some(133_801_632_000_000_000L),
+    server_timestamp: Some(133_801_632_000_100_000L),
+    source_picoseconds: Some(9999),
+    server_picoseconds: Some(1),
+  }
+  let encoded = encode_data_value(value)
+  assert_eq(encoded[0], 0x3F)
+  assert_eq(decode_data_value(encoded, 0), Ok((value, encoded.length())))
+}
+
+///|
+test "DataValue rejects a picosecond fraction without its timestamp" {
+  // Mask 0x10 sets SourcePicoseconds only, which Part 6 forbids.
+  assert_eq(
+    decode_data_value([0x10, 0x01, 0x00], 0),
+    Err("uabinary: malformed DataValue"),
+  )
 }
 
 ///|

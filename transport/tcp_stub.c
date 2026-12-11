@@ -279,6 +279,94 @@ void opcua_tcp_close(int64_t fd) {
 #endif
 }
 
+/* ------------------------------------------------------------------------- *
+ * Test-only loopback helpers.
+ *
+ * transport_wbtest.mbt needs a real listening socket so the socket-level
+ * failure paths (receive timeout, peer close, half-frame truncation) are
+ * exercised against the operating system rather than a scripting harness.
+ * Nothing in the client library calls these.
+ * ------------------------------------------------------------------------- */
+
+/* Bind and listen on 127.0.0.1 with an ephemeral port; the chosen port is
+ * written back through port_io. Returns the listener fd, or -1. */
+int64_t opcua_test_listen(int32_t *port_io) {
+  if (opcua_net_init() != 1) return -1;
+#ifdef _WIN32
+  SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (listener == INVALID_SOCKET) return -1;
+  struct sockaddr_in address;
+  memset(&address, 0, sizeof(address));
+  address.sin_family = AF_INET;
+  address.sin_port = 0;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (bind(listener, (struct sockaddr *)&address, (int)sizeof(address)) != 0) {
+    closesocket(listener);
+    return -1;
+  }
+  if (listen(listener, 4) != 0) {
+    closesocket(listener);
+    return -1;
+  }
+  int length = (int)sizeof(address);
+  if (getsockname(listener, (struct sockaddr *)&address, &length) != 0) {
+    closesocket(listener);
+    return -1;
+  }
+  *port_io = (int32_t)ntohs(address.sin_port);
+  return (int64_t)listener;
+#else
+  int listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (listener < 0) return -1;
+  struct sockaddr_in address;
+  memset(&address, 0, sizeof(address));
+  address.sin_family = AF_INET;
+  address.sin_port = 0;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (bind(listener, (struct sockaddr *)&address, sizeof(address)) != 0) {
+    close(listener);
+    return -1;
+  }
+  if (listen(listener, 4) != 0) {
+    close(listener);
+    return -1;
+  }
+  socklen_t length = (socklen_t)sizeof(address);
+  if (getsockname(listener, (struct sockaddr *)&address, &length) != 0) {
+    close(listener);
+    return -1;
+  }
+  *port_io = (int32_t)ntohs(address.sin_port);
+  return (int64_t)listener;
+#endif
+}
+
+/* Accept one pending loopback connection, waiting at most timeout_ms. Returns
+ * the connection fd, or -1. */
+int64_t opcua_test_accept(int64_t listener_fd, int32_t timeout_ms) {
+#ifdef _WIN32
+  fd_set read_set;
+  FD_ZERO(&read_set);
+  FD_SET((SOCKET)listener_fd, &read_set);
+  struct timeval tv;
+  tv.tv_sec = timeout_ms / 1000;
+  tv.tv_usec = (timeout_ms % 1000) * 1000;
+  if (select(0, &read_set, NULL, NULL, &tv) <= 0) return -1;
+  SOCKET connection = accept((SOCKET)listener_fd, NULL, NULL);
+  if (connection == INVALID_SOCKET) return -1;
+  return (int64_t)connection;
+#else
+  struct pollfd poll_fd;
+  poll_fd.fd = (int)listener_fd;
+  poll_fd.events = POLLIN;
+  poll_fd.revents = 0;
+  if (poll(&poll_fd, 1, timeout_ms) <= 0) return -1;
+  int connection = accept((int)listener_fd, NULL, NULL);
+  if (connection < 0) return -1;
+  return (int64_t)connection;
+#endif
+}
+
 /* Apply a per-socket receive timeout in milliseconds. A non-positive value
  * restores the default 10 s wait. Returns 0 on success, -1 on failure. */
 int32_t opcua_tcp_set_recv_timeout(int64_t fd, int32_t timeout_ms) {

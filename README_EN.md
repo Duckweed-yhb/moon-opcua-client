@@ -26,7 +26,7 @@ boundary, not a temporary limitation:
 | Transport and encoding | `opc.tcp`, UA-TCP, UA Binary |
 | Security and identity | `SecurityPolicy None`, `MessageSecurityMode None`, Anonymous only |
 | Service set | OpenSecureChannel; Create/Activate/CloseSession; Browse/BrowseNext; Read/Write; CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| Data-access values | OPC UA BuiltInType 0–22 scalars; homogeneous one-dimensional and empty arrays; validated multidimensional matrices |
+| Data-access values | OPC UA BuiltInType 0–22 scalars; homogeneous one-dimensional arrays (including explicitly typed empty arrays); validated multidimensional matrices |
 | Live networking target | Native |
 | Pure protocol-core targets | JavaScript, Wasm, Wasm-GC (no socket I/O) |
 
@@ -51,17 +51,17 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.4.0
+moon add Duckweed/moon-opcua-client@0.5.0
 ```
 
-`0.4.0` was published to Mooncakes on 2026-12-09; verify it with `moon view Duckweed/moon-opcua-client@0.4.0`. Current `main` extends that release with OPC UA BuiltInType 0–22, Variant arrays, and matrices. The controlled-server path reads a real Float array and 2x2 Float matrix; these additions will be included in the next release.
+`0.5.0` was published to Mooncakes on 2026-12-11; verify it with `moon view Duckweed/moon-opcua-client@0.5.0`. It carries OPC UA BuiltInType 0–22 scalars, homogeneous one-dimensional arrays (including explicitly typed empty arrays), validated multidimensional matrices, Read response source/server timestamps with the diagnostic array, Event/StatusChange notification decoding, and Publish sequence acknowledgements. The controlled-server path reads a real Float array and 2x2 Float matrix and reads back a source timestamp it wrote.
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.4.0` and `moon view Duckweed/moon-opcua-client@0.4.0`
-- Automated tests: 159 Native; 158 each on JavaScript, Wasm, and Wasm-GC
+- Package: `moon add Duckweed/moon-opcua-client@0.5.0` and `moon view Duckweed/moon-opcua-client@0.5.0`
+- Automated tests: 183 Native; 179 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
-- [Variant-extension baseline CI: run 48734028198, all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48734028198), for commit `e61230f`; the same workflow revalidates later pushes
+- [Variant-extension and Read-metadata baseline CI: run 48734028198, all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48734028198), for commit `e61230f`; the same workflow revalidates every later push, including the 0.5.0 commit
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
@@ -121,24 +121,25 @@ bad code preserved in the result array.
 - bounded UA-TCP framing and Secure Conversation chunk reassembly;
 - HEL/ACK/ERR plus OPN/MSG/CLO message handling;
 - independent SequenceNumber and RequestId correlation;
-- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant and DataValue codecs with local validation for BuiltInType 0–22 scalars, homogeneous arrays, and matrices;
+- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant codecs with local validation for BuiltInType 0–22 scalars, homogeneous one-dimensional arrays (including explicitly typed empty arrays), and validated multidimensional matrices; DataValue exposes the value, StatusCode, source/server timestamps and picosecond fractions; DiagnosticInfo decodes all seven fields with an 8-level nesting cap;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
 - BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;
 - WriteRequest (TypeId 673) / WriteResponse (TypeId 676) codecs, with `WriteRequest::pair_response` checking result count and pairing per-node StatusCodes to the original write items;
-- cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId;
+- cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId, with source/server timestamps and picoseconds on every result and a decoded diagnostic array on the response (4096 entries per response cap);
 - connection-stage non-blocking connect with deadline mapped to a distinct error; transport-independent backoff reconnect policy (max attempts, exponential backoff, cancellable) that rebuilds the SecureChannel and Session after reconnect;
-- CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), Publish (826/829) DataChange notification decoding, and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, and bad StatusCodes are preserved verbatim;
+- CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), all three Publish notification bodies — DataChange (811), EventNotificationList (916), StatusChangeNotification (820) — and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, bad StatusCodes are preserved verbatim, and an unknown NotificationData type is rejected explicitly;
 - notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks;
+- acknowledgement ledger: `AcknowledgementLedger` keeps unconfirmed sequence numbers, carries them on the next Publish, resends them after a reconnect, and never hands a server-confirmed number to the caller again; when a server returns no per-acknowledgement result the entry stays pending instead of being reported as confirmed;
 - KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
 - bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
 - Publish timeout disposition policy: `Requeue` moves the pending request with its original body and ownership tag into an ordered bounded requeue queue that the host replays in order after reconnect; `FailBack` drops it and returns an explicit failure to the caller. The registry rejects negative, duplicate, and unknown request handles; when the requeue queue is full the entry falls back and returns a capacity error. The core preserves order, body, and ownership tag only; new handle allocation, request-header rebuild, re-encoding, and deadline re-arming belong to the host; the `live_requeue` example wires that host-side replay onto the real reconnect path: after draining the queue it assigns a fresh RequestHandle, rebuilds the header, re-encodes the old body, re-arms the deadline, and attributes the response through `entry_tag` on the new handle;
 - The Session lifecycle records the expected `RequestHandle` for CreateSession, ActivateSession, and CloseSession, and fails explicitly on a mismatched or late response. The legacy `begin_create()` remains compatible; strict correlation uses `begin_create_with_handle(handle)`;
-- socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout;
+- socket edge cases driven by a local stub: mid-handshake peer close, half-frame truncation, and a non-routable connect-deadline timeout; plus socket-level unit tests on a real loopback that cover receive timeout, peer close, and half-frame truncation without the stub;
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 159 Native tests and 158 tests on each JS, Wasm, and Wasm-GC backend;
+- 183 Native tests and 179 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-11, zero failures);
 - Ubuntu/Windows CI; the `live-interop` job runs eight serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48332788552](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48332788552) (commit `d33f941`, verified 2026-12-09) reports all 17 steps successful, with each of the eight chain steps passing; runs `48314408182` and `48312027320` passed the same job earlier.
 
 ### Known boundary (caller precondition violation)
@@ -153,10 +154,11 @@ rejected explicitly by the decoders.
 The project's **final protocol scope** is fixed in [CONFORMANCE.md](CONFORMANCE.md) §3: the
 service set is a closed list, and the security configuration is permanently `SecurityPolicy None`
 + `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
-services or security policies. Planned milestones **inside** that scope (read timestamp/diagnostic
-exposure, Event/StatusChange notifications and acknowledgement closure, plus evidence gaps for
-Renew, out-of-order sequence numbers, FailBack and the bucketed queue) are listed in
-[CONFORMANCE.md](CONFORMANCE.md) §8. The open62541 third-implementation
+services or security policies. Planned milestones **inside** that scope (real-link evidence for
+Event/StatusChange and for the acknowledgement interval, plus evidence gaps for Renew, out-of-order
+sequences, replay, FailBack and the bucketed queue) are listed in
+[CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish acknowledgement send landed in
+0.5.0; only the acknowledgement interval still rests on unit tests alone. The open62541 third-implementation
 cross-check is **done**: CI builds `v1.3.19` from source and runs the same
 assertions; see `scripts/open62541/README.md`. The `docker/` path uses the
 bundled example server, whose node set does not match the assertions, and
@@ -237,7 +239,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 159/159; JS, Wasm and Wasm-GC each run 158/158.
+Native currently runs 183/183; JS, Wasm and Wasm-GC each run 179/179.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license

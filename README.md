@@ -20,7 +20,7 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 | 传输与编码 | `opc.tcp`、UA-TCP、UA Binary |
 | 安全与身份 | 仅 `SecurityPolicy None`、`MessageSecurityMode None`、Anonymous |
 | 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext；Read/Write；CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| 数据访问类型 | OPC UA BuiltInType 0–22 标量；同质一维数组、空数组与带维度校验的多维矩阵 |
+| 数据访问类型 | OPC UA BuiltInType 0–22 标量；同质一维数组（含显式类型空数组）；带维度校验的多维矩阵 |
 | 真实网络目标 | Native |
 | 纯协议核心目标 | JavaScript、Wasm、Wasm-GC（不提供 socket I/O） |
 
@@ -34,19 +34,19 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.4.0
+moon add Duckweed/moon-opcua-client@0.5.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.4.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.4.0` 核对。当前 `main` 在该版本基础上新增 OPC UA BuiltInType 0–22、Variant 数组与矩阵支持，并通过受控服务器真实读取 Float 数组和 2×2 Float 矩阵；这些新增能力将在下一版本发布。
+`0.5.0` 已于 2026-12-11 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.5.0` 核对。该版本包含 OPC UA BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与多维矩阵，以及 Read 响应的源/服务时间戳与诊断数组、Event/StatusChange 通知解码、Publish 序列号确认；受控服务器真实读取 Float 数组、2×2 Float 矩阵，并回读写入的源时间戳。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.4.0`、`moon view Duckweed/moon-opcua-client@0.4.0`
-- 自动测试：Native 159 项；JavaScript、Wasm、Wasm-GC 各 158 项
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.5.0`、`moon view Duckweed/moon-opcua-client@0.5.0`
+- 自动测试：Native 183 项；JavaScript、Wasm、Wasm-GC 各 179 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
-- [Variant 扩展实现基线 CI（run 48734028198，五个作业全部通过）](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48734028198)；对应提交 `e61230f`，后续推送由同一工作流重新验证
+- [Variant 扩展与 Read 元数据基线 CI（run 48734028198，五个作业全部通过）](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48734028198)；对应提交 `e61230f`。0.5.0 提交由同一工作流在每次推送后重新验证。
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
@@ -95,7 +95,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
 - 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
-- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–22 标量、同质数组及矩阵，DataValue 基于 MoonUA 编解码并增加本地边界校验；
+- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（嵌套上限 8 层）；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
 - `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块接收侧解析仅单测覆盖，两个主流实现均不主动发送）；
@@ -105,20 +105,22 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 默认视图 Browse 请求与 BrowseResponse/ReferenceDescription 解码（含 ExpandedNodeId、QualifiedName、LocalizedText），以及带类型的 Read 请求和保序的 Read 响应/DataValue 解码；
 - BrowseNextResponse（TypeId 536）解码，带结果数、引用数和 continuation point 字节上限；分页编排器保留原结果索引关联游标，支持正常续传与显式释放，限制最大页数与累计引用数，遇到无效或过期游标安全失败且不丢弃已收集引用；
 - WriteRequest（TypeId 673）/WriteResponse（TypeId 676）编解码，`WriteRequest::pair_response` 校验结果数量后把逐节点 StatusCode 与原始写入项配对；
+- Read 响应元数据：每个结果携带源/服务时间戳与两组皮秒，响应携带诊断信息数组（单响应上限 4096 条）；真实链路先写带源时间戳的值再回读，源时间戳逐 tick 相等；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误而非永久阻塞；传输无关的退避重连策略（最大次数、指数退避、可取消），重连后重建 SecureChannel 与 Session；
-- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）DataChange 通知解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；
+- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）三类 NotificationData（DataChange 811 / EventNotificationList 916 / StatusChangeNotification 820）解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；未知 NotificationData 类型显式拒绝；
 - 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定；
+- 通知确认台账：`AcknowledgementLedger` 记录尚未确认的序号并在下一次 Publish 中携带，断线重连后重发，服务器已确认的序号不再投递给调用方；服务器不回逐条确认结果时保留待确认状态，不假装已确认；
 - KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
 - 有界通知队列按监控项分桶：桶满只丢弃本桶最旧（对应 `discardOldest=true` 语义），不挤占其他桶；单次 Publish 通知数超上限时整批拒绝，不静默丢弃跨项事件；
 - Publish 超时处置策略：`Requeue` 把待重发请求连同原始 body、归属标签按顺序移入有界重排队列，重连后由宿主按序回放；`FailBack` 丢弃并向调用方返回明确失败。注册表拒绝负、重复与未知请求句柄；重排队列超上限时该条目转为 `FailBack` 并返回容量错误。核心只保序、保 body、保归属标签，新句柄分配、请求头重建、重编码与 deadline 重新 arm 归宿主处理；`live_requeue` 示例把这段宿主侧重放闭环接到真实重连路径上：从队列取出条目后分配新 RequestHandle、重建请求头、用旧 body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；
 - Session 生命周期记录 CreateSession、ActivateSession 与 CloseSession 的预期 `RequestHandle`，收到错配或迟到响应时进入 Failed 并返回明确错误；旧版 `begin_create()` 保持兼容，需严格关联时使用 `begin_create_with_handle(handle)`；
-- socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；
+- socket 边界用例：本地桩服务端复现握手期关闭与半帧截断，非路由地址复现连接 deadline 超时；另有不依赖桩的 socket 级单测，在真实 loopback 上覆盖接收超时、对端关闭与半帧截断；
 - Native 套接字设置 10 秒收发超时，超时与对端关闭单独映射为错误；分帧器区分对端中途关闭与正常关闭，并拒绝低于最小帧长和未知消息类型的头部；
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 159 项、JavaScript/Wasm/Wasm-GC 各 158 项测试；
+- Native 183 项、JavaScript/Wasm/Wasm-GC 各 179 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
@@ -162,8 +164,9 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
 安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
-加深，不新增服务或安全策略。范围内的后续里程碑（Read 时间戳/诊断暴露、Event/StatusChange 通知与
-确认闭环、以及 Renew／乱序／FailBack／分桶队列等证据补齐）见第 8 节。
+加深，不新增服务或安全策略。范围内的后续里程碑（Event/StatusChange 与确认区间的真实链路、
+以及 Renew／乱序／重放／FailBack／分桶队列等证据补齐）见第 8 节；Read 元数据与 Publish 序列号发送已于
+0.5.0 落地，确认回执的确认区间仍只有单测。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
@@ -232,7 +235,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 159/159；JavaScript、Wasm、Wasm-GC 各为 158/158。GitHub
+Native 当前为 183/183；JavaScript、Wasm、Wasm-GC 各为 179/179（本机 2026-12-11 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活，以及请求/响应双向多块分块共八条链路。

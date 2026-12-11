@@ -1,16 +1,62 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-11
+
+数据类型范围、Read 元数据与订阅确认版。回应十二月黑客松初审第三次驳回（项目终态永久排除
+Variant 数组、矩阵与 Float 等标量，读合法节点值会报错）：终态数据类型范围明确为
+BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与带维度校验的多维矩阵；本轮同时
+补齐 Read 响应元数据、Event/StatusChange 通知解码与 Publish 序列号确认。
+
+**破坏性变更**：`uabinary.DataValue` 新增 `source_timestamp` / `server_timestamp` /
+`source_picoseconds` / `server_picoseconds` 四个字段；`DataChangeNotification` 新增
+`diagnostics`；`ReadResponse` 新增 `diagnostics`；`PublishResponse` 新增 `notifications` 与
+`diagnostics`。直接构造这五个结构的调用方需补字段，或用新增的 `uabinary.data_value(value, status)`
+构造只带值与状态码的 DataValue。只做解码与读取的调用方不受影响。
 
 ### 新增
 
-- 补齐 OPC UA Variant 数据访问范围：支持 BuiltInType 0–22 标量、同质一维/空数组及带维度校验的
-  多维矩阵；拒绝嵌套或混合类型数组、非法维度和越界标量。四后端往返测试覆盖上述类型，受控
-  asyncua 服务器真实读取 Float[3] 与 Float[2,2]。当前实测为 Native 159/159，
-  JavaScript/Wasm/Wasm-GC 各 158/158。
+- Read 响应元数据对外暴露：`uabinary.DataValue` 暴露源/服务时间戳（UA DateTime ticks）与两组
+  皮秒，`decode_data_value` 不再把时间戳消费后丢弃；`ReadResponse` 增加
+  `diagnostics : Array[DiagnosticInfo]`，非空时解码而不是以「DiagnosticInfo 未实现」拒绝，
+  单响应上限 4096 条。新增 `uabinary/diagnostic_info.mbt`：DiagnosticInfo 七个字段全量解码与
+  编码，嵌套深度上限 8 层，保留编码位与超限显式拒绝。
+- 订阅通知解码补全：`services/subscription.mbt` 按 DefaultBinary 编码 id 分派 NotificationData
+  （DataChangeNotification 811、EventNotificationList 916、StatusChangeNotification 820），
+  未知类型显式拒绝。`PublishResponse` 保留逐体顺序的 `notifications`，同时保留聚合的
+  DataChange 视图；新增 `PublishResponse::events` / `status_change` / `sequence_number`。
+  修正示例编码器此前把 DataChangeNotification 的数据类型 id 809 当成 ExtensionObject TypeId 的
+  问题，改为 811。
+- Publish 序列号确认闭环（发送侧）：新增 `clientcore/acknowledgement.mbt`。`AcknowledgementLedger`
+  记录尚未确认的序号、按升序在下次 Publish 携带、断线后重发、服务器确认后不再投递，并对
+  Good / Bad_SequenceNumberInvalid（0x80880000）/ 其他状态分别处理；服务器返回空 `results`
+  时保留待确认状态，不假装已确认。
+- Native socket 级单测：`transport/tcp_stub.c` 增加仅测试使用的 loopback 监听/接受辅助，
+  `transport/transport_wbtest.mbt` 在真实 loopback 连接上覆盖接收超时、对端关闭、半帧截断
+  三条失败路径，不再只依赖 Python 桩 harness。
+- 真实链路证据：`examples/live_read` 先写入携带源时间戳的 DataValue 再以
+  `TimestampsToReturn::Both` 回读，断言源时间戳逐 tick 相等、服务时间戳落在本次运行窗口、
+  诊断数组长度为 0；`examples/live_subscription` 在收到 DataChange 后的下一次 Publish 携带确认。
+  原始输出存于 `docs/evidence/2026-12-11-read-metadata-ack/`，其中服务器日志
+  `03-server-ack.log` 独立记录 `publish request with acks [SubscriptionAcknowledgement(...)]`。
+  `scripts/run_test_server.py` 新增 `OPCUA_ACK_TRACE=1` 开关（默认关闭）用于打开该服务器侧日志。
+- 补齐 OPC UA Variant 数据访问范围：支持 BuiltInType 0–22 标量、同质一维数组（含显式类型空数
+  组）及带维度校验的多维矩阵；拒绝嵌套或混合类型数组、非法维度和越界标量。四后端往返测试覆盖
+  上述类型，受控 asyncua 服务器真实读取 Float[3] 与 Float[2,2]。
 
-### 文档
+### 变更
 
+- 四后端复跑计数（2026-12-11 本机）：Native 183/183，JavaScript/Wasm/Wasm-GC 各 179/179，失败 0。
+- 范围口径统一：BuiltInType 0–22、同质一维数组、显式类型空数组、多维矩阵四项同时出现在
+  `CONFORMANCE.md` §3 与 §5、`docs/ROADMAP.md`、`README.md`、`README_EN.md`、`DELIVERY.md` 六处，
+  表述一致；代码与注释中不再保留「数组/矩阵被拒绝」一类说法。
+- `CONFORMANCE.md` §4.2 的 Native TCP 行由 Partial 改判 Supported（socket 级单测落地后不再缺自动
+  测试）；§5 的 DataValue 由 Partial 改判 Supported，新增 DiagnosticInfo 行；§4.5 Read 与 Publish
+  行同步本轮能力与限制；§7 增确认台账窗口与 DiagnosticInfo 解码限额两行；§8 重写为剩余缺口
+  （Event/StatusChange 真实链路、确认区间、Renew、乱序重放、FailBack、分桶接线、A 中止块、
+  其余服务响应诊断数组）；§9 的递归 DiagnosticInfo 从永久非目标中移除，改为「已实现，深度上限 8 层」。
+- `docs/ROADMAP.md`：Read 元数据、Native socket 级单测两行改判已完成；Event/StatusChange 与确认
+  闭环一行拆分说明已完成部分与剩余缺口，状态为进行中；Renew、入站乱序、通知序号陈旧、FailBack
+  四行补写「缺什么」；新增「其余服务响应的诊断数组」一行。
 - 符合性口径收敛为「最终范围 + 范围内加深 + 永久非目标」三分法，回应十二月黑客松初审第二次驳回
   （申报书把证书链与加密写成后续里程碑，与本仓 `CONFORMANCE.md` §9、`docs/ROADMAP.md` 的永久非目标矛盾）：
   - `CONFORMANCE.md` §3 改为**最终符合性目标（项目终态）**，明确服务集合是封闭列表、安全配置终态即
@@ -23,8 +69,6 @@
   - `docs/ROADMAP.md` 增范围纪律说明，两行状态改判永久非目标；`README.md`、`README_EN.md`、
     `DELIVERY.md` 的边界段同步，DELIVERY 里已完成的 RequestHandle 关联与 open62541 交叉验证不再列为
     Planned。
-- 当前 `main` 包含尚未发布的 Variant 类型、数组与矩阵 API；已发布版本仍为 `0.4.0`，下一版本发布前
-  不把这些新增能力描述为 `0.4.0` 已交付内容。
 - 关闭「`live-interop` 未在 GitHub runner 实跑」这一长期缺口记录：2026-12-09 核实该 job 已在
   ubuntu runner 实跑通过——run `48332788552` @ `d33f941` 全部 17 个 step success，八条链路
   （读写、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活）逐条
@@ -34,12 +78,10 @@
   `docs/evidence/2026-12-08-live-interop-local/README.md` 同步；本机复跑记录保留为历史对照。
 - 清掉三处与当日事实矛盾的残留表述（2026-12-10 历史快照）：`DELIVERY.md` 与 `CONTRIBUTION.md` 的
   测试计数从 141/140 更新为当日本机复跑的 **native 156/156、js/wasm/wasm-gc 各 155/155**；
-  2026-12-11 Variant 扩展后的当前计数见本节“新增”；
   `CONTRIBUTION.md`「删除后语义」与 `PROVENANCE.md` 中 open62541「本轮未执行、不构成互操作证据、
   留待第三套实现」的旧口径改为**已在公开 CI 从源码构建并跑通**（run `48308550400` @ `e4fe801`），
   本机未构建与 `docker/` 备用路径未执行的事实保留；`PROVENANCE.md` 互操作段由只列 asyncua 一套
   改为三套栈并列，`CONTRIBUTION.md` 亮点第 6 条同步为三套独立实现。
-
 ## [0.4.0] - 2026-12-09
 
 第三套独立实现接入版。open62541 `v1.3.19` 在公开 CI 从源码构建并跑通交叉验证，

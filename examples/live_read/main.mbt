@@ -386,10 +386,10 @@ fn run_connected(
     Ok(v) => v
   }
   handle = handle + 1L
-  let write_payload : @uabinary.DataValue = {
-    value: Some(@uabinary.double_variant(written)),
-    status_code: None,
-  }
+  let write_payload : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(written)),
+    None,
+  )
   let write = @services.WriteRequest::new(write_header, [
     @services.write_value(node, write_payload),
   ]).unwrap()
@@ -467,6 +467,116 @@ fn run_connected(
     )
   }
   println("Read back: " + reread_value.to_string())
+
+  // Read-metadata check over the real link: write a DataValue that carries an
+  // explicit source timestamp, then read the node back with both timestamps
+  // selected. The server keeps that source timestamp and fills its own server
+  // timestamp on write, so both assertions compare values this client caused.
+  let stamp_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle = handle + 1L
+  let stamp_millis = @transport.wall_clock_ms()
+  let stamp_ticks = @services.ua_datetime_from_unix_millis(stamp_millis)
+  let stamped_payload : @uabinary.DataValue = {
+    value: Some(@uabinary.double_variant(26.25)),
+    status_code: None,
+    source_timestamp: Some(stamp_ticks),
+    server_timestamp: None,
+    source_picoseconds: None,
+    server_picoseconds: None,
+  }
+  let stamped_write = @services.WriteRequest::new(stamp_header, [
+    @services.write_value(node, stamped_payload),
+  ]).unwrap()
+  let stamped_body = match
+    exchange(connection, channel, @services.encode_write_request(stamped_write)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (stamped_response, stamped_end) = match
+    @services.decode_write_response(stamped_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if stamped_end != stamped_body.length() {
+    return Err("live-read: trailing stamped WriteResponse bytes")
+  }
+  let stamped_statuses = match stamped_write.pair_response(stamped_response) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if stamped_statuses[0] != 0L {
+    return Err("live-read: stamped Write rejected")
+  }
+
+  let meta_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle = handle + 1L
+  let meta_read = @services.ReadRequest::new(
+    meta_header,
+    0.0,
+    @services.TimestampsToReturn::Both,
+    [@services.read_value(node)],
+  ).unwrap()
+  let meta_body = match
+    exchange(connection, channel, @services.encode_read_request(meta_read)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (meta_response, meta_end) = match
+    @services.decode_read_response(meta_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if meta_end != meta_body.length() || meta_response.results.length() != 1 {
+    return Err("live-read: expected one timestamped Read result")
+  }
+  if meta_response.diagnostics.length() != 0 {
+    return Err("live-read: unexpected ReadResponse diagnostic entries")
+  }
+  let source_ticks = match meta_response.results[0].source_timestamp {
+    Some(ticks) => ticks
+    None => return Err("live-read: server returned no source timestamp")
+  }
+  let server_ticks = match meta_response.results[0].server_timestamp {
+    Some(ticks) => ticks
+    None => return Err("live-read: server returned no server timestamp")
+  }
+  if source_ticks != stamp_ticks {
+    return Err(
+      "live-read: source timestamp changed on the round trip, wrote " +
+      stamp_ticks.to_string() +
+      " read " +
+      source_ticks.to_string(),
+    )
+  }
+  let server_millis = @services.unix_millis_from_ua_datetime(server_ticks)
+  // The server stamps its own write time, so it must come from this run.
+  if server_millis < 1_700_000_000_000L ||
+    server_millis > stamp_millis + 600_000L {
+    return Err("live-read: server timestamp is not from this run")
+  }
+  println("Source timestamp: " + source_ticks.to_string() + " ticks")
+  println("Server timestamp: " + server_ticks.to_string() + " ticks")
+  println("Read metadata: source/server timestamps exposed, diagnostics=0 PASS")
 
   // Read legal Float array and matrix nodes from the same real server. This
   // proves DataValue no longer rejects the array/dimensions encoding flags.

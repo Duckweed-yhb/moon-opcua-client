@@ -1,0 +1,3 @@
+# scripts/run_test_server.py, OPCUA_ACK_TRACE=1 —— 只摘出确认相关行
+INFO:asyncua.server.subscription_service:publish request with acks []
+INFO:asyncua.server.subscription_service:publish request with acks [SubscriptionAcknowledgement(SubscriptionId=78, SequenceNumber=1)]

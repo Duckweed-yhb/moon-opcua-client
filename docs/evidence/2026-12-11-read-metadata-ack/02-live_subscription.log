@@ -1,0 +1,8 @@
+$ moon run examples/live_subscription --target native
+Subscription created: id=78
+Monitored item created: id=112
+DataChange: client_handle=1 value=26.25
+Acknowledgement Publish carried 1 acknowledgement(s)
+Server returned no per-acknowledgement result; the acknowledgement stays pending
+Subscription deleted
+exit=0

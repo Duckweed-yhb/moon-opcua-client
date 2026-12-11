@@ -2,10 +2,10 @@
 test "Write Value request uses TypeId 673 and AttributeId 13" {
   let header = RequestHeader::anonymous(0L, 6L, 5000L).unwrap()
   let temperature = @uabinary.string_node_id(2, "Demo.Temperature").unwrap()
-  let value : @uabinary.DataValue = {
-    value: Some(@uabinary.double_variant(24.5)),
-    status_code: None,
-  }
+  let value : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(24.5)),
+    None,
+  )
   let request = WriteRequest::new(header, [write_value(temperature, value)]).unwrap()
   let encoded = encode_write_request(request)
   assert_eq(encoded[0], 0x01)
@@ -70,10 +70,10 @@ test "Write response pairing preserves order and rejects missing results" {
   let header = RequestHeader::anonymous(0L, 7L, 5000L).unwrap()
   let first = @uabinary.string_node_id(2, "Demo.Temperature").unwrap()
   let second = @uabinary.string_node_id(2, "Demo.Pressure").unwrap()
-  let value : @uabinary.DataValue = {
-    value: Some(@uabinary.double_variant(1.0)),
-    status_code: None,
-  }
+  let value : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(1.0)),
+    None,
+  )
   let request = WriteRequest::new(header, [
     write_value(first, value),
     write_value(second, value),

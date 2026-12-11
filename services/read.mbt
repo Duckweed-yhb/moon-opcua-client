@@ -37,13 +37,14 @@ pub(all) struct ReadRequest {
 }
 
 ///|
-/// ReadResponse service model. DiagnosticInfo entries are intentionally kept
-/// outside this focused client milestone; the decoder rejects non-empty
-/// diagnostic arrays instead of silently discarding server information.
+/// ReadResponse service model. The DiagnosticInfo array is decoded and exposed
+/// so a server's diagnostic entries are never silently discarded; each entry
+/// keeps all seven DiagnosticInfo fields.
 #derive(Eq, Debug)
 pub(all) struct ReadResponse {
   response_header : ResponseHeader
   results : Array[@uabinary.DataValue]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -151,7 +152,7 @@ pub fn encode_read_request(value : ReadRequest) -> Array[Int32] {
 }
 
 ///|
-/// Encode TypeId 634 and a ReadResponse with an empty diagnostic array.
+/// Encode TypeId 634 and a ReadResponse.
 /// This helper is primarily useful for deterministic protocol fixtures and
 /// mock-server tests.
 pub fn encode_read_response(value : ReadResponse) -> Array[Int32] {
@@ -163,8 +164,10 @@ pub fn encode_read_response(value : ReadResponse) -> Array[Int32] {
   for result in value.results {
     out.append(@uabinary.encode_data_value(result))
   }
-  // DiagnosticInfos[]
-  push_read_u32(out, 0L)
+  push_read_u32(out, value.diagnostics.length().to_int64())
+  for diagnostic in value.diagnostics {
+    out.append(@uabinary.encode_diagnostic_info(diagnostic))
+  }
   out
 }
 
@@ -210,11 +213,27 @@ pub fn decode_read_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: ReadResponse DiagnosticInfo is not implemented")
+  if diagnostic_count > MAX_READ_DIAGNOSTICS {
+    return Err("services: ReadResponse diagnostics exceed the decode cap")
   }
-  Ok(({ response_header, results, }, end))
+  let mut diagnostic_position = end
+  let diagnostics : Array[@uabinary.DiagnosticInfo] = []
+  for _ in 0..<diagnostic_count {
+    let (diagnostic, next) = match
+      @uabinary.decode_diagnostic_info(data, diagnostic_position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    diagnostics.push(diagnostic)
+    diagnostic_position = next
+  }
+  Ok(({ response_header, results, diagnostics, }, diagnostic_position))
 }
+
+///|
+/// Upper bound on decoded ReadResponse DiagnosticInfo entries. A server that
+/// returns more is rejected rather than driving unbounded decoding work.
+const MAX_READ_DIAGNOSTICS : Int32 = 4096
 
 ///|
 fn push_read_u32(out : Array[Int32], value : Int64) -> Unit {

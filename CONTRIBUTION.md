@@ -20,14 +20,14 @@
 6. **三套独立实现交叉验证**：`scripts/node-opcua/` 起 node-opcua 2.191.0 服务器，`examples/live_crosscheck` 跑通 Browse/Read/Write/回读/CloseSession；open62541 `v1.3.19` 在公开 CI 从源码构建后跑通同一组断言（端点 4842）。三套栈与 asyncua 彼此完全独立。
 7. **真实链路坏码**：`examples/live_badcode` + `run_read_write_badcode_harness.py` 复现 BadNodeIdUnknown（0x80340000）、BadUserAccessDenied（0x801F0000）、BadSubscriptionIdInvalid（0x80280000），坏码保留在结果中，会话在拒绝后可复用。
 8. **NodeId 令牌标识符**：解码并回显 Guid、ByteString 标识符，覆盖服务端会话令牌；null nonce/count 按空值容错。
-9. **Variant 数据范围补齐**：BuiltInType 0–22 标量、同质一维/空数组和多维矩阵均可往返；混合类型、非法维度与越界值显式拒绝，受控 asyncua 节点真实读取 Float[3] 和 Float[2,2]。
+9. **Variant 数据范围补齐**：BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）和多维矩阵均可往返；混合类型、非法维度与越界值显式拒绝，受控 asyncua 节点真实读取 Float[3] 和 Float[2,2]。
 
 ## 验证命令与实测数字
 
 ```
 moon fmt --check                             # 无改动
 moon check --target all                      # native/js/wasm/wasm-gc 全通过
-moon test --target all                       # native 159/159，js/wasm/wasm-gc 各 158/158
+moon test --target all                       # native 183/183，js/wasm/wasm-gc 各 179/179
 python scripts/run_subscription_lifecycle_harness.py    # PASS
 python scripts/run_read_write_badcode_harness.py         # PASS
 ```

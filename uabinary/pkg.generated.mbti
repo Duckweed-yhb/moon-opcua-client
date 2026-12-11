@@ -6,11 +6,17 @@ import {
 }
 
 // Values
+pub const MAX_DIAGNOSTIC_INFO_DEPTH : Int32 = 8
+
 pub fn array_variant(Array[Variant]) -> Result[Variant, String]
 
 pub fn boolean_variant(Bool) -> Variant
 
+pub fn data_value(Variant?, Int64?) -> DataValue
+
 pub fn decode_data_value(Array[Int32], Int32) -> Result[(DataValue, Int32), String]
+
+pub fn decode_diagnostic_info(Array[Int32], Int32) -> Result[(DiagnosticInfo, Int32), String]
 
 pub fn decode_expanded_node_id(Array[Int32], Int32) -> Result[(ExpandedNodeId, Int32), String]
 
@@ -22,7 +28,11 @@ pub fn double_variant(Double) -> Variant
 
 pub fn empty_array_variant(Int32) -> Result[Variant, String]
 
+pub fn empty_diagnostic_info() -> DiagnosticInfo
+
 pub fn encode_data_value(DataValue) -> Array[Int32]
+
+pub fn encode_diagnostic_info(DiagnosticInfo) -> Array[Int32]
 
 pub fn encode_node_id(NodeId) -> Array[Int32]
 
@@ -45,6 +55,21 @@ pub fn string_variant(String) -> Variant
 pub(all) struct DataValue {
   value : Variant?
   status_code : Int64?
+  source_timestamp : Int64?
+  server_timestamp : Int64?
+  source_picoseconds : Int32?
+  server_picoseconds : Int32?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DiagnosticInfo {
+  symbolic_id : Int32?
+  namespace_uri : Int32?
+  localized_text : Int32?
+  locale : Int32?
+  additional_info : String?
+  inner_status_code : Int64?
+  inner_diagnostic_info : DiagnosticInfo?
 }
 
 #derive(Eq, @debug.Debug)

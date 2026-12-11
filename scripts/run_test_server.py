@@ -12,6 +12,7 @@ opaque random cursors and are dropped on release or after the last page.
 
 import asyncio
 import logging
+import os
 import uuid
 
 from asyncua import Server, ua
@@ -130,6 +131,13 @@ def _install_paging(server):
 
 async def main() -> None:
     logging.basicConfig(level=logging.ERROR)
+    if os.environ.get("OPCUA_ACK_TRACE") == "1":
+        # Server-side acknowledgement evidence: asyncua logs every Publish
+        # request that carries acknowledgements at INFO. Off by default so
+        # ordinary harness runs keep their quiet output.
+        logging.getLogger("asyncua.server.subscription_service").setLevel(
+            logging.INFO
+        )
     server = Server()
     await server.init()
     server.set_endpoint("opc.tcp://127.0.0.1:4840")

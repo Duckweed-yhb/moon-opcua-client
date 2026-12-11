@@ -71,6 +71,11 @@ fn run() -> Result[Unit, String] {
     Ok(value) => value
   }
   println("Subscription created: id=" + subscription_id.to_string())
+  let ledger = match
+    @clientcore.AcknowledgementLedger::new(subscription_id, 16) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
 
   // 2. CreateMonitoredItems (TypeId 751 -> 754).
   let item_header = match
@@ -150,8 +155,9 @@ fn run() -> Result[Unit, String] {
     handle[0] = handle[0] + 1L
     let pub_request : @services.PublishRequest = {
       request_header: pub_header,
-      acknowledgements: [],
+      acknowledgements: ledger.take_acknowledgements(),
     }
+    let acks_sent = pub_request.acknowledgements.length()
     let now = @transport.now_ms()
     match tracker.arm_publish(now, pub_header.timeout_hint) {
       Err(e) => return Err(e)
@@ -190,6 +196,17 @@ fn run() -> Result[Unit, String] {
       Ok(matched) => ignore(matched)
     }
     tracker.clear_publish_deadline()
+    // Per-acknowledgement results come back in the same order as the
+    // acknowledgements this request carried.
+    if acks_sent > 0 {
+      match ledger.apply_results(pub_response.results) {
+        Err(e) => return Err("subscription: acknowledgement result: " + e)
+        Ok(_) =>
+          println(
+            "Publish carried " + acks_sent.to_string() + " acknowledgement(s)",
+          )
+      }
+    }
     match
       tracker.record(
         pub_response.notification.sequence_number,
@@ -202,6 +219,13 @@ fn run() -> Result[Unit, String] {
       Ok(@clientcore.NotifyOutcome::SkippedAhead(missed)) =>
         println("Publish skipped ahead: " + missed.to_string() + " missed")
       Ok(@clientcore.NotifyOutcome::Accepted) => ()
+    }
+    match ledger.record_received(pub_response.notification.sequence_number) {
+      Err(e) => return Err(e)
+      Ok(@clientcore.AcknowledgementOutcome::Recorded) => ()
+      Ok(@clientcore.AcknowledgementOutcome::AlreadyPending) => ()
+      Ok(@clientcore.AcknowledgementOutcome::AlreadyAcknowledged) =>
+        return Err("subscription: server re-sent an acknowledged notification")
     }
     if pub_response.notification.items.length() > 0 {
       notified = true
@@ -221,6 +245,76 @@ fn run() -> Result[Unit, String] {
   }
   if !notified {
     return Err("subscription: no DataChange notification within Publish rounds")
+  }
+
+  // 3b. Close the acknowledgement loop on the real link: the DataChange just
+  // received is acknowledged by one more Publish, and the server's
+  // per-acknowledgement result is applied before the subscription is deleted.
+  if !ledger.has_pending() {
+    return Err("subscription: no acknowledgement pending after the DataChange")
+  }
+  let ack_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  let ack_request : @services.PublishRequest = {
+    request_header: ack_header,
+    acknowledgements: ledger.take_acknowledgements(),
+  }
+  let ack_count = ack_request.acknowledgements.length()
+  let ack_body = match
+    exchange(connection, channel, @services.encode_publish_request(ack_request)) {
+    Err(e) => return Err("subscription: acknowledgement Publish: " + e)
+    Ok(value) => value
+  }
+  let (ack_response, ack_end) = match
+    @services.decode_publish_response(ack_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if ack_end != ack_body.length() {
+    return Err("subscription: trailing acknowledgement PublishResponse bytes")
+  }
+  match ack_response.matches_subscription(subscription_id) {
+    Err(e) => return Err(e)
+    Ok(matched) => ignore(matched)
+  }
+  println(
+    "Acknowledgement Publish carried " +
+    ack_count.to_string() +
+    " acknowledgement(s)",
+  )
+  let ack_result_count = ack_response.results.length()
+  match ledger.apply_results(ack_response.results) {
+    Err(e) => return Err("subscription: acknowledgement result: " + e)
+    Ok(_) => ()
+  }
+  if ack_result_count == 0 {
+    // asyncua 1.1.8 applies the acknowledgement without echoing a per-ack
+    // result, so the entry staying pending is the expected outcome here and is
+    // reported instead of being treated as a failure.
+    println(
+      "Server returned no per-acknowledgement result; the acknowledgement stays pending",
+    )
+  } else {
+    match ledger.acknowledged_through() {
+      None => return Err("subscription: acknowledgement was not confirmed")
+      Some(sequence) =>
+        println("Acknowledged through sequence: " + sequence.to_string())
+    }
+    if ledger.has_pending() {
+      return Err(
+        "subscription: acknowledgements still pending after the ack round",
+      )
+    }
   }
 
   // 4. DeleteSubscriptions (TypeId 847 -> 850).

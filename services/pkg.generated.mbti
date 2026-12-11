@@ -262,6 +262,7 @@ pub(all) struct CreateSubscriptionResponse {
 pub(all) struct DataChangeNotification {
   sequence_number : Int64
   items : Array[MonitoredItemNotification]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)
@@ -275,6 +276,18 @@ pub fn DeleteSubscriptionsRequest::new(RequestHeader, Array[Int64]) -> Result[Se
 pub(all) struct DeleteSubscriptionsResponse {
   response_header : ResponseHeader
   results : Array[Int64]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EventNotification {
+  client_handle : Int64
+  event_fields : Array[@uabinary.Variant]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EventNotificationList {
+  events : Array[EventNotification]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)
@@ -344,10 +357,15 @@ pub(all) struct PublishResponse {
   subscription_id : Int64
   available_sequence_numbers : Array[Int64]
   more_notifications : Bool
+  notifications : Array[SubscriptionNotification]
   notification : DataChangeNotification
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
+pub fn PublishResponse::events(Self) -> Array[EventNotification]
 pub fn PublishResponse::matches_subscription(Self, Int64) -> Result[Self, String]
+pub fn PublishResponse::sequence_number(Self) -> Int64
+pub fn PublishResponse::status_change(Self) -> StatusChangeNotification?
 
 #derive(Eq, @debug.Debug)
 pub(all) struct QualifiedName {
@@ -369,6 +387,7 @@ pub fn ReadRequest::pair_response(Self, ReadResponse) -> Result[Array[ReadResult
 pub(all) struct ReadResponse {
   response_header : ResponseHeader
   results : Array[@uabinary.DataValue]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)
@@ -423,9 +442,22 @@ pub enum SecurityTokenRequestType {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct StatusChangeNotification {
+  status : Int64
+  diagnostic : @uabinary.DiagnosticInfo
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct SubscriptionAcknowledgement {
   subscription_id : Int64
   sequence_number : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SubscriptionNotification {
+  DataChange(DataChangeNotification)
+  Events(EventNotificationList)
+  StatusChange(StatusChangeNotification)
 }
 
 #derive(Eq, @debug.Debug)

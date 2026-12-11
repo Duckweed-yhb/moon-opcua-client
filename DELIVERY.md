@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.4.0
+moon add Duckweed/moon-opcua-client@0.5.0
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -45,7 +45,7 @@ cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && 
 moon run examples/live_crosscheck --target native 127.0.0.1 4841
 ```
 
-Native 当前为 159/159，其余三个后端各为 158/158（2026-12-11 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 183/183，其余三个后端各为 179/179（2026-12-11 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
@@ -74,8 +74,8 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.4.0`，已于 2026-12-09 发布到 Mooncakes；上面的安装命令对应
-该版本。可用 `moon view Duckweed/moon-opcua-client@0.4.0` 核对索引与公开 API。
+仓库当前版本为 `0.5.0`，已于 2026-12-11 发布到 Mooncakes；上面的安装命令对应
+该版本。可用 `moon view Duckweed/moon-opcua-client@0.5.0` 核对索引与公开 API。
 
 ## 当前交付边界
 
@@ -89,19 +89,29 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
   FailBack 返回明确失败；队列超上限转为 FailBack 并报容量错误）；宿主侧重放
   闭环已接到真实重连路径：取出条目后分配新 RequestHandle、重建请求头、用旧
   body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；socket 握手
-  关闭、半帧截断与连接超时边界用例。
+  关闭、半帧截断与连接超时边界用例，另有不依赖桩的 socket 级单测在真实 loopback 上覆盖
+  接收超时、对端关闭与半帧截断。
+- 数据访问类型（终态范围）：OPC UA BuiltInType 0–22 标量；同质一维数组，含显式类型空数组；
+  行主序扁平值加维度的多维矩阵（维度乘积必须等于值个数，非法维度显式拒绝）；DataValue 对外
+  暴露值、StatusCode、源/服务时间戳与皮秒；DiagnosticInfo 七字段全量解码，嵌套上限 8 层。
+  递归 Variant、嵌套数组与 BuiltInType 23–25 属永久非目标（见下）。
+- Read 响应元数据与通知确认：Read 响应携带诊断信息数组且结果携带两组时间戳，真实链路上写
+  带源时间戳的值再回读逐 tick 相等（`docs/evidence/2026-12-11-read-metadata-ack/`）；Publish
+  按接收序号携带 Acknowledgement，服务器日志独立记录该确认（同一证据目录）。
 - 通道在途标志：重连重建路径在重新 connect 后、重建通道前调用 `channel.reset()`
   清掉卡住的 outstanding 标志；非重连场景失败后直接复用同一通道实例、不重置就
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
-  Read 时间戳/诊断数组对外暴露、Event/StatusChange 通知、通知重传与序列号确认闭环，以及
-  Renew／入站乱序／通知序号陈旧／FailBack／分桶队列宿主接线／`A` 中止块触发源等证据补齐。
+  Event/StatusChange 与确认区间的真实链路证据、其余服务响应的诊断数组解码，以及
+  Renew／入站乱序与重放／通知序号陈旧跳跃／FailBack／分桶队列宿主接线／`A` 中止块触发源等证据补齐。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
   递归 Variant 及 BuiltInType 23–25；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；多块拆分与重组双向已实现，并在本机真实链路
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event/StatusChange 通知解码只有单测，
+  受控服务器未构造事件发生器；确认回执的确认区间只有单测，asyncua 1.1.8 的 Publish 响应 `results`
+  为空；多块拆分与重组双向已实现，并在本机真实链路
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
   出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块接收侧识别与部分缓冲清空仅单测覆盖，asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送，缺真实触发源；

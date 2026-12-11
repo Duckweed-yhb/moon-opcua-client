@@ -9,10 +9,10 @@ fn handles(items : Array[@services.MonitoredItemNotification]) -> Array[Int64] {
 
 ///|
 fn fake_item(handle : Int64) -> @services.MonitoredItemNotification {
-  let value : @uabinary.DataValue = {
-    value: Some(@uabinary.double_variant(handle.to_double())),
-    status_code: None,
-  }
+  let value : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(handle.to_double())),
+    None,
+  )
   { client_handle: handle, value, }
 }
 

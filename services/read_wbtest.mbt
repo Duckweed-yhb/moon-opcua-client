@@ -48,19 +48,20 @@ test "ReadResponse decodes ordered values and status codes" {
       string_table: [],
     },
     results: [
-      { value: Some(@uabinary.double_variant(23.75)), status_code: None, },
-      {
-        value: Some(@uabinary.boolean_variant(false)),
-        status_code: Some(0x8034_0000L),
-      },
+      @uabinary.data_value(Some(@uabinary.double_variant(23.75)), None),
+      @uabinary.data_value(
+        Some(@uabinary.boolean_variant(false)),
+        Some(0x8034_0000L),
+      ),
     ],
+    diagnostics: [],
   }
   let encoded = encode_read_response(response)
   assert_eq(decode_read_response(encoded, 0), Ok((response, encoded.length())))
 }
 
 ///|
-test "ReadResponse rejects wrong service and unsupported diagnostics" {
+test "ReadResponse rejects a wrong service TypeId" {
   assert_eq(
     decode_read_response(
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 631L).unwrap()),
@@ -68,20 +69,87 @@ test "ReadResponse rejects wrong service and unsupported diagnostics" {
     ),
     Err("services: expected ReadResponse binary TypeId 634, got ns=0;i=631"),
   )
+}
+
+///|
+test "ReadResponse exposes source and server timestamps" {
+  let value : @uabinary.DataValue = {
+    value: Some(@uabinary.double_variant(23.5)),
+    status_code: Some(0L),
+    source_timestamp: Some(133_801_632_000_000_000L),
+    server_timestamp: Some(133_801_632_000_100_000L),
+    source_picoseconds: Some(250),
+    server_picoseconds: Some(750),
+  }
   let response : ReadResponse = {
     response_header: {
       timestamp: 0L,
-      request_handle: 1L,
+      request_handle: 21L,
+      service_result: 0L,
+      string_table: [],
+    },
+    results: [value],
+    diagnostics: [],
+  }
+  let encoded = encode_read_response(response)
+  let decoded = decode_read_response(encoded, 0).unwrap()
+  assert_eq(decoded.0.results, [value])
+  assert_eq(
+    decoded.0.results[0].source_timestamp,
+    Some(133_801_632_000_000_000L),
+  )
+  assert_eq(decoded.0.results[0].source_picoseconds, Some(250))
+  assert_eq(decoded.1, encoded.length())
+}
+
+///|
+test "ReadResponse decodes a non-empty diagnostic array" {
+  let diagnostic : @uabinary.DiagnosticInfo = {
+    symbolic_id: Some(42),
+    namespace_uri: None,
+    localized_text: None,
+    locale: None,
+    additional_info: Some("read detail"),
+    inner_status_code: Some(0x8034_0000L),
+    inner_diagnostic_info: Some(@uabinary.empty_diagnostic_info()),
+  }
+  let response : ReadResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 22L,
       service_result: 0L,
       string_table: [],
     },
     results: [],
+    diagnostics: [diagnostic],
   }
   let encoded = encode_read_response(response)
-  encoded[encoded.length() - 4] = 1
+  let decoded = decode_read_response(encoded, 0).unwrap()
+  assert_eq(decoded.0.diagnostics, [diagnostic])
+  assert_eq(decoded.1, encoded.length())
+}
+
+///|
+test "ReadResponse rejects oversized diagnostic counts" {
+  let response : ReadResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 23L,
+      service_result: 0L,
+      string_table: [],
+    },
+    results: [],
+    diagnostics: [],
+  }
+  let encoded = encode_read_response(response)
+  let size = encoded.length()
+  encoded[size - 4] = 0xFF
+  encoded[size - 3] = 0xFF
+  encoded[size - 2] = 0xFF
+  encoded[size - 1] = 0x7F
   assert_eq(
     decode_read_response(encoded, 0),
-    Err("services: ReadResponse DiagnosticInfo is not implemented"),
+    Err("services: ReadResponse diagnostics exceed the decode cap"),
   )
 }
 
@@ -102,9 +170,10 @@ test "Read response pairing preserves node identity and order" {
       string_table: [],
     },
     results: [
-      { value: Some(@uabinary.double_variant(23.5)), status_code: None, },
-      { value: Some(@uabinary.double_variant(101.3)), status_code: None, },
+      @uabinary.data_value(Some(@uabinary.double_variant(23.5)), None),
+      @uabinary.data_value(Some(@uabinary.double_variant(101.3)), None),
     ],
+    diagnostics: [],
   }
   let paired = request.pair_response(response).unwrap()
   assert_eq(paired.length(), 2)
@@ -127,6 +196,7 @@ test "Read response pairing rejects missing results" {
       string_table: [],
     },
     results: [],
+    diagnostics: [],
   }
   assert_eq(
     request.pair_response(response),
