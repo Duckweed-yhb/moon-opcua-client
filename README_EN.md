@@ -26,12 +26,13 @@ boundary, not a temporary limitation:
 | Transport and encoding | `opc.tcp`, UA-TCP, UA Binary |
 | Security and identity | `SecurityPolicy None`, `MessageSecurityMode None`, Anonymous only |
 | Service set | OpenSecureChannel; Create/Activate/CloseSession; Browse/BrowseNext; Read/Write; CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
+| Data-access values | OPC UA BuiltInType 0–22 scalars; homogeneous one-dimensional and empty arrays; validated multidimensional matrices |
 | Live networking target | Native |
 | Pure protocol-core targets | JavaScript, Wasm, Wasm-GC (no socket I/O) |
 
 **Permanent non-goals:** signed or encrypted channels, certificate-chain
-validation, username or X.509 identities, endpoint discovery, Variant
-arrays/matrices, services outside the set above, server-side support, PubSub,
+validation, username or X.509 identities, endpoint discovery, services outside
+the set above, server-side support, PubSub,
 Companion Specifications, and CTT certification. Future work only completes
 fields, behavior, interoperability evidence, and reliability inside this final
 scope; it does not expand the protocol or security boundary.
@@ -53,18 +54,12 @@ records implementation order. Both documents use the same endpoint.
 moon add Duckweed/moon-opcua-client@0.4.0
 ```
 
-`0.4.0` was published to Mooncakes on 2026-12-09; verify with `moon view Duckweed/moon-opcua-client@0.4.0`. This release adds open62541 `v1.3.19` as a third
-independent implementation for cross-checking, and fixes four real client defects
-that path exposed: ResponseHeader rejecting non-empty and null StringTables, a
-hardcoded zero RequestHeader timestamp causing `Bad_InvalidTimestamp`, and a
-hardcoded anonymous policyId causing `Bad_IdentityTokenInvalid`. Changes on
-`main` after the release are documentation-only; protocol implementation and
-public APIs still match `0.4.0`.
+`0.4.0` was published to Mooncakes on 2026-12-09; verify it with `moon view Duckweed/moon-opcua-client@0.4.0`. Current `main` extends that release with OPC UA BuiltInType 0–22, Variant arrays, and matrices. The controlled-server path reads a real Float array and 2x2 Float matrix; these additions will be included in the next release.
 
 ### Quick review entry points
 
 - Package: `moon add Duckweed/moon-opcua-client@0.4.0` and `moon view Duckweed/moon-opcua-client@0.4.0`
-- Automated tests: 156 Native; 155 each on JavaScript, Wasm, and Wasm-GC
+- Automated tests: 159 Native; 158 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
 - [Submission-head CI: all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48509106777)
 
@@ -126,7 +121,7 @@ bad code preserved in the result array.
 - bounded UA-TCP framing and Secure Conversation chunk reassembly;
 - HEL/ACK/ERR plus OPN/MSG/CLO message handling;
 - independent SequenceNumber and RequestId correlation;
-- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and TwoByte / FourByte / Numeric / String compact encodings; MoonUA-backed Variant and DataValue codecs;
+- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant and DataValue codecs with local validation for BuiltInType 0–22 scalars, homogeneous arrays, and matrices;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
 - BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;
@@ -143,7 +138,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 156 Native tests and 155 tests on each JS, Wasm, and Wasm-GC backend;
+- 159 Native tests and 158 tests on each JS, Wasm, and Wasm-GC backend;
 - Ubuntu/Windows CI; the `live-interop` job runs eight serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48332788552](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48332788552) (commit `d33f941`, verified 2026-12-09) reports all 17 steps successful, with each of the eight chain steps passing; runs `48314408182` and `48312027320` passed the same job earlier.
 
 ### Known boundary (caller precondition violation)
@@ -168,7 +163,7 @@ bundled example server, whose node set does not match the assertions, and
 remains unexecuted fallback material. Permanent non-goals (full SDK, PubSub,
 Companion Specifications, CTT certification, **signed/encrypted channels, certificate-chain
 validation, username/password and X.509 identity tokens**, endpoint discovery
-GetEndpoints/FindServers, Variant arrays and unlisted scalar types) are in
+GetEndpoints/FindServers) are in
 §9 — these are not "later work", this project will never do them, and the entry materials use the
 same wording. The project has not taken an OPC Foundation official certification test and
 does not claim CTT compliance. SecurityPolicy None with anonymous identity is
@@ -242,7 +237,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 156/156; JS, Wasm and Wasm-GC each run 155/155.
+Native currently runs 159/159; JS, Wasm and Wasm-GC each run 158/158.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license

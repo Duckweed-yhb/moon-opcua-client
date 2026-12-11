@@ -177,6 +177,22 @@ async def main() -> None:
         large_text,
         ua.VariantType.String,
     )
+    # Standard Float array and 2x2 matrix nodes exercise legal OPC UA Variant
+    # array/matrix values through a real ReadResponse, not only codec fixtures.
+    await demo.add_variable(
+        ua.NodeId("Demo.FloatArray", namespace),
+        "FloatArray",
+        ua.Variant([1.25, 2.5, 3.75], ua.VariantType.Float),
+    )
+    float_matrix = await demo.add_variable(
+        ua.NodeId("Demo.FloatMatrix", namespace),
+        "FloatMatrix",
+        [1.0, 2.0, 3.0, 4.0],
+        ua.VariantType.Float,
+    )
+    await float_matrix.write_value(
+        ua.Variant([1.0, 2.0, 3.0, 4.0], ua.VariantType.Float, [2, 2])
+    )
 
     _install_paging(server)
 

@@ -1,6 +1,6 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.4.0`）的目标规范、符合性终点、能力矩阵与永久非目标。
+本文件固化 `moon-opcua-client` 当前版本（`0.4.0`）的目标规范、符合性终点、能力矩阵与永久非目标；当前 `main` 在该已发布基线上增加 BuiltInType 0–22、数组与矩阵能力。
 审核者可据此判断每一项兼容限制属于「本阶段尚未完成」「后续里程碑」还是「明确不做」，
 而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目未参加 OPC Foundation
 官方认证测试，不声称通过 CTT。
@@ -41,7 +41,7 @@
 | 身份模式 | 仅 Anonymous IdentityToken（终态即如此；用户名口令与 X.509 令牌为永久非目标） |
 | 服务集合 | **封闭列表**：OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions。未列入的服务均为永久非目标 |
 | 通知载荷 | DataChangeNotification（已支持）；StatusChange / Event 通知解码与序列号确认（Acknowledgement）闭环属终点内待补项，见第 8 节 |
-| 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、标量 Variant 子集（Null/Boolean/Int32/UInt32/Double/String）、DataValue（值 + StatusCode，时间戳与诊断对外暴露属终点内待补项）。数组/矩阵与其余标量类型为永久非目标 |
+| 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、OPC UA BuiltInType 0–22 Variant 标量、同质一维/空数组与多维矩阵、DataValue（值 + StatusCode；时间戳与诊断对外暴露属终点内待补项） |
 | 可靠性 | 连接阶段超时映射、传输无关退避重连规划、Publish 超时处置（Requeue/FailBack）、KeepAlive 空闲监督、通知序列号追踪、有界通知队列 |
 | 资源限制与失败行为 | 见第 7 节，逐项给出实际值与来源；范围内的失败一律显式拒绝并返回错误，不静默截断 |
 | 互操作 | 三套独立实现交叉验证：asyncua 1.1.8（`SecurityPolicy None`，`opc.tcp://127.0.0.1:4840`）、node-opcua 2.191.0（`opc.tcp://127.0.0.1:4841`）、open62541 v1.3.19（`opc.tcp://127.0.0.1:4842`，公开 CI 从源码构建）；MoonBit 客户端对三套栈均跑通 Browse → Read → Write → 回读 → CloseSession |
@@ -115,7 +115,7 @@
 | 类型 | 状态 | 范围与限制 | 实现文件 |
 |---|---|---|---|
 | NodeId | Supported | 标识符覆盖 Numeric / String / Guid / ByteString；线序支持 TwoByte / FourByte / Numeric / String 紧凑编码；Guid/ByteString 用于解码服务端会话令牌并在请求头中原样回送，客户端不主动构造这两类 NodeId | `uabinary/node_id.mbt` |
-| Variant | Partial | 标量仅 Null、Boolean、Int32、UInt32、Double、String；数组/矩阵与其余标量类型显式拒绝，且属永久非目标（第 9 节），不作为后续里程碑 | `uabinary/variant.mbt` |
+| Variant | Supported | BuiltInType 0–22 标量；同质一维数组、显式类型空数组、行主序扁平值加维度的矩阵；拒绝 Null/嵌套/混合类型数组、非法维度和越界标量 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；`live_read` 真实读取 Float[3] 与 Float[2,2] |
 | DataValue | Partial | 对外暴露值与 StatusCode；源/服务时间戳与皮秒字段被消费以保持线位，但**未对外暴露**（对外暴露属第 3 节终点内待补项，见第 8 节）；保留编码位显式拒绝 | `uabinary/variant.mbt` |
 | ExpandedNodeId | Partial | 嵌入 NodeId + 可选 NamespaceUri + ServerIndex；仅 Browse 引用描述解码使用 | `uabinary/node_id.mbt` |
 
@@ -174,7 +174,7 @@
   本项目终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名，仅面向受控网络；
   安全面扩张不属于本项目目标，如需生产级安全通道应由宿主网关或另一项目承担。
 - **端点选择与服务发现（GetEndpoints / FindServers）**：端点由调用方直接给定。
-- **Variant 数组 / 矩阵与第 5 节未列出的标量类型**：解码器显式拒绝，不计划扩展。
+- **递归 Variant、嵌套数组及 BuiltInType 23–25**：当前依赖与公共模型不支持递归 DataValue/Variant/DiagnosticInfo 值；数据访问常用的 BuiltInType 0–22、数组和矩阵已纳入终态。
 - HistoryRead / HistoryUpdate、MethodCall、TranslateBrowsePathsToNodeIds、RegisterNodes/UnregisterNodes、Query 等未列入第 3 节的服务。
 - 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
 - 为 JavaScript / Wasm / Wasm-GC 提供 socket I/O；这三个后端只验证纯协议核心。

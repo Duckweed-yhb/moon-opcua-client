@@ -1,13 +1,70 @@
 ///|
-/// Scalar Variant values required by the initial Read client.
+/// OPC UA scalar, array, and matrix values used by data-access services.
 #derive(Eq, Debug)
 pub enum Variant {
   Null
   Boolean(Bool)
+  SByte(Int32)
+  Byte(UInt32)
+  Int16(Int32)
+  UInt16(UInt16)
   Int32(Int32)
   UInt32(Int64)
+  Int64(Int64)
+  UInt64(UInt64)
+  Float(Float)
   Double(Double)
   String(String)
+  NullString
+  DateTime(Int64)
+  Guid(Array[Int32])
+  ByteString(Array[Int32]?)
+  XmlElement(String?)
+  NodeId(NodeId)
+  ExpandedNodeId(ExpandedNodeId)
+  StatusCode(Int64)
+  QualifiedName(VariantQualifiedName)
+  LocalizedText(VariantLocalizedText)
+  ExtensionObject(VariantExtensionObject)
+  Array(VariantArrayValue)
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct VariantQualifiedName {
+  namespace_index : Int32
+  name : String
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct VariantLocalizedText {
+  locale : String?
+  text : String?
+}
+
+///|
+#derive(Eq, Debug)
+pub enum VariantExtensionBody {
+  NoBody
+  ByteString(Array[Int32])
+  XmlElement(String)
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct VariantExtensionObject {
+  type_id : NodeId
+  body : VariantExtensionBody
+}
+
+///|
+/// A homogeneous one-dimensional array or flattened matrix.
+#derive(Eq, Debug)
+pub(all) struct VariantArrayValue {
+  element_type : Int32
+  values : Array[Variant]
+  dimensions : Array[Int32]?
 }
 
 ///|
@@ -23,14 +80,75 @@ pub fn double_variant(value : Double) -> Variant {
 }
 
 ///|
+/// Construct a Float scalar Variant across package boundaries.
+pub fn float_variant(value : Float) -> Variant {
+  Variant::Float(value)
+}
+
+///|
 /// Construct a String scalar Variant across package boundaries.
 pub fn string_variant(value : String) -> Variant {
   Variant::String(value)
 }
 
 ///|
-/// Encode one scalar OPC UA Variant, including its type encoding byte.
+/// Construct a validated homogeneous one-dimensional Variant array.
+pub fn array_variant(values : Array[Variant]) -> Result[Variant, String] {
+  if values.is_empty() {
+    return Err("uabinary: empty Variant array requires an explicit type")
+  }
+  let array : VariantArrayValue = {
+    element_type: variant_type_id(values[0]),
+    values,
+    dimensions: None,
+  }
+  match validate_variant_array(array) {
+    Ok(_) => Ok(Variant::Array(array))
+    Err(error) => Err(error)
+  }
+}
+
+///|
+/// Construct a validated empty one-dimensional array for a built-in type id.
+pub fn empty_array_variant(element_type : Int32) -> Result[Variant, String] {
+  let array : VariantArrayValue = {
+    element_type,
+    values: [],
+    dimensions: None,
+  }
+  match validate_variant_array(array) {
+    Ok(_) => Ok(Variant::Array(array))
+    Err(error) => Err(error)
+  }
+}
+
+///|
+/// Construct a validated matrix from row-major flattened values.
+pub fn matrix_variant(
+  values : Array[Variant],
+  dimensions : Array[Int32],
+) -> Result[Variant, String] {
+  if values.is_empty() {
+    return Err("uabinary: Variant matrix cannot be empty")
+  }
+  let array : VariantArrayValue = {
+    element_type: variant_type_id(values[0]),
+    values,
+    dimensions: Some(dimensions),
+  }
+  match validate_variant_array(array) {
+    Ok(_) => Ok(Variant::Array(array))
+    Err(error) => Err(error)
+  }
+}
+
+///|
+/// Encode one scalar, array, or matrix OPC UA Variant.
 pub fn encode_variant(value : Variant) -> Array[Int32] {
+  match validate_variant(value) {
+    Err(error) => abort(error)
+    Ok(_) => ()
+  }
   let writer = @moonua.UaWriter::new()
   writer.write_variant(to_moonua_variant(value)) catch {
     _ => abort("uabinary: MoonUA rejected a validated Variant")
@@ -39,7 +157,7 @@ pub fn encode_variant(value : Variant) -> Array[Int32] {
 }
 
 ///|
-/// Decode one scalar Variant and return the next position.
+/// Decode one scalar, array, or matrix Variant and return the next position.
 pub fn decode_variant(
   data : Array[Int32],
   start : Int32,
@@ -48,29 +166,17 @@ pub fn decode_variant(
     return Err("uabinary: truncated Variant encoding byte")
   }
   let encoding = data[start]
-  // Array and dimensions flags are deliberately outside the first milestone.
-  if (encoding & 0xC0) != 0 {
-    return Err("uabinary: array or matrix Variant is not implemented")
-  }
   let type_id = encoding & 0x3F
-  if type_id != 0 &&
-    type_id != 1 &&
-    type_id != 6 &&
-    type_id != 7 &&
-    type_id != 11 &&
-    type_id != 12 {
-    return Err(
-      "uabinary: unsupported scalar Variant type " + type_id.to_string(),
-    )
+  if !is_supported_variant_type(type_id) {
+    return Err("uabinary: unsupported Variant type " + type_id.to_string())
   }
   let reader = @moonua.UaReader::from_bytes(wire_to_bytes(data, start))
   let decoded = reader.read_variant() catch {
-    _ => return Err("uabinary: malformed scalar Variant")
+    _ => return Err("uabinary: malformed Variant")
   }
   match from_moonua_variant(decoded) {
     Some(value) => Ok((value, start + reader.position()))
-    None =>
-      Err("uabinary: unsupported scalar Variant type " + type_id.to_string())
+    None => Err("uabinary: unsupported Variant type " + type_id.to_string())
   }
 }
 
@@ -140,6 +246,10 @@ fn to_moonua_variant(value : Variant) -> @moonua.VariantValue {
   match value {
     Variant::Null => @moonua.VariantValue::Null
     Variant::Boolean(value) => @moonua.VariantValue::BoolValue(value)
+    Variant::SByte(value) => @moonua.VariantValue::SByteValue(value)
+    Variant::Byte(value) => @moonua.VariantValue::ByteValue(value)
+    Variant::Int16(value) => @moonua.VariantValue::Int16Value(value)
+    Variant::UInt16(value) => @moonua.VariantValue::UInt16Value(value)
     Variant::Int32(value) => @moonua.VariantValue::Int32Value(value)
     Variant::UInt32(value) => {
       if value < 0L || value > 0xFFFF_FFFFL {
@@ -147,8 +257,67 @@ fn to_moonua_variant(value : Variant) -> @moonua.VariantValue {
       }
       @moonua.VariantValue::UInt32Value(value.to_uint())
     }
+    Variant::Int64(value) => @moonua.VariantValue::Int64Value(value)
+    Variant::UInt64(value) => @moonua.VariantValue::UInt64Value(value)
+    Variant::Float(value) => @moonua.VariantValue::FloatValue(value)
     Variant::Double(value) => @moonua.VariantValue::DoubleValue(value)
     Variant::String(value) => @moonua.VariantValue::StringValue(Some(value))
+    Variant::NullString => @moonua.VariantValue::StringValue(None)
+    Variant::DateTime(value) =>
+      @moonua.VariantValue::DateTimeValue(@moonua.UaDateTime::from_ticks(value))
+    Variant::Guid(value) =>
+      @moonua.VariantValue::GuidValue(
+        Bytes::from_array(value.map(item => item.to_byte())),
+      )
+    Variant::ByteString(value) =>
+      @moonua.VariantValue::ByteStringValue(
+        value.map(items => Bytes::from_array(items.map(item => item.to_byte()))),
+      )
+    Variant::XmlElement(value) => @moonua.VariantValue::XmlElementValue(value)
+    Variant::NodeId(value) =>
+      @moonua.VariantValue::NodeIdValue(to_moonua_node_id(value))
+    Variant::ExpandedNodeId(value) =>
+      @moonua.VariantValue::ExpandedNodeIdValue({
+        node_id: to_moonua_node_id(value.node_id),
+        namespace_uri: value.namespace_uri,
+        server_index: value.server_index.map(item => item.to_uint()),
+      })
+    Variant::StatusCode(value) =>
+      @moonua.VariantValue::StatusCodeValue(
+        @moonua.StatusCode::new(value.to_uint()),
+      )
+    Variant::QualifiedName(value) =>
+      @moonua.VariantValue::QualifiedNameValue({
+        namespace_index: value.namespace_index.to_uint16(),
+        name: value.name,
+      })
+    Variant::LocalizedText(value) =>
+      @moonua.VariantValue::LocalizedTextValue({
+        locale: value.locale,
+        text: value.text,
+      })
+    Variant::ExtensionObject(value) => {
+      let body = match value.body {
+        NoBody => @moonua.ExtensionObjectBody::NoBody
+        ByteString(items) =>
+          @moonua.ExtensionObjectBody::ByteString(
+            Bytes::from_array(items.map(item => item.to_byte())),
+          )
+        XmlElement(text) => @moonua.ExtensionObjectBody::XmlElement(text)
+      }
+      @moonua.VariantValue::ExtensionObjectValue({
+        type_id: to_moonua_node_id(value.type_id),
+        body,
+      })
+    }
+    Variant::Array(value) => {
+      let upstream : @moonua.VariantArray = {
+        element_type: value.element_type.reinterpret_as_uint(),
+        values: value.values.map(to_moonua_variant),
+        dimensions: value.dimensions,
+      }
+      @moonua.VariantValue::ArrayValue(upstream)
+    }
   }
 }
 
@@ -158,12 +327,228 @@ fn from_moonua_variant(value : @moonua.VariantValue) -> Variant? {
   match value {
     @moonua.VariantValue::Null => Some(Variant::Null)
     @moonua.VariantValue::BoolValue(value) => Some(Variant::Boolean(value))
+    @moonua.VariantValue::SByteValue(value) => Some(Variant::SByte(value))
+    @moonua.VariantValue::ByteValue(value) => Some(Variant::Byte(value))
+    @moonua.VariantValue::Int16Value(value) => Some(Variant::Int16(value))
+    @moonua.VariantValue::UInt16Value(value) => Some(Variant::UInt16(value))
     @moonua.VariantValue::Int32Value(value) => Some(Variant::Int32(value))
     @moonua.VariantValue::UInt32Value(value) =>
       Some(Variant::UInt32(value.to_int64()))
+    @moonua.VariantValue::Int64Value(value) => Some(Variant::Int64(value))
+    @moonua.VariantValue::UInt64Value(value) => Some(Variant::UInt64(value))
+    @moonua.VariantValue::FloatValue(value) => Some(Variant::Float(value))
     @moonua.VariantValue::DoubleValue(value) => Some(Variant::Double(value))
     @moonua.VariantValue::StringValue(Some(value)) =>
       Some(Variant::String(value))
-    _ => None
+    @moonua.VariantValue::StringValue(None) => Some(Variant::NullString)
+    @moonua.VariantValue::DateTimeValue(value) =>
+      Some(Variant::DateTime(value.ticks))
+    @moonua.VariantValue::GuidValue(value) =>
+      Some(Variant::Guid(bytes_to_wire(value)))
+    @moonua.VariantValue::ByteStringValue(value) =>
+      Some(Variant::ByteString(value.map(bytes_to_wire)))
+    @moonua.VariantValue::XmlElementValue(value) =>
+      Some(Variant::XmlElement(value))
+    @moonua.VariantValue::NodeIdValue(value) =>
+      from_moonua_node_id(value).map(item => Variant::NodeId(item))
+    @moonua.VariantValue::ExpandedNodeIdValue(value) =>
+      match from_moonua_node_id(value.node_id) {
+        Some(node_id) =>
+          Some(
+            Variant::ExpandedNodeId({
+              node_id,
+              namespace_uri: value.namespace_uri,
+              server_index: value.server_index.map(item => item.to_int64()),
+            }),
+          )
+        None => None
+      }
+    @moonua.VariantValue::StatusCodeValue(value) =>
+      Some(Variant::StatusCode(value.raw().to_int64()))
+    @moonua.VariantValue::QualifiedNameValue(value) =>
+      Some(
+        Variant::QualifiedName({
+          namespace_index: value.namespace_index.to_int(),
+          name: value.name,
+        }),
+      )
+    @moonua.VariantValue::LocalizedTextValue(value) =>
+      Some(Variant::LocalizedText({ locale: value.locale, text: value.text, }))
+    @moonua.VariantValue::ExtensionObjectValue(value) => {
+      let type_id = match from_moonua_node_id(value.type_id) {
+        Some(value) => value
+        None => return None
+      }
+      let body = match value.body {
+        @moonua.ExtensionObjectBody::NoBody => VariantExtensionBody::NoBody
+        @moonua.ExtensionObjectBody::ByteString(items) =>
+          VariantExtensionBody::ByteString(bytes_to_wire(items))
+        @moonua.ExtensionObjectBody::XmlElement(text) =>
+          VariantExtensionBody::XmlElement(text)
+      }
+      Some(Variant::ExtensionObject({ type_id, body, }))
+    }
+    @moonua.VariantValue::ArrayValue(value) => {
+      let values : Array[Variant] = []
+      for item in value.values {
+        match from_moonua_variant(item) {
+          Some(converted) => values.push(converted)
+          None => return None
+        }
+      }
+      Some(
+        Variant::Array({
+          element_type: value.element_type.reinterpret_as_int(),
+          values,
+          dimensions: value.dimensions,
+        }),
+      )
+    }
+  }
+}
+
+///|
+fn is_supported_variant_type(type_id : Int32) -> Bool {
+  type_id >= 0 && type_id <= 22
+}
+
+///|
+fn variant_type_id(value : Variant) -> Int32 {
+  match value {
+    Null => 0
+    Boolean(_) => 1
+    SByte(_) => 2
+    Byte(_) => 3
+    Int16(_) => 4
+    UInt16(_) => 5
+    Int32(_) => 6
+    UInt32(_) => 7
+    Int64(_) => 8
+    UInt64(_) => 9
+    Float(_) => 10
+    Double(_) => 11
+    String(_) | NullString => 12
+    DateTime(_) => 13
+    Guid(_) => 14
+    ByteString(_) => 15
+    XmlElement(_) => 16
+    NodeId(_) => 17
+    ExpandedNodeId(_) => 18
+    StatusCode(_) => 19
+    QualifiedName(_) => 20
+    LocalizedText(_) => 21
+    ExtensionObject(_) => 22
+    Array(value) => value.element_type
+  }
+}
+
+///|
+fn validate_variant(value : Variant) -> Result[Unit, String] {
+  match value {
+    SByte(item) if item < -128 || item > 127 =>
+      Err("uabinary: SByte Variant is outside its wire range")
+    Byte(item) if item > 255 =>
+      Err("uabinary: Byte Variant is outside its wire range")
+    Int16(item) if item < -32768 || item > 32767 =>
+      Err("uabinary: Int16 Variant is outside its wire range")
+    UInt32(item) if item < 0L || item > 0xFFFF_FFFFL =>
+      Err("uabinary: UInt32 Variant is outside its wire range")
+    Guid(items) if items.length() != 16 =>
+      Err("uabinary: Guid Variant must contain exactly 16 bytes")
+    Guid(items) | ByteString(Some(items)) => validate_wire_bytes(items)
+    StatusCode(item) if item < 0L || item > 0xFFFF_FFFFL =>
+      Err("uabinary: StatusCode Variant is outside its wire range")
+    QualifiedName(item) if item.namespace_index < 0 ||
+      item.namespace_index > 0xFFFF =>
+      Err("uabinary: QualifiedName namespace index is outside UInt16")
+    ExtensionObject({ body: ByteString(items), .. }) =>
+      validate_wire_bytes(items)
+    Array(array) => validate_variant_array(array)
+    _ => Ok(())
+  }
+}
+
+///|
+fn to_moonua_node_id(value : NodeId) -> @moonua.NodeId {
+  match value {
+    Numeric(namespace_index~, identifier~) =>
+      @moonua.NodeId::numeric(namespace_index.to_uint16(), identifier.to_uint())
+    String(namespace_index~, identifier~) =>
+      @moonua.NodeId::string(namespace_index.to_uint16(), identifier)
+    Guid(namespace_index~, identifier~) =>
+      @moonua.NodeId::guid(namespace_index.to_uint16(), identifier)
+    ByteString(namespace_index~, identifier~) =>
+      @moonua.NodeId::bytes(namespace_index.to_uint16(), identifier)
+  }
+}
+
+///|
+fn from_moonua_node_id(value : @moonua.NodeId) -> NodeId? {
+  let namespace_index = value.namespace_index.to_int()
+  match value.identifier {
+    @moonua.NodeIdIdentifier::Numeric(identifier) =>
+      Some(NodeId::Numeric(namespace_index~, identifier=identifier.to_int64()))
+    @moonua.NodeIdIdentifier::String(identifier) =>
+      Some(NodeId::String(namespace_index~, identifier~))
+    @moonua.NodeIdIdentifier::Guid(identifier) =>
+      Some(NodeId::Guid(namespace_index~, identifier~))
+    @moonua.NodeIdIdentifier::Opaque(identifier) =>
+      Some(NodeId::ByteString(namespace_index~, identifier~))
+  }
+}
+
+///|
+fn validate_wire_bytes(items : Array[Int32]) -> Result[Unit, String] {
+  for item in items {
+    if item < 0 || item > 255 {
+      return Err("uabinary: byte value is outside 0..255")
+    }
+  }
+  Ok(())
+}
+
+///|
+fn validate_variant_array(array : VariantArrayValue) -> Result[Unit, String] {
+  if array.element_type == 0 || !is_supported_variant_type(array.element_type) {
+    return Err(
+      "uabinary: unsupported Variant array element type " +
+      array.element_type.to_string(),
+    )
+  }
+  for item in array.values {
+    match item {
+      Null | Array(_) =>
+        return Err("uabinary: Variant arrays require non-null scalar elements")
+      _ => ()
+    }
+    if variant_type_id(item) != array.element_type {
+      return Err("uabinary: Variant array elements must be homogeneous")
+    }
+    match validate_variant(item) {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+  }
+  match array.dimensions {
+    None => Ok(())
+    Some(dimensions) => {
+      if dimensions.length() < 2 {
+        return Err("uabinary: Variant matrix requires at least two dimensions")
+      }
+      let mut product = 1L
+      for dimension in dimensions {
+        if dimension <= 0 {
+          return Err("uabinary: Variant matrix dimensions must be positive")
+        }
+        product = product * dimension.to_int64()
+        if product > array.values.length().to_int64() {
+          return Err("uabinary: Variant matrix dimensions exceed value count")
+        }
+      }
+      if product != array.values.length().to_int64() {
+        return Err("uabinary: Variant matrix dimensions do not match values")
+      }
+      Ok(())
+    }
   }
 }

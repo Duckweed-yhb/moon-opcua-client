@@ -45,7 +45,7 @@ cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && 
 moon run examples/live_crosscheck --target native 127.0.0.1 4841
 ```
 
-Native 当前为 156/156，其余三个后端各为 155/155（2026-12-10 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 159/159，其余三个后端各为 158/158（2026-12-11 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
@@ -98,8 +98,8 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
   Read 时间戳/诊断数组对外暴露、Event/StatusChange 通知、通知重传与序列号确认闭环，以及
   Renew／入站乱序／通知序号陈旧／FailBack／分桶队列宿主接线／`A` 中止块触发源等证据补齐。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
-  证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；Variant 数组/矩阵
-  与未列标量类型；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
+  证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
+  递归 Variant 及 BuiltInType 23–25；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
 - 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；多块拆分与重组双向已实现，并在本机真实链路
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节

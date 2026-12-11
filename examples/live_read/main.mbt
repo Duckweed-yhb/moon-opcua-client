@@ -181,7 +181,7 @@ fn run_connected(
   // Walk the Demo branch through the paged Browse planner. The controlled
   // server splits references per page, so this exercises Browse ->
   // BrowseNext rounds over the real transport before reading the variable.
-  let limits = match @clientcore.PagedBrowseLimits::new(4, 100) {
+  let limits = match @clientcore.PagedBrowseLimits::new(8, 100) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
@@ -467,6 +467,95 @@ fn run_connected(
     )
   }
   println("Read back: " + reread_value.to_string())
+
+  // Read legal Float array and matrix nodes from the same real server. This
+  // proves DataValue no longer rejects the array/dimensions encoding flags.
+  let aggregate_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle = handle + 1L
+  let float_array_node = @uabinary.string_node_id(2, "Demo.FloatArray").unwrap()
+  let float_matrix_node = @uabinary.string_node_id(2, "Demo.FloatMatrix").unwrap()
+  let aggregate_read = @services.ReadRequest::new(
+    aggregate_header,
+    0.0,
+    @services.TimestampsToReturn::Neither,
+    [
+      @services.read_value(float_array_node),
+      @services.read_value(float_matrix_node),
+    ],
+  ).unwrap()
+  let aggregate_body = match
+    exchange(connection, channel, @services.encode_read_request(aggregate_read)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (aggregate_response, aggregate_end) = match
+    @services.decode_read_response(aggregate_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if aggregate_end != aggregate_body.length() ||
+    aggregate_response.results.length() != 2 {
+    return Err("live-read: expected Float array and matrix results")
+  }
+  match aggregate_response.results[0].value {
+    Some(
+      @uabinary.Variant::Array(
+        {
+          element_type: 10,
+          values: [
+            @uabinary.Variant::Float(1.25F),
+            @uabinary.Variant::Float(2.5F),
+            @uabinary.Variant::Float(3.75F),
+          ],
+          dimensions: None,
+        },
+      ),
+    ) => ()
+    _ => return Err("live-read: Float array value mismatch")
+  }
+  match aggregate_response.results[1].value {
+    Some(
+      @uabinary.Variant::Array(
+        {
+          element_type: 10,
+          values: [
+            @uabinary.Variant::Float(1.0F),
+            @uabinary.Variant::Float(2.0F),
+            @uabinary.Variant::Float(3.0F),
+            @uabinary.Variant::Float(4.0F),
+          ],
+          dimensions: Some([2, 2]),
+        },
+      ),
+    ) => ()
+    Some(@uabinary.Variant::Array(value)) => {
+      let dimension_text = match value.dimensions {
+        None => "none"
+        Some(items) => items.map(item => item.to_string()).join(",")
+      }
+      return Err(
+        "live-read: Float matrix value mismatch type=" +
+        value.element_type.to_string() +
+        " dimensions=" +
+        dimension_text +
+        " values=" +
+        value.values.length().to_string(),
+      )
+    }
+    _ => return Err("live-read: Float matrix value mismatch (not an array)")
+  }
+  println("Variant array: Float[3] PASS")
+  println("Variant matrix: Float[2,2] PASS")
 
   let close = match
     session.begin_close(

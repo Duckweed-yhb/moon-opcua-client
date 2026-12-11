@@ -20,10 +20,11 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 | 传输与编码 | `opc.tcp`、UA-TCP、UA Binary |
 | 安全与身份 | 仅 `SecurityPolicy None`、`MessageSecurityMode None`、Anonymous |
 | 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext；Read/Write；CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
+| 数据访问类型 | OPC UA BuiltInType 0–22 标量；同质一维数组、空数组与带维度校验的多维矩阵 |
 | 真实网络目标 | Native |
 | 纯协议核心目标 | JavaScript、Wasm、Wasm-GC（不提供 socket I/O） |
 
-**永久非目标**：签名或加密通道、证书链校验、用户名或 X.509 身份、端点发现、Variant 数组/矩阵、上述集合之外的服务、服务器侧、PubSub、Companion Specification 与 CTT 认证。后续开发只补齐这一最终范围内的字段、行为、互操作证据和可靠性，不扩张协议或安全范围。
+**永久非目标**：签名或加密通道、证书链校验、用户名或 X.509 身份、端点发现、上述集合之外的服务、服务器侧、PubSub、Companion Specification 与 CTT 认证。后续开发只补齐这一最终范围内的字段、行为、互操作证据和可靠性，不扩张协议或安全范围。
 
 完整能力矩阵、限制和证据入口统一记录在 [CONFORMANCE.md](CONFORMANCE.md)，开发顺序见 [docs/ROADMAP.md](docs/ROADMAP.md)；两份文档采用同一终点。
 
@@ -38,12 +39,12 @@ moon add Duckweed/moon-opcua-client@0.4.0
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.4.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.4.0` 核对。本版接入 open62541 `v1.3.19` 作为第三套独立实现的交叉验证，并修复该路径暴露的四个真实缺陷：ResponseHeader 拒绝非空与 null StringTable、RequestHeader 时间戳写死 0 触发 `Bad_InvalidTimestamp`、匿名 policyId 写死触发 `Bad_IdentityTokenInvalid`。发布后的 `main` 仅增加文档，协议实现和公开 API 与 `0.4.0` 一致。
+`0.4.0` 已于 2026-12-09 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.4.0` 核对。当前 `main` 在该版本基础上新增 OPC UA BuiltInType 0–22、Variant 数组与矩阵支持，并通过受控服务器真实读取 Float 数组和 2×2 Float 矩阵；这些新增能力将在下一版本发布。
 
 ### 快速验收入口
 
 - 安装与包信息：`moon add Duckweed/moon-opcua-client@0.4.0`、`moon view Duckweed/moon-opcua-client@0.4.0`
-- 自动测试：Native 156 项；JavaScript、Wasm、Wasm-GC 各 155 项
+- 自动测试：Native 159 项；JavaScript、Wasm、Wasm-GC 各 158 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
 - [当前申报版本 CI（五个作业全部通过）](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48509106777)
 
@@ -94,7 +95,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
 - 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
-- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；标量 Variant 和 DataValue 基于 MoonUA 编解码；
+- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–22 标量、同质数组及矩阵，DataValue 基于 MoonUA 编解码并增加本地边界校验；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
 - `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块接收侧解析仅单测覆盖，两个主流实现均不主动发送）；
@@ -117,7 +118,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 156 项、JavaScript/Wasm/Wasm-GC 各 155 项测试；
+- Native 159 项、JavaScript/Wasm/Wasm-GC 各 158 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
@@ -167,7 +168,7 @@ open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
 永久非目标（完整 SDK、PubSub、Companion Spec、CTT 认证、**签名/加密通道与证书链校验、用户名口令与
-X.509 令牌**、端点发现 GetEndpoints/FindServers、Variant 数组与未列标量类型等）见第 9 节——这些
+X.509 令牌**、端点发现 GetEndpoints/FindServers 等）见第 9 节——这些
 不是「以后会做」，本项目永久不做，申报材料同口径；本项目未参加
 OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（现状、验收标准、证据来源、状态）见
 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -231,7 +232,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 156/156；JavaScript、Wasm、Wasm-GC 各为 155/155。GitHub
+Native 当前为 159/159；JavaScript、Wasm、Wasm-GC 各为 158/158。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活，以及请求/响应双向多块分块共八条链路。

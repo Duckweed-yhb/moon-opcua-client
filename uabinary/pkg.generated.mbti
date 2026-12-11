@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn array_variant(Array[Variant]) -> Result[Variant, String]
+
 pub fn boolean_variant(Bool) -> Variant
 
 pub fn decode_data_value(Array[Int32], Int32) -> Result[(DataValue, Int32), String]
@@ -18,11 +20,17 @@ pub fn decode_variant(Array[Int32], Int32) -> Result[(Variant, Int32), String]
 
 pub fn double_variant(Double) -> Variant
 
+pub fn empty_array_variant(Int32) -> Result[Variant, String]
+
 pub fn encode_data_value(DataValue) -> Array[Int32]
 
 pub fn encode_node_id(NodeId) -> Array[Int32]
 
 pub fn encode_variant(Variant) -> Array[Int32]
+
+pub fn float_variant(Float) -> Variant
+
+pub fn matrix_variant(Array[Variant], Array[Int32]) -> Result[Variant, String]
 
 pub fn numeric_node_id(Int32, Int64) -> Result[NodeId, String]
 
@@ -58,10 +66,61 @@ pub enum NodeId {
 pub enum Variant {
   Null
   Boolean(Bool)
+  SByte(Int32)
+  Byte(UInt32)
+  Int16(Int32)
+  UInt16(UInt16)
   Int32(Int32)
   UInt32(Int64)
+  Int64(Int64)
+  UInt64(UInt64)
+  Float(Float)
   Double(Double)
   String(String)
+  NullString
+  DateTime(Int64)
+  Guid(Array[Int32])
+  ByteString(Array[Int32]?)
+  XmlElement(String?)
+  NodeId(NodeId)
+  ExpandedNodeId(ExpandedNodeId)
+  StatusCode(Int64)
+  QualifiedName(VariantQualifiedName)
+  LocalizedText(VariantLocalizedText)
+  ExtensionObject(VariantExtensionObject)
+  Array(VariantArrayValue)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VariantArrayValue {
+  element_type : Int32
+  values : Array[Variant]
+  dimensions : Array[Int32]?
+}
+
+#derive(Eq, @debug.Debug)
+pub enum VariantExtensionBody {
+  NoBody
+  ByteString(Array[Int32])
+  XmlElement(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VariantExtensionObject {
+  type_id : NodeId
+  body : VariantExtensionBody
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VariantLocalizedText {
+  locale : String?
+  text : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VariantQualifiedName {
+  namespace_index : Int32
+  name : String
 }
 
 // Type aliases
