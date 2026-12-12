@@ -18,14 +18,14 @@ pub(all) struct WriteRequest {
 }
 
 ///|
-/// WriteResponse carries one StatusCode per written node, in request order.
-/// DiagnosticInfo entries are kept outside this focused milestone; the
-/// decoder rejects a non-empty diagnostic array instead of silently dropping
-/// server information.
+/// WriteResponse carries one StatusCode per written node, in request order, plus
+/// the server's DiagnosticInfo array. Both are decoded; nothing the server sent
+/// is dropped.
 #derive(Eq, Debug)
 pub(all) struct WriteResponse {
   response_header : ResponseHeader
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -87,7 +87,7 @@ pub fn encode_write_request(value : WriteRequest) -> Array[Int32] {
 }
 
 ///|
-/// Encode TypeId 676 and a WriteResponse with an empty diagnostic array.
+/// Encode TypeId 676 and a WriteResponse.
 /// This helper is primarily useful for deterministic protocol fixtures and
 /// mock-server tests.
 pub fn encode_write_response(value : WriteResponse) -> Array[Int32] {
@@ -99,8 +99,7 @@ pub fn encode_write_response(value : WriteResponse) -> Array[Int32] {
   for result in value.results {
     push_write_u32(out, result)
   }
-  // DiagnosticInfos[]
-  push_write_u32(out, 0L)
+  out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
   out
 }
 
@@ -141,15 +140,19 @@ pub fn decode_write_response(
     results.push(status)
     position = next
   }
-  let (diagnostic_count, end) = match
+  let (diagnostic_count, diagnostic_start) = match
     read_write_array_length(data, position, "Write diagnostics") {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: WriteResponse DiagnosticInfo is not implemented")
+  let (diagnostics, response_end) = match
+    @uabinary.decode_diagnostic_info_array(
+      data, diagnostic_start, diagnostic_count,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  Ok(({ response_header, results, }, end))
+  Ok(({ response_header, results, diagnostics, }, response_end))
 }
 
 ///|

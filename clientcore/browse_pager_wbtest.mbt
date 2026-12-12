@@ -12,6 +12,7 @@ fn browse_next_response(
       string_table: [],
     },
     results: [{ status_code, continuation_point, references, }],
+    diagnostics: [],
   }
 }
 
@@ -28,6 +29,7 @@ fn browse_response(
       string_table: [],
     },
     results: [{ status_code: 0L, continuation_point, references, }],
+    diagnostics: [],
   }
 }
 
@@ -146,6 +148,7 @@ test "BrowseNext cardinality mismatch is rejected" {
       { status_code: 0L, continuation_point: None, references: [], },
       { status_code: 0L, continuation_point: None, references: [], },
     ],
+    diagnostics: [],
   }
   assert_eq(
     paginator.accept_next(mismatched),
@@ -190,6 +193,7 @@ test "release acceptance accepts a clean release response" {
       string_table: [],
     },
     results: [{ status_code: 0L, continuation_point: None, references: [], }],
+    diagnostics: [],
   }
   assert_eq(paginator.accept_release(release_ok), Ok(()))
 }
@@ -209,6 +213,7 @@ test "release acceptance rejects a failed service result" {
       string_table: [],
     },
     results: [],
+    diagnostics: [],
   }
   assert_eq(
     paginator.accept_release(release_failed),
@@ -233,6 +238,7 @@ test "release acceptance rejects a per-result bad status" {
     results: [
       { status_code: 0x804A_0000L, continuation_point: None, references: [], },
     ],
+    diagnostics: [],
   }
   assert_eq(
     paginator.accept_release(release_bad_result),
@@ -254,6 +260,7 @@ test "initial Browse rejects a failed result status" {
     results: [
       { status_code: 0x8034_0000L, continuation_point: None, references: [], },
     ],
+    diagnostics: [],
   }
   assert_eq(
     paginator.begin_browse(failed),

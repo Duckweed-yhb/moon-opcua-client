@@ -64,6 +64,7 @@ test "CreateMonitoredItems response roundtrips and enforces result pairing" {
         revised_queue_size: 1,
       },
     ],
+    diagnostics: [],
   }
   let wire = encode_create_monitored_items_response(response)
   let (decoded, end) = decode_create_monitored_items_response(wire, 0).unwrap()
@@ -80,6 +81,7 @@ test "CreateMonitoredItems response roundtrips and enforces result pairing" {
       string_table: [],
     },
     results: [],
+    diagnostics: [],
   }
   assert_eq(
     request.pair_response(short),
@@ -134,6 +136,7 @@ test "DeleteSubscriptions response roundtrips and keeps bad status codes" {
       string_table: [],
     },
     results: [0L, 0x8034_0000L],
+    diagnostics: [],
   }
   let wire = encode_delete_subscriptions_response(response)
   let (decoded, end) = decode_delete_subscriptions_response(wire, 0).unwrap()

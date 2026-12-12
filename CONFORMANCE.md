@@ -83,7 +83,7 @@
 | 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
 |---|---|---|---|---|---|
 | CreateSession（匿名、None） | Supported | `services/create_session.mbt` | TypeId 461/464、协商限额校验、会话身份暴露、错误 TypeId 拒绝 | `live_read` 真实建会 | 端点描述与服务器证书被解码器跳过、不保留 |
-| ActivateSession（匿名令牌） | Supported | `services/activate_session.mbt` | TypeId 467/470、nonce 与逐证书结果往返、诊断数组非空拒绝 | `live_read` 真实激活 | 仅匿名身份；诊断信息数组非空时显式报错 |
+| ActivateSession（匿名令牌） | Supported | `services/activate_session.mbt` | TypeId 467/470、nonce 与逐证书结果往返、诊断数组解码并暴露 | `live_read` 真实激活 | 仅匿名身份 |
 | CloseSession（含 delete_subscriptions） | Supported | `services/close_session.mbt` | TypeId 473/476、删除策略标志、错误 TypeId 拒绝 | `live_read` 主动关闭会话 | — |
 | 端点选择 / 发现服务（GetEndpoints、FindServers） | Out of scope | — | — | — | 永久非目标（第 9 节）：本项目不做端点选择与服务发现，端点由调用方直接给定；CreateSession 响应中的端点描述被解码器跳过 |
 
@@ -93,7 +93,7 @@
 |---|---|---|---|---|---|
 | Browse（TypeId 527/530） | Supported | `services/browse.mbt` | 前向浏览、引用身份与显示元数据、续传点索引、错误服务/畸形 Boolean 拒绝 | `live_read` 真实浏览 Objects/Demo 分支 | — |
 | BrowseNext（TypeId 533/536）分页 | Supported | `services/browse.mbt`、`clientcore/browse_pager.mbt` | 续传点校验、结果/引用/CP 字节上限、分页页数与累计引用上限、无效/过期游标安全失败 | `live_read` 经受控服务器分页层走完 Browse→BrowseNext | 过期/非法游标路径仅单测与桩层覆盖，未在真实断链上复现 |
-| Read（TypeId 631/634） | Supported | `services/read.mbt` | Value 属性 13、四种时间戳选择、结果按序号配对、缺结果拒绝、源/服务时间戳与皮秒暴露、诊断数组解码（上限 4096 条） | `live_read` 读取 23.5 并回读校验；写带源时间戳的值后以 `Both` 回读，源时间戳逐 tick 相等、服务时间戳落在本次运行窗口（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） | 其余服务响应的诊断数组仍显式拒绝非空，见第 8 节 |
+| Read（TypeId 631/634） | Supported | `services/read.mbt` | Value 属性 13、四种时间戳选择、结果按序号配对、缺结果拒绝、源/服务时间戳与皮秒暴露、诊断数组解码（上限 4096 条） | `live_read` 读取 23.5 并回读校验；写带源时间戳的值后以 `Both` 回读，源时间戳逐 tick 相等、服务时间戳落在本次运行窗口（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） | 其余服务响应的诊断数组于 2026-12-12 补齐解码 |
 | Write（TypeId 673/676） | Supported | `services/write.mbt` | Value 属性 13、结果保序配对、缺结果拒绝、坏状态码保留 | `live_read` 回写 25.75 并回读 25.75；`live_badcode` 写只读变量返回 BadUserAccessDenied（0x801F0000），逐节点结果保序保留 | — |
 | CreateSubscription（TypeId 787/790） | Supported | `services/subscription.mbt` | 限额校验、请求/响应往返 | `live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue` | — |
 | CreateMonitoredItems（TypeId 751/754） | Supported | `services/subscription.mbt` | 结果配对、逐监控项状态码与修订采样间隔 | 同上 | — |
@@ -149,7 +149,7 @@
 | 通知队列 | 每监控项桶长与单 Publish 通知数上限由 `NotificationLimits` 配置；桶满丢本桶最旧，单批超限整批拒绝 | `clientcore/notification_queue.mbt` |
 | KeepAlive 空闲窗口 | 示例默认 3,000 ms | `clientcore/notification_tracker.mbt`、`examples/*/main.mbt` |
 | 确认台账窗口 | 待确认序号上限由 `AcknowledgementLedger::new(subscription_id, max_pending)` 配置；示例取 16，超限显式报 `acknowledgement window is full` | `clientcore/acknowledgement.mbt`、`examples/live_subscription/main.mbt` |
-| DiagnosticInfo 解码限额 | 嵌套深度上限 8 层；单个响应最多 4096 条（Read 与订阅路径各自校验） | `uabinary/diagnostic_info.mbt`、`services/read.mbt`、`services/subscription.mbt` |
+| DiagnosticInfo 解码限额 | 单个响应最多 4096 条（Read、Publish、Write、Browse、BrowseNext、ActivateSession、CreateMonitoredItems、DeleteSubscriptions 共用 `uabinary.decode_diagnostic_info_array`）；嵌套深度上限 8 层 | `uabinary/diagnostic_info.mbt`、`services/*` |
 | 单通道在途请求 | 同一时刻只允许一个在途 service 请求；失败后未重置通道实例时，再次发请求会报 `clientcore: one service request is already outstanding`；重连路径在重建通道前调用 `channel.reset()` 清除，非重连复用路径不自动清除 | `clientcore/handshake.mbt`、README「通道 outstanding 标志观察」 |
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
@@ -173,10 +173,10 @@
 4. **证据补齐（不改实现范围）**：Event / StatusChange 真实链路、确认区间真实链路、OpenSecureChannel Renew、
    入站序号乱序/重放、通知序号陈旧/跳跃、FailBack 与队列溢出、分桶队列宿主接线、`A` 中止块真实触发源。
    这些能力已在第 3 节范围内，缺的是真实链路证据而非功能；逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。
-5. **其余服务响应的诊断数组**：Write、Browse/BrowseNext、ActivateSession、CreateMonitoredItems、
-   DeleteSubscriptions 的响应当前对非空 DiagnosticInfo 数组显式报错；Read 与 Publish 路径已解码并对外暴露。
+5. ~~**其余服务响应的诊断数组**~~（2026-12-12 已完成）：Write、Browse/BrowseNext、ActivateSession、
+   CreateMonitoredItems、DeleteSubscriptions 的响应都解码并暴露 DiagnosticInfo 数组，与 Read、
+   Publish 一致；共用 `uabinary.decode_diagnostic_info_array`，单响应上限 4096 条。
 6. ~~**第二实现互操作**~~（2026-12-08 已完成 node-opcua 路径）：node-opcua 2.191.0 本地独立实现服务器交叉验证通过（Browse/Read/Write/回读/CloseSession）。~~**第三实现互操作**~~（2026-12-09 已完成 open62541 路径）：open62541 `v1.3.19` 在公开 CI 从源码构建并启动自写最小 oracle（端点 4842），`examples/live_crosscheck` 跑通同一组断言，run `48308550400` @ `e4fe801` 全绿；该路径暴露并修复了四个此前两栈互操作未触发的客户端缺陷（非空/null StringTable、RequestHeader 时间戳、匿名 PolicyId）。
-4. **证据补齐（不改实现范围）**：OpenSecureChannel Renew、入站序号乱序/重放、通知序号陈旧/跳跃、FailBack 与队列溢出、分桶队列宿主接线、`A` 中止块真实触发源。这些能力已在第 3 节范围内，缺的是真实链路证据而非功能。`live-interop` 的 GitHub runner 实跑已于 2026-12-09 核实通过（见附录），不再列为缺口。
 
 ## 9. 永久非目标（Out of scope）
 

@@ -105,12 +105,13 @@ pub(all) struct BrowseResult {
 }
 
 ///|
-/// BrowseResponse service model. DiagnosticInfo entries are rejected until a
-/// typed diagnostic model is available.
+/// BrowseResponse service model. The server's DiagnosticInfo array is decoded
+/// and exposed alongside the results.
 #derive(Eq, Debug)
 pub(all) struct BrowseResponse {
   response_header : ResponseHeader
   results : Array[BrowseResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -132,12 +133,13 @@ pub fn BrowseResponse::pending_continuations(
 
 ///|
 /// BrowseNextResponse service model (Part 4 §5.8.3). It reuses the same
-/// BrowseResult layout as BrowseResponse; diagnostic entries are rejected
-/// until a typed diagnostic model is available.
+/// BrowseResult layout as BrowseResponse and exposes the diagnostic array.
+///
 #derive(Eq, Debug)
 pub(all) struct BrowseNextResponse {
   response_header : ResponseHeader
   results : Array[BrowseResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -265,15 +267,19 @@ pub fn decode_browse_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  let (diagnostic_count, end) = match
+  let (diagnostic_count, diagnostic_start) = match
     read_browse_array_length(data, position, "Browse diagnostics", true) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: BrowseResponse DiagnosticInfo is not implemented")
+  let (diagnostics, response_end) = match
+    @uabinary.decode_diagnostic_info_array(
+      data, diagnostic_start, diagnostic_count,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  Ok(({ response_header, results, }, end))
+  Ok(({ response_header, results, diagnostics, }, response_end))
 }
 
 ///|
@@ -302,15 +308,19 @@ pub fn decode_browse_next_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  let (diagnostic_count, end) = match
+  let (diagnostic_count, diagnostic_start) = match
     read_browse_array_length(data, position, "BrowseNext diagnostics", true) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: BrowseNextResponse DiagnosticInfo is not implemented")
+  let (diagnostics, response_end) = match
+    @uabinary.decode_diagnostic_info_array(
+      data, diagnostic_start, diagnostic_count,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  Ok(({ response_header, results, }, end))
+  Ok(({ response_header, results, diagnostics, }, response_end))
 }
 
 ///|

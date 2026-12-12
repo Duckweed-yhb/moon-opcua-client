@@ -157,6 +157,7 @@ test "BrowseResponse preserves indexed continuation points for BrowseNext" {
       { status_code: 0L, continuation_point: None, references: [], },
       { status_code: 0L, continuation_point: Some([1, 2, 3]), references: [], },
     ],
+    diagnostics: [],
   }
   let pending = response.pending_continuations()
   assert_eq(pending.length(), 1)

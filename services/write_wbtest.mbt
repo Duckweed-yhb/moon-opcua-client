@@ -34,13 +34,14 @@ test "WriteResponse decodes ordered status codes" {
       string_table: [],
     },
     results: [0L, 0x8034_0000L],
+    diagnostics: [],
   }
   let encoded = encode_write_response(response)
   assert_eq(decode_write_response(encoded, 0), Ok((response, encoded.length())))
 }
 
 ///|
-test "WriteResponse rejects wrong service and unsupported diagnostics" {
+test "WriteResponse rejects a wrong service TypeId" {
   assert_eq(
     decode_write_response(
       @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 673L).unwrap()),
@@ -55,14 +56,11 @@ test "WriteResponse rejects wrong service and unsupported diagnostics" {
       service_result: 0L,
       string_table: [],
     },
-    results: [],
+    results: [0x801F_0000L],
+    diagnostics: [@uabinary.empty_diagnostic_info()],
   }
   let encoded = encode_write_response(response)
-  encoded[encoded.length() - 4] = 1
-  assert_eq(
-    decode_write_response(encoded, 0),
-    Err("services: WriteResponse DiagnosticInfo is not implemented"),
-  )
+  assert_eq(decode_write_response(encoded, 0), Ok((response, encoded.length())))
 }
 
 ///|
@@ -86,6 +84,7 @@ test "Write response pairing preserves order and rejects missing results" {
       string_table: [],
     },
     results: [0L, 0L],
+    diagnostics: [],
   }
   assert_eq(request.pair_response(response), Ok([0L, 0L]))
   let short : WriteResponse = {
@@ -96,6 +95,7 @@ test "Write response pairing preserves order and rejects missing results" {
       string_table: [],
     },
     results: [0L],
+    diagnostics: [],
   }
   assert_eq(
     request.pair_response(short),

@@ -27,6 +27,7 @@ test "ActivateSession response roundtrips nonce and status results" {
     },
     server_nonce: [1, 2, 3, 4],
     results: [0L, 0x8012_0000L],
+    diagnostics: [],
   }
   let encoded = encode_activate_session_response(response)
   assert_eq(
@@ -36,7 +37,7 @@ test "ActivateSession response roundtrips nonce and status results" {
 }
 
 ///|
-test "ActivateSession validates identity and response diagnostics" {
+test "ActivateSession validates identity and decodes diagnostics" {
   let header = RequestHeader::anonymous(0L, 1L, 1000L).unwrap()
   assert_eq(
     ActivateSessionRequest::anonymous(header, ""),
@@ -50,12 +51,12 @@ test "ActivateSession validates identity and response diagnostics" {
       string_table: [],
     },
     server_nonce: [],
-    results: [],
+    results: [0x8012_0000L],
+    diagnostics: [@uabinary.empty_diagnostic_info()],
   }
   let encoded = encode_activate_session_response(response)
-  encoded[encoded.length() - 4] = 1
   assert_eq(
     decode_activate_session_response(encoded, 0),
-    Err("services: ActivateSessionResponse diagnostics are not implemented"),
+    Ok((response, encoded.length())),
   )
 }

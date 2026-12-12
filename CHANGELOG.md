@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 六个服务的响应诊断数组改为解码并暴露：`WriteResponse`、`BrowseResponse`、`BrowseNextResponse`、
+  `ActivateSessionResponse`、`CreateMonitoredItemsResponse`、`DeleteSubscriptionsResponse` 都新增
+  `diagnostics : Array[DiagnosticInfo]`，不再对非空 DiagnosticInfo 数组报「未实现」。解码统一走
+  新增的 `uabinary.decode_diagnostic_info_array`（单响应上限 4096 条），夹具编码走
+  `uabinary.encode_diagnostic_info_array`，因此解码后的响应可以原样写回。至此 Read、Publish 与
+  其余六个服务对诊断信息的处理一致。
+
 ### 变更
 
 - 收口 `v0.5.0` 之后的版本分叉。`v0.5.0` 指向 `74101e2`；截至 `955462c`，main 在标签之后
@@ -14,9 +23,13 @@
   补丁版本，这些条目随下一版本并入对应版本段。
 - CI：三处 `hustcer/setup-moonbit` 由 `@v1` 固定到 `@v1.22`，并传入 `GITHUB_TOKEN`
   （该 action 通过 GitHub API 解析发行版，共享 runner IP 上未认证请求会被限流）；
-  `protocol matrix` 的安装步骤改为 `continue-on-error`，失败时先清掉
-  `$MOONBIT_HOME/.setup-moonbit-downloads` 里被截断的缓存再重试一次，并在之后加一步
-  `moon version --all` 让工具链问题在注解里可见；两次都失败仍判红。
+  `protocol matrix` 的 Windows 腿改为直接下载官方 `binaries/latest/moonbit-windows-x86_64.zip`
+  与 `cores/core-latest.tar.gz` 并装到 `~/.moon`，带三次退避重试，装完立刻 `moon version --all`；
+  Windows 矩阵项钉在 `windows-2022`。改动后 run `48977443590` @ `ecce11c` 五个作业全绿
+  （含 `protocol matrix (windows-2022)`）。
+- 说明 `0.5.0` 与 main 的差异边界：`0.5.0` 的库源码与 `955462c` 一致；本节的诊断数组改动是
+  真正的库变更（六个响应结构新增字段），因此 main 的库源码此后领先已发布的 `0.5.0`，
+  待下一版本发布时并入版本段，并会附带一条破坏性变更说明。
 
 ## [0.5.0] - 2026-12-11
 

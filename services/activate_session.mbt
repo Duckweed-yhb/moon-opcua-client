@@ -9,12 +9,14 @@ pub(all) struct ActivateSessionRequest {
 
 ///|
 /// ActivateSession response fields required to install the renewed server
-/// nonce and inspect per-certificate validation results.
+/// nonce, inspect per-certificate validation results, and read the server's
+/// DiagnosticInfo array.
 #derive(Eq, Debug)
 pub(all) struct ActivateSessionResponse {
   response_header : ResponseHeader
   server_nonce : Array[Int32]
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -62,7 +64,7 @@ pub fn encode_activate_session_request(
 }
 
 ///|
-/// Encode TypeId 470 with an empty DiagnosticInfo array.
+/// Encode TypeId 470 with the response's diagnostic array.
 pub fn encode_activate_session_response(
   value : ActivateSessionResponse,
 ) -> Array[Int32] {
@@ -75,13 +77,12 @@ pub fn encode_activate_session_response(
   for result in value.results {
     push_activate_u32(out, result)
   }
-  push_activate_u32(out, 0L)
+  out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
   out
 }
 
 ///|
-/// Decode TypeId 470. DiagnosticInfo entries are rejected explicitly until a
-/// public diagnostic model is available.
+/// Decode TypeId 470, including the server's DiagnosticInfo array.
 pub fn decode_activate_session_response(
   data : Array[Int32],
   start : Int32,
@@ -119,16 +120,19 @@ pub fn decode_activate_session_response(
     results.push(result)
     position = next
   }
-  let (diagnostic_count, end) = match read_activate_count(data, position) {
+  let (diagnostic_count, diagnostic_start) = match
+    read_activate_count(data, position) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err(
-      "services: ActivateSessionResponse diagnostics are not implemented",
-    )
+  let (diagnostics, response_end) = match
+    @uabinary.decode_diagnostic_info_array(
+      data, diagnostic_start, diagnostic_count,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  Ok(({ response_header, server_nonce, results, }, end))
+  Ok(({ response_header, server_nonce, results, diagnostics, }, response_end))
 }
 
 ///|

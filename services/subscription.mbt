@@ -11,9 +11,8 @@
 ///   DeleteSubscriptionsRequest 847 / Response 850
 /// NotificationData bodies carry the DefaultBinary encoding ids, not the data
 /// type ids: DataChangeNotification 811, StatusChangeNotification 820,
-/// EventNotificationList 916. DiagnosticInfo entries are decoded and exposed on
-/// the Read, Publish, and DataChange paths; the remaining services still reject
-/// a non-empty diagnostic array explicitly (see CONFORMANCE.md §8).
+/// EventNotificationList 916. Every response this module decodes exposes its
+/// DiagnosticInfo array, so a server diagnostic is never dropped on the floor.
 
 ///|
 /// One monitored item requested by CreateMonitoredItems.
@@ -76,6 +75,7 @@ pub(all) struct MonitoredItemResult {
 pub(all) struct CreateMonitoredItemsResponse {
   response_header : ResponseHeader
   results : Array[MonitoredItemResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -143,6 +143,7 @@ pub(all) struct DeleteSubscriptionsRequest {
 pub(all) struct DeleteSubscriptionsResponse {
   response_header : ResponseHeader
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 ///|
@@ -417,15 +418,17 @@ pub fn decode_create_monitored_items_response(
     })
     position = _filter
   }
-  let (diagnostic_count, end) = match
+  let (diagnostic_count, diagnostic_start) = match
     read_sub_array_length(data, position, "MonitoredItems diagnostics") {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err("services: MonitoredItems DiagnosticInfo is not implemented")
+  let (diagnostics, response_end) = match
+    decode_diagnostic_info_array(data, diagnostic_start, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  Ok(({ response_header, results, }, end))
+  Ok(({ response_header, results, diagnostics, }, response_end))
 }
 
 // ---------------------------------------------------------------------------
@@ -639,17 +642,17 @@ pub fn decode_delete_subscriptions_response(
     results.push(status)
     position = next
   }
-  let (diagnostic_count, end) = match
+  let (diagnostic_count, diagnostic_start) = match
     read_sub_array_length(data, position, "DeleteSubscriptions diagnostics") {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if diagnostic_count != 0 {
-    return Err(
-      "services: DeleteSubscriptions DiagnosticInfo is not implemented",
-    )
+  let (diagnostics, response_end) = match
+    decode_diagnostic_info_array(data, diagnostic_start, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
   }
-  Ok(({ response_header, results, }, end))
+  Ok(({ response_header, results, diagnostics, }, response_end))
 }
 
 // ---------------------------------------------------------------------------
@@ -689,7 +692,7 @@ pub fn encode_create_monitored_items_response(
     push_sub_u32(out, result.revised_queue_size)
     push_empty_extension(out)
   }
-  push_sub_u32(out, 0L) // DiagnosticInfos[]
+  out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
   out
 }
 
@@ -824,7 +827,7 @@ pub fn encode_delete_subscriptions_response(
   for status in value.results {
     push_sub_u32(out, status)
   }
-  push_sub_u32(out, 0L) // DiagnosticInfos[]
+  out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
   out
 }
 

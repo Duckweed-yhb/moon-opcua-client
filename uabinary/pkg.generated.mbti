@@ -8,6 +8,8 @@ import {
 // Values
 pub const MAX_DIAGNOSTIC_INFO_DEPTH : Int32 = 8
 
+pub const MAX_DIAGNOSTIC_INFO_ENTRIES : Int32 = 4096
+
 pub fn array_variant(Array[Variant]) -> Result[Variant, String]
 
 pub fn boolean_variant(Bool) -> Variant
@@ -17,6 +19,8 @@ pub fn data_value(Variant?, Int64?) -> DataValue
 pub fn decode_data_value(Array[Int32], Int32) -> Result[(DataValue, Int32), String]
 
 pub fn decode_diagnostic_info(Array[Int32], Int32) -> Result[(DiagnosticInfo, Int32), String]
+
+pub fn decode_diagnostic_info_array(Array[Int32], Int32, Int32) -> Result[(Array[DiagnosticInfo], Int32), String]
 
 pub fn decode_expanded_node_id(Array[Int32], Int32) -> Result[(ExpandedNodeId, Int32), String]
 
@@ -33,6 +37,8 @@ pub fn empty_diagnostic_info() -> DiagnosticInfo
 pub fn encode_data_value(DataValue) -> Array[Int32]
 
 pub fn encode_diagnostic_info(DiagnosticInfo) -> Array[Int32]
+
+pub fn encode_diagnostic_info_array(Array[DiagnosticInfo]) -> Array[Int32]
 
 pub fn encode_node_id(NodeId) -> Array[Int32]
 

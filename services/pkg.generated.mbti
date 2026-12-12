@@ -108,6 +108,7 @@ pub(all) struct ActivateSessionResponse {
   response_header : ResponseHeader
   server_nonce : Array[Int32]
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)
@@ -149,6 +150,7 @@ pub fn BrowseNextRequest::new(RequestHeader, Bool, Array[Array[Int32]]) -> Resul
 pub(all) struct BrowseNextResponse {
   response_header : ResponseHeader
   results : Array[BrowseResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 pub fn BrowseNextResponse::pending_continuations(Self) -> Array[(Int32, Array[Int32])]
 
@@ -167,6 +169,7 @@ pub fn BrowseRequest::default_view(RequestHeader, Int64, Array[BrowseDescription
 pub(all) struct BrowseResponse {
   response_header : ResponseHeader
   results : Array[BrowseResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 pub fn BrowseResponse::pending_continuations(Self) -> Array[(Int32, Array[Int32])]
 
@@ -210,6 +213,7 @@ pub fn CreateMonitoredItemsRequest::pair_response(Self, CreateMonitoredItemsResp
 pub(all) struct CreateMonitoredItemsResponse {
   response_header : ResponseHeader
   results : Array[MonitoredItemResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)
@@ -276,6 +280,7 @@ pub fn DeleteSubscriptionsRequest::new(RequestHeader, Array[Int64]) -> Result[Se
 pub(all) struct DeleteSubscriptionsResponse {
   response_header : ResponseHeader
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)
@@ -480,6 +485,7 @@ pub fn WriteRequest::pair_response(Self, WriteResponse) -> Result[Array[Int64], 
 pub(all) struct WriteResponse {
   response_header : ResponseHeader
   results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)

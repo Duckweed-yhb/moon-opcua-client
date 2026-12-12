@@ -144,6 +144,54 @@ fn decode_diagnostic_info_at(
 }
 
 ///|
+/// Upper bound on how many DiagnosticInfo entries one response may carry, so a
+/// hostile or broken server cannot drive unbounded decoding work.
+pub const MAX_DIAGNOSTIC_INFO_ENTRIES : Int32 = 4096
+
+///|
+/// Decode `count` consecutive DiagnosticInfo entries starting at `start` and
+/// return them with the position after the last one. Every service response
+/// that carries a DiagnosticInfo array uses this, so the cap and the error text
+/// stay in one place.
+pub fn decode_diagnostic_info_array(
+  data : Array[Int32],
+  start : Int32,
+  count : Int32,
+) -> Result[(Array[DiagnosticInfo], Int32), String] {
+  if count < 0 {
+    return Err("uabinary: negative DiagnosticInfo count")
+  }
+  if count > MAX_DIAGNOSTIC_INFO_ENTRIES {
+    return Err("uabinary: diagnostic array exceeds the decode cap")
+  }
+  let mut position = start
+  let diagnostics : Array[DiagnosticInfo] = []
+  for _ in 0..<count {
+    let (diagnostic, next) = match decode_diagnostic_info(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    diagnostics.push(diagnostic)
+    position = next
+  }
+  Ok((diagnostics, position))
+}
+
+///|
+/// Encode a DiagnosticInfo array: the length prefix followed by each entry, so
+/// a decoded response can be re-encoded by the fixture encoders.
+pub fn encode_diagnostic_info_array(
+  values : Array[DiagnosticInfo],
+) -> Array[Int32] {
+  let out : Array[Int32] = []
+  push_diagnostic_u32(out, values.length().to_int64())
+  for value in values {
+    push_diagnostic_info(out, value, 0)
+  }
+  out
+}
+
+///|
 /// Encode one DiagnosticInfo, including nested inner diagnostics. Used by
 /// deterministic fixtures and the read-response encoder.
 pub fn encode_diagnostic_info(value : DiagnosticInfo) -> Array[Int32] {

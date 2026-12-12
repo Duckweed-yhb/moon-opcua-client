@@ -16,6 +16,7 @@ test "Session lifecycle reaches Active and closes cleanly" {
     },
     server_nonce: [3, 4],
     results: [],
+    diagnostics: [],
   })
   .unwrap()
   assert_eq(session.phase(), SessionPhase::Active)
@@ -56,6 +57,7 @@ test "Session forwards an injected UA DateTime into every request header" {
     },
     server_nonce: [3, 4],
     results: [],
+    diagnostics: [],
   })
   .unwrap()
   let header = session
@@ -119,6 +121,7 @@ test "Session lifecycle rejects invalid order and bad activation" {
       },
       server_nonce: [],
       results: [],
+      diagnostics: [],
     }),
     Err("clientcore: ActivateSession returned bad StatusCode 2149908480"),
   )
@@ -194,6 +197,7 @@ test "Session lifecycle rejects a mismatched activation RequestHandle" {
       },
       server_nonce: [],
       results: [],
+      diagnostics: [],
     }),
     Err("clientcore: response RequestHandle mismatch: expected 7, got 8"),
   )
@@ -217,6 +221,7 @@ test "Session lifecycle rejects a mismatched CloseSession RequestHandle" {
     },
     server_nonce: [],
     results: [],
+    diagnostics: [],
   })
   .unwrap()
   ignore(session.begin_close(9L, 1000L, true).unwrap())
