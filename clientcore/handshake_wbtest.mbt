@@ -464,3 +464,85 @@ test "accept_service_frames reassembles a multi-chunk correlated response" {
   assert_true(response_frames.length() > 1)
   assert_eq(client.accept_service_frames(response_frames), Ok(response_body))
 }
+
+///|
+test "channel renewal replaces the token and keeps the channel open" {
+  let client = ClientHandshake::new("opc.tcp://127.0.0.1:4840")
+  match open_test_channel(client, 65_535L, 65_535L) {
+    Ok(_) => ()
+    Err(error) => fail("open_test_channel failed: " + error)
+  }
+  assert_eq(client.phase(), HandshakePhase::ChannelOpen)
+  let before = match client.channel_token() {
+    Some(value) => value
+    None => fail("no channel token after open")
+  }
+  let header = @services.RequestHeader::anonymous(0L, 7L, 1000L).unwrap()
+  let renew = match
+    client.renew_channel(
+      @services.OpenSecureChannelRequest::renew_none(header, 60_000L).unwrap(),
+    ) {
+    Ok(value) => value
+    Err(error) => fail("renew_channel failed: " + error)
+  }
+  let chunk = match @securechannel.decode_open_chunk(renew) {
+    Ok(value) => value
+    Err(error) => fail("decode_open_chunk failed: " + error)
+  }
+  // A renewal rides on the existing channel, not a fresh one.
+  assert_eq(chunk.secure_channel_id, before.channel_id)
+  assert_eq(
+    client.renew_channel(
+      @services.OpenSecureChannelRequest::renew_none(header, 60_000L).unwrap(),
+    ),
+    Err("clientcore: a channel renewal is already outstanding"),
+  )
+  let renewed : @services.OpenSecureChannelResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 7L,
+      service_result: 0L,
+      string_table: [],
+    },
+    server_protocol_version: 0L,
+    security_token: {
+      channel_id: before.channel_id,
+      token_id: before.token_id + 1L,
+      created_at: 0L,
+      revised_lifetime: 60_000L,
+    },
+    server_nonce: [],
+  }
+  let response = match
+    client.accept_renew_response(
+      @securechannel.encode_open_chunk({
+        secure_channel_id: before.channel_id,
+        security_header: {
+          security_policy_uri: @securechannel.security_policy_none_uri(),
+          sender_certificate: None,
+          receiver_certificate_thumbprint: None,
+        },
+        sequence_header: {
+          sequence_number: 11L,
+          request_id: chunk.sequence_header.request_id,
+        },
+        body: @services.encode_open_secure_channel_response(renewed),
+      }),
+    ) {
+    Ok(value) => value
+    Err(error) => fail("accept_renew_response failed: " + error)
+  }
+  let after = match client.channel_token() {
+    Some(value) => value
+    None => fail("no channel token after renewal")
+  }
+  assert_eq(response.security_token.token_id, before.token_id + 1L)
+  assert_eq(after.token_id, before.token_id + 1L)
+  assert_eq(after.channel_id, before.channel_id)
+  assert_eq(client.phase(), HandshakePhase::ChannelOpen)
+  // The renewed channel serves the next service request again.
+  match client.send_service([]) {
+    Ok(_) => ()
+    Err(error) => fail("renewed channel refused a service request: " + error)
+  }
+}

@@ -76,7 +76,7 @@
 | SequenceNumber 与 RequestId 独立计数、回绕与重置 | Supported | `securechannel/sequence.mbt` | 独立计数、入站严格序、回绕到 1、新通道重置 | 真实链路请求/响应关联 | — |
 | 入站 SequenceNumber 严格序校验 | Partial | `securechannel/sequence.mbt` | 基线建立、缺口报错、被拒值不推进基线 | 无真实乱序/重放链路验证 | 仅单测覆盖 |
 | OPN / MSG / CLO 分块与通道令牌封装 | Supported | `securechannel/conversation.mbt` | None 策略空证书往返、MSG/CLO 令牌与正文保留、长度不一致拒绝 | 真实链路 OPN/MSG/CLO | — |
-| OpenSecureChannel Issue / Renew 与令牌响应 | Partial | `services/open_secure_channel.mbt`、`services/open_secure_channel_response.mbt` | Issue 往返、服务端 nonce 保留、错误 TypeId 拒绝、Renew 保留 nonce 与签名模式 | 仅 Issue 路径在 `live_read` 验证；Renew 无真实链路证据 | Renew 路径仅单测 |
+| OpenSecureChannel Issue / Renew 与令牌响应 | Supported | `services/open_secure_channel.mbt`、`services/open_secure_channel_response.mbt`、`clientcore/handshake.mbt` | Issue 往返、服务端 nonce 保留、错误 TypeId 拒绝、Renew 请求类型编码、OPN(Renew) 分块沿用现有通道 id、RequestId 与入站序号校验、令牌替换、续期与在途服务请求互斥、续期后通道继续可用 | Issue 与 Renew 都在 `live_read` 真实链路：开通通道并激活会话后发 OPN(Renew)，服务器回新令牌（同 `channel=6`，`token 13 -> 14`），随后同一会话的分页浏览、读取、回写、回读、元数据断言与 CloseSession 全部成功（`docs/evidence/2026-12-12-renew-local/01-live_read.log`） | 只覆盖 `SecurityPolicy None`；未实现按 `revised_lifetime` 自动续期的后台调度，续期由调用方显式发起 |
 
 ### 4.4 Session（Part 4）
 

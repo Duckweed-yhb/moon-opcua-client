@@ -341,6 +341,7 @@ pub(all) struct OpenSecureChannelRequest {
   requested_lifetime : Int64
 }
 pub fn OpenSecureChannelRequest::issue_none(RequestHeader, Int64) -> Result[Self, String]
+pub fn OpenSecureChannelRequest::renew_none(RequestHeader, Int64) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct OpenSecureChannelResponse {

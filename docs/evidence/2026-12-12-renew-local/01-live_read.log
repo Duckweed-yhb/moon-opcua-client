@@ -1,0 +1,19 @@
+$ moon run examples/live_read --target native
+Connected: opc.tcp://127.0.0.1:4840
+Secure channel opened
+Session created
+Session activated
+Secure channel renewed: channel=6 token 13 -> 14
+Paged browse: 10 references across 5 Browse round(s)
+Browsed: Objects/Demo/Temperature
+Node: ns=2;s=Demo.Temperature
+Status: Good
+Value: 23.5
+Wrote: 25.75
+Read back: 25.75
+Source timestamp: 134415557180100000 ticks
+Server timestamp: 134415557180113250 ticks
+Read metadata: source/server timestamps exposed, diagnostics=0 PASS
+Variant array: Float[3] PASS
+Variant matrix: Float[2,2] PASS
+Session closed

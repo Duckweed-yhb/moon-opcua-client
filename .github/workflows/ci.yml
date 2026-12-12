@@ -182,6 +182,7 @@ jobs:
           grep -q "OPC UA test server ready" /tmp/moon-opcua-server.log
           moon run examples/live_read --target native | tee /tmp/live-read.log
           grep -q "Session activated" /tmp/live-read.log
+          grep -q "Secure channel renewed: channel=" /tmp/live-read.log
           grep -q "Paged browse:" /tmp/live-read.log
           grep -q "Browsed: Objects/Demo/Temperature" /tmp/live-read.log
           grep -q "Node: ns=2;s=Demo.Temperature" /tmp/live-read.log

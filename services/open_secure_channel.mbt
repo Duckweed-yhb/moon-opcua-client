@@ -47,6 +47,26 @@ pub fn OpenSecureChannelRequest::issue_none(
   })
 }
 
+///|
+/// Construct the Renew request used to replace the security token of an already
+/// open channel. Under SecurityPolicy None the client nonce stays empty.
+pub fn OpenSecureChannelRequest::renew_none(
+  request_header : RequestHeader,
+  requested_lifetime : Int64,
+) -> Result[OpenSecureChannelRequest, String] {
+  if requested_lifetime < 0L || requested_lifetime > 0xFFFF_FFFFL {
+    return Err("services: requested channel lifetime is outside UInt32")
+  }
+  Ok({
+    request_header,
+    client_protocol_version: 0L,
+    request_type: SecurityTokenRequestType::Renew,
+    security_mode: MessageSecurityMode::None,
+    client_nonce: [],
+    requested_lifetime,
+  })
+}
+
 ///| Encode the service TypeId and OpenSecureChannelRequest body.
 
 ///|

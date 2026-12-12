@@ -4,6 +4,13 @@
 
 ### 新增
 
+- OpenSecureChannel Renew 落地：`services/open_secure_channel.mbt` 新增 `renew_none`；
+  `clientcore/handshake.mbt` 新增 `renew_channel` / `accept_renew_response`，在 `ChannelOpen`
+  阶段沿用现有通道 id 发 OPN(Renew)，校验入站序号与 RequestId、替换令牌，并用新增的
+  `renewing` 标志与在途服务请求互斥；`examples/live_read` 在会话激活后先续期再继续浏览与读写，
+  CI 的 `live-interop` 增加 `Secure channel renewed: channel=` 断言。本机真实链路实测
+  `channel=6 token 13 -> 14`，续期后同一会话继续工作，证据在
+  `docs/evidence/2026-12-12-renew-local/`。
 - 六个服务的响应诊断数组改为解码并暴露：`WriteResponse`、`BrowseResponse`、`BrowseNextResponse`、
   `ActivateSessionResponse`、`CreateMonitoredItemsResponse`、`DeleteSubscriptionsResponse` 都新增
   `diagnostics : Array[DiagnosticInfo]`，不再对非空 DiagnosticInfo 数组报「未实现」。解码统一走

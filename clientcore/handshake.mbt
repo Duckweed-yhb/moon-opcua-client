@@ -23,6 +23,8 @@ pub struct ClientHandshake {
   last_error : Array[String?]
   hello_receive_buffer : Array[Int64]
   hello_send_buffer : Array[Int64]
+  /// True between sending an OPN(Renew) and consuming its response.
+  renewing : Array[Bool]
 }
 
 ///|
@@ -58,6 +60,7 @@ pub fn ClientHandshake::new_with_buffers(
     last_error: [None],
     hello_receive_buffer: [receive_buffer_size],
     hello_send_buffer: [send_buffer_size],
+    renewing: [false],
   })
 }
 
@@ -453,4 +456,90 @@ fn[T] ClientHandshake::fail_value(
   self.phase[0] = HandshakePhase::Failed
   self.last_error[0] = Some(reason)
   Err(reason)
+}
+
+///|
+/// Wrap an OpenSecureChannelRequest with RequestType Renew in an OPN chunk on
+/// an already open channel. The OPN header carries the current channel id, and
+/// the channel keeps working until the response replaces its token.
+pub fn ClientHandshake::renew_channel(
+  self : ClientHandshake,
+  request : @services.OpenSecureChannelRequest,
+) -> Result[Array[Int32], String] {
+  if self.phase[0] != HandshakePhase::ChannelOpen {
+    return Err("clientcore: channel renewal requires an open SecureChannel")
+  }
+  if self.renewing[0] {
+    return Err("clientcore: a channel renewal is already outstanding")
+  }
+  if self.outstanding_request_id[0] is Some(_) {
+    return Err("clientcore: one service request is already outstanding")
+  }
+  let token = match self.token[0] {
+    None => return Err("clientcore: SecureChannel token is missing")
+    Some(value) => value
+  }
+  let sequence_number = self.sequence.allocate_sequence()
+  let request_id = self.sequence.allocate_request_id()
+  self.outstanding_request_id[0] = Some(request_id)
+  self.renewing[0] = true
+  Ok(
+    @securechannel.encode_open_chunk({
+      secure_channel_id: token.channel_id,
+      security_header: {
+        security_policy_uri: @securechannel.security_policy_none_uri(),
+        sender_certificate: None,
+        receiver_certificate_thumbprint: None,
+      },
+      sequence_header: { sequence_number, request_id, },
+      body: @services.encode_open_secure_channel_request(request),
+    }),
+  )
+}
+
+///|
+/// Consume an OPN(Renew) response: validate correlation, replace the channel
+/// token, and keep the channel open so in-flight service calls can continue.
+pub fn ClientHandshake::accept_renew_response(
+  self : ClientHandshake,
+  frame : Array[Int32],
+) -> Result[@services.OpenSecureChannelResponse, String] {
+  if !self.renewing[0] {
+    return Err("clientcore: no channel renewal is outstanding")
+  }
+  let chunk = match @securechannel.decode_open_chunk(frame) {
+    Err(e) => return self.fail_value(e)
+    Ok(value) => value
+  }
+  match self.sequence.accept_inbound(chunk.sequence_header.sequence_number) {
+    Err(e) => return self.fail_value(e)
+    Ok(_) => ()
+  }
+  match self.outstanding_request_id[0] {
+    None => return self.fail_value("clientcore: no outstanding OPN request")
+    Some(expected) =>
+      if chunk.sequence_header.request_id != expected {
+        return self.fail_value(
+          "clientcore: OPN response RequestId does not match the request",
+        )
+      }
+  }
+  let (response, end) = match
+    @services.decode_open_secure_channel_response(chunk.body, 0) {
+    Err(e) => return self.fail_value(e)
+    Ok(value) => value
+  }
+  if end != chunk.body.length() {
+    return self.fail_value("clientcore: trailing bytes in OPN response body")
+  }
+  if response.response_header.service_result != 0L {
+    return self.fail_value(
+      "clientcore: OpenSecureChannel service returned bad StatusCode " +
+      response.response_header.service_result.to_string(),
+    )
+  }
+  self.token[0] = Some(response.security_token)
+  self.outstanding_request_id[0] = None
+  self.renewing[0] = false
+  Ok(response)
 }

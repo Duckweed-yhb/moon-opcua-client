@@ -131,6 +131,59 @@ fn run_connected(
   }
   println("Session activated")
 
+  // Renew the SecureChannel security token over the live channel. The server
+  // answers with a new token for the same channel id and a higher token id, and
+  // the session must keep working over the renewed channel.
+  let old_token = match channel.channel_token() {
+    None => return Err("live-read: SecureChannel token is missing")
+    Some(value) => value
+  }
+  let renew_header = @services.RequestHeader::anonymous(
+    @services.ua_datetime_from_unix_millis(@transport.wall_clock_ms()),
+    3L,
+    10_000L,
+  ).unwrap()
+  let renew_request = match
+    @services.OpenSecureChannelRequest::renew_none(renew_header, 600_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let renew_frame = match channel.renew_channel(renew_request) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  match connection.write_frame(renew_frame) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let renew_response_frame = match connection.read_frame() {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let renew_response = match
+    channel.accept_renew_response(renew_response_frame) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let new_token = channel.channel_token().unwrap()
+  if new_token.channel_id != old_token.channel_id {
+    return Err("live-read: channel renewal changed the channel id")
+  }
+  if renew_response.security_token.token_id != new_token.token_id {
+    return Err("live-read: renewed token is not the one the handshake stored")
+  }
+  if new_token.token_id <= old_token.token_id {
+    return Err("live-read: channel renewal did not advance the token id")
+  }
+  println(
+    "Secure channel renewed: channel=" +
+    new_token.channel_id.to_string() +
+    " token " +
+    old_token.token_id.to_string() +
+    " -> " +
+    new_token.token_id.to_string(),
+  )
+
   let objects_header = match
     session.active_request_header(
       4L,
