@@ -25,40 +25,50 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup MoonBit
-        id: setup-moonbit
+        if: matrix.os == 'ubuntu-latest'
         uses: hustcer/setup-moonbit@v1.22
-        continue-on-error: true
         env:
-          # The action resolves and downloads the toolchain through the GitHub
-          # API. On shared runner IPs unauthenticated calls get rate limited,
-          # which is how the windows-latest leg failed twice (run 48779678117
-          # and run 48780270047, both at this step).
+          # The action resolves the release through the GitHub API; the runner
+          # token keeps those calls off the anonymous rate limit.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # The action caches a partially downloaded archive in
-      # $MOONBIT_HOME/.setup-moonbit-downloads and resumes from it. A resumed
-      # archive that is already truncated keeps failing the same way, so clear
-      # the cache before the single retry instead of resuming into it.
-      - name: Clear an interrupted MoonBit download
-        if: steps.setup-moonbit.outcome == 'failure'
+      # Every Windows run since 2026-12-11 fails inside this action while the
+      # same action succeeds on ubuntu (runs 48779678117, 48780270047,
+      # 48972303979, 48976180435, 48976678297). Installing the same official
+      # artifacts directly takes the action off the failing path: the binaries
+      # archive unpacks to bin/ and lib/, and the core bundle adds lib/core.
+      - name: Setup MoonBit (Windows, direct install with retries)
+        if: matrix.os == 'windows-2022'
         shell: pwsh
         run: |
-          $cache = Join-Path $env:USERPROFILE '.moon/.setup-moonbit-downloads'
-          if (Test-Path -LiteralPath $cache) {
-            Write-Host "clearing $cache"
-            Remove-Item -LiteralPath $cache -Recurse -Force
-          } else {
-            Write-Host "no partial download cache at $cache"
+          $ErrorActionPreference = 'Stop'
+          $moonHome = Join-Path $env:USERPROFILE '.moon'
+          function Get-MoonBitFile([string] $url, [string] $outFile) {
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+              try {
+                Write-Host "downloading $url (attempt $attempt)"
+                Invoke-WebRequest -Uri $url -OutFile $outFile -UseBasicParsing -TimeoutSec 900
+                return
+              } catch {
+                Write-Host "attempt $attempt failed: $($_.Exception.Message)"
+                if ($attempt -eq 3) { throw }
+                Start-Sleep -Seconds 15
+              }
+            }
           }
+          $zip = Join-Path $env:RUNNER_TEMP 'moonbit.zip'
+          Get-MoonBitFile 'https://cli.moonbitlang.com/binaries/latest/moonbit-windows-x86_64.zip' $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $moonHome -Force
+          $coreTar = Join-Path $env:RUNNER_TEMP 'moonbit-core.tar.gz'
+          Get-MoonBitFile 'https://cli.moonbitlang.com/cores/core-latest.tar.gz' $coreTar
+          $libDir = Join-Path $moonHome 'lib'
+          New-Item -ItemType Directory -Force -Path $libDir | Out-Null
+          tar -xzf $coreTar -C $libDir
+          (Join-Path $moonHome 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "MOON_HOME=$moonHome" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Setup MoonBit (retry from a clean cache)
-        if: steps.setup-moonbit.outcome == 'failure'
-        uses: hustcer/setup-moonbit@v1.22
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # Make a future toolchain failure legible from the annotations instead of
-      # leaving it inside the action's own download logic.
+      # Make a toolchain problem legible from the step list instead of hiding
+      # inside an install action.
       - name: Verify the MoonBit toolchain
         run: moon version --all
 
