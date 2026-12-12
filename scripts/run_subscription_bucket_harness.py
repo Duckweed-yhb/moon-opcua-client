@@ -1,0 +1,96 @@
+"""Bucketed notification queue and FailBack harness against the controlled server.
+
+Timeline:
+  1. Start the controlled OPC UA server and wait until it accepts TCP.
+  2. Run ``examples/live_subscription``: it creates one subscription with two
+     monitored items (Temperature and Pressure), acknowledges a DataChange, then
+     keeps enqueuing notifications into a two-entry-per-bucket queue without
+     draining until the Temperature bucket overflows, and finally lets one
+     Publish read time out so the FailBack policy fires.
+  3. Assert the two new markers: the overflow only dropped from the Temperature
+     bucket while the Pressure bucket kept its item, and FailBack reported one
+     failed-back cycle after a real socket timeout.
+
+What this does and does not prove: both assertions run against real DataChange
+traffic and a real socket deadline, but the queue itself is still fed by the
+host loop, not wired into a long-lived production receive loop.
+"""
+
+import pathlib
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SERVER_SCRIPT = ROOT / "scripts/run_test_server.py"
+READY_MARKER = "OPC UA test server ready"
+HOST = "127.0.0.1"
+PORT = 4840
+CLIENT_TIMEOUT = 180
+
+
+def listener_up(timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with socket.create_connection((HOST, PORT), timeout=1):
+                return True
+        except OSError:
+            time.sleep(0.3)
+    return False
+
+
+def main() -> int:
+    log = tempfile.NamedTemporaryFile(delete=False, suffix=".log", mode="w")
+    server = subprocess.Popen(
+        [sys.executable, str(SERVER_SCRIPT)],
+        cwd=str(ROOT),
+        stdout=log,
+        stderr=subprocess.STDOUT,
+    )
+    try:
+        if not listener_up(30.0):
+            print("controlled server never accepted TCP on 4840")
+            return 1
+        completed = subprocess.run(
+            ["moon", "run", "examples/live_subscription", "--target", "native"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=CLIENT_TIMEOUT,
+        )
+        output = completed.stdout + completed.stderr
+        print(output.rstrip())
+        failures = []
+        if completed.returncode != 0:
+            failures.append(f"client exited {completed.returncode}")
+        for marker in [
+            "Pressure monitored item created: id=",
+            "Bucket overflow: dropped_oldest=",
+            "Pressure bucket intact PASS",
+            "FailBack after a real socket timeout: failed_back=1 PASS",
+            "Subscription deleted",
+        ]:
+            if marker not in output:
+                failures.append(f"missing marker: {marker}")
+        if failures:
+            for failure in failures:
+                print("FAIL: " + failure)
+            return 1
+        print("subscription bucket and failback harness: PASS")
+        return 0
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            server.kill()
+        log.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

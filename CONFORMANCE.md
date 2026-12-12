@@ -109,8 +109,8 @@
 | Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job 并**在 GitHub ubuntu runner 实跑通过**（run `48332788552` @ `d33f941`，step「KeepAlive timeout reconnect and subscription rebuild」success）；2026-12-08 本机等价复跑 PASS（12290 ms，日志 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 | 耗尽/取消路径真实链路、纯静默（链路打开但不应答 Publish）场景仍缺，二者仅受控时钟单测 |
 | KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接；runner 实跑见 run `48332788552`；2026-12-08 本机串行复跑链路见 `06-liveness.log` | 耗尽/取消路径真实链路与纯静默场景仍缺，二者仅受控时钟单测 |
 | Publish 超时处置：Requeue 有序保留原始 body 与归属标签 | Supported | `clientcore/notification_queue.mbt`（注册表部分） | 负/重复/未知句柄拒绝、按序回放、标签归属命中、回放保序 | `run_requeue_harness.py`：旧句柄→新句柄、标签命中、deadline 重新武装、回放值 23.5 | — |
-| FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | 无真实链路证据 | 仅单测覆盖 |
-| 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Partial | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | 未接入任何真实示例链路，无互操作证据 | 核心仅单测；宿主侧接线待后续 |
+| FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：Publish 已发出后 socket 接收超时 150 ms，`on_timeout` 在 `FailBack` 策略下返回 `FailedBack`，`failed_back_count()==1`，迟到的 keep-alive 响应被消费后通道继续可用（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`） | 队列超上限转 FailBack 仍仅单测；本轮真实链路覆盖的是超时后 FailBack |
+| 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Partial | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：同一订阅两个监控项（handle 1/2），桶长 2 不 drain，实测 `dropped_oldest=1` 且另一桶条目仍在（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`）；已串入 CI `live-interop` | 单批超上限整批拒绝仍仅单测；桶内条目由示例宿主循环喂入，不是常驻接收循环 |
 
 ## 5. 数据类型与编码范围
 

@@ -223,6 +223,12 @@ jobs:
         shell: bash
         run: python scripts/run_liveness_harness.py
 
+      # 分桶队列与 FailBack：同一订阅下两个监控项，桶满只丢本桶最旧；以及真实 socket
+      # 超时后 FailBack 报明确失败。复用 127.0.0.1:4840，串行执行。
+      - name: Bucketed notification queue and FailBack after a real timeout
+        shell: bash
+        run: python scripts/run_subscription_bucket_harness.py
+
   # Third independent implementation. asyncua (Python) and node-opcua (JS) are
   # already covered above; open62541 is a C stack with its own encoder, view
   # service and session state machine. Building it here rather than only on the

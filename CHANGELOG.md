@@ -4,6 +4,12 @@
 
 ### 新增
 
+- 分桶队列与 FailBack 的真实链路断言：`examples/live_subscription` 在同一订阅下建两个监控项
+  （Temperature handle 1、Pressure handle 2），桶长 2 且不 drain，连续写 Temperature 直到其桶
+  溢出——实测 `dropped_oldest=1` 且 Pressure 桶的条目仍在；随后发一条 Publish 并把 socket 接收
+  超时设为 150 ms，超时后 `FailBack` 策略返回 `FailedBack`、`failed_back_count()==1`，迟到的
+  keep-alive 响应被消费使通道继续可用。新增 `scripts/run_subscription_bucket_harness.py` 并串入
+  CI `live-interop`，证据在 `docs/evidence/2026-12-12-bucket-failback/`。
 - OpenSecureChannel Renew 落地：`services/open_secure_channel.mbt` 新增 `renew_none`；
   `clientcore/handshake.mbt` 新增 `renew_channel` / `accept_renew_response`，在 `ChannelOpen`
   阶段沿用现有通道 id 发 OPN(Renew)，校验入站序号与 RequestId、替换令牌，并用新增的

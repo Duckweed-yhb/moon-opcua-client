@@ -317,6 +317,244 @@ fn run() -> Result[Unit, String] {
     }
   }
 
+  // 3c. Bucketed notification queue on the live link. A second monitored item
+  // on Demo.Pressure gives the queue a second bucket, so "drop the oldest only
+  // in this bucket" can be shown against real DataChange traffic.
+  let pressure_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  let pressure_item : @services.MonitoredItem = {
+    client_handle: 2L,
+    node_id: @uabinary.string_node_id(2, "Demo.Pressure").unwrap(),
+    sampling_interval: 100.0,
+    queue_size: 1,
+    discard_oldest: true,
+  }
+  let pressure_request = match
+    @services.CreateMonitoredItemsRequest::new(
+      pressure_header,
+      subscription_id,
+      @services.TimestampsToReturn::Neither,
+      [pressure_item],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let pressure_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_create_monitored_items_request(pressure_request),
+    ) {
+    Err(e) => return Err("subscription: Pressure item transport: " + e)
+    Ok(value) => value
+  }
+  let (pressure_response, pressure_end) = match
+    @services.decode_create_monitored_items_response(pressure_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if pressure_end != pressure_body.length() ||
+    pressure_response.results.length() != 1 ||
+    pressure_response.results[0].status_code != 0L {
+    return Err("subscription: Pressure monitored item was rejected")
+  }
+  println(
+    "Pressure monitored item created: id=" +
+    pressure_response.results[0].monitored_item_id.to_string(),
+  )
+
+  // Bucket size 2 and no draining: force Temperature changes until its bucket
+  // overflows, then check the Pressure bucket kept its own item.
+  let limits = match @clientcore.NotificationLimits::new(2, 8) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let queue = @clientcore.BoundedNotificationQueue::new(limits)
+  let mut rounds = 0
+  let mut wrote : Double = 30.5
+  while rounds < 6 && queue.dropped_oldest() == 0 {
+    rounds = rounds + 1
+    let write_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    handle[0] = handle[0] + 1L
+    wrote = wrote + 0.5
+    let write_request = @services.WriteRequest::new(write_header, [
+      @services.write_value(
+        node,
+        @uabinary.data_value(Some(@uabinary.double_variant(wrote)), None),
+      ),
+    ]).unwrap()
+    let write_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_write_request(write_request),
+      ) {
+      Err(e) => return Err("subscription: bucket write transport: " + e)
+      Ok(value) => value
+    }
+    let (write_response, _) = match
+      @services.decode_write_response(write_body, 0) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if write_response.results.length() != 1 || write_response.results[0] != 0L {
+      return Err("subscription: bucket probe write was rejected")
+    }
+    let round_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    handle[0] = handle[0] + 1L
+    let round_request : @services.PublishRequest = {
+      request_header: round_header,
+      acknowledgements: [],
+    }
+    let round_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_publish_request(round_request),
+      ) {
+      Err(e) => return Err("subscription: bucket publish transport: " + e)
+      Ok(value) => value
+    }
+    let (round_response, _) = match
+      @services.decode_publish_response(round_body, 0) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    for item in round_response.notification.items {
+      ignore(queue.enqueue(item))
+    }
+  }
+  if queue.dropped_oldest() == 0 {
+    return Err("subscription: the Temperature bucket never overflowed")
+  }
+  let mut pressure_kept = false
+  for item in queue.drain() {
+    if item.client_handle == 2L {
+      pressure_kept = true
+    }
+  }
+  if !pressure_kept {
+    return Err(
+      "subscription: the Pressure bucket lost its item when Temperature overflowed",
+    )
+  }
+  println(
+    "Bucket overflow: dropped_oldest=" +
+    queue.dropped_oldest().to_string() +
+    " in the Temperature bucket, Pressure bucket intact PASS",
+  )
+
+  // 3d. FailBack on a real socket timeout: send one Publish, let the socket read
+  // expire, apply the FailBack policy, then consume the late keep-alive response
+  // so the channel stays usable for the rest of the flow.
+  let registry = match
+    @clientcore.PendingPublishRegistry::new(
+      @clientcore.PublishTimeoutPolicy::FailBack,
+      2,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let fb_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  let fb_request : @services.PublishRequest = {
+    request_header: fb_header,
+    acknowledgements: [],
+  }
+  let fb_body = @services.encode_publish_request(fb_request)
+  let fb_frame = match channel.send_service(fb_body) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  match connection.write_frame(fb_frame) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match
+    registry.mark_outstanding(fb_header.request_handle, fb_body, "publish") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match connection.set_receive_timeout(150) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let timed_out = connection.read_frame()
+  match timed_out {
+    Ok(_) => return Err("subscription: expected the Publish read to time out")
+    Err(error) =>
+      if !error.contains("timed out") {
+        return Err("subscription: unexpected transport error: " + error)
+      }
+  }
+  match registry.on_timeout(fb_header.request_handle) {
+    Err(e) => return Err("subscription: failback: " + e)
+    Ok(@clientcore.TimeoutDisposition::FailedBack(_)) => ()
+    Ok(@clientcore.TimeoutDisposition::Requeued(_)) =>
+      return Err("subscription: FailBack policy produced a requeue")
+  }
+  if registry.failed_back_count() != 1 {
+    return Err("subscription: FailBack count did not reach 1")
+  }
+  // The keep-alive response arrives late; consume it so the outstanding flag clears.
+  match connection.set_receive_timeout(5_000) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let late_frame = match connection.read_frame() {
+    Err(e) => return Err("subscription: late Publish response: " + e)
+    Ok(value) => value
+  }
+  match channel.accept_service_response(late_frame) {
+    Err(e) => return Err("subscription: late Publish response: " + e)
+    Ok(_) => ()
+  }
+  println(
+    "FailBack after a real socket timeout: failed_back=" +
+    registry.failed_back_count().to_string() +
+    " PASS",
+  )
+
   // 4. DeleteSubscriptions (TypeId 847 -> 850).
   let del_header = match
     session.active_request_header(
