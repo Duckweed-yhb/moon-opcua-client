@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased]
+
+### 变更
+
+- 收口 `v0.5.0` 之后的版本分叉。`v0.5.0` 指向 `74101e2`；截至 `955462c`，main 在标签之后
+  另有四个提交：`879c52c`（文档：把标签提交与功能提交分开记）、`0da8faa`
+  （`scripts/check-release.ps1` 在 Windows PowerShell 5.1 下补 UTF-8 BOM 与
+  `-Encoding UTF8`）、`bfbd0ec`（空提交，用于重新触发 CI）、`955462c`（CI 安装步骤加固）。
+  `git diff --name-only v0.5.0 955462c` 只列出 `CONFORMANCE.md`、`README.md`、`README_EN.md`、
+  `scripts/check-release.ps1`、`.github/workflows/ci.yml`，**没有任何 `.mbt` 文件**，库源码与
+  公开 API 与已发布的 0.5.0 一致，0.5.0 的能力声明不受影响。因此这里不为文档与 CI 变更单独发
+  补丁版本，这些条目随下一版本并入对应版本段。
+- CI：三处 `hustcer/setup-moonbit` 由 `@v1` 固定到 `@v1.22`，并传入 `GITHUB_TOKEN`
+  （该 action 通过 GitHub API 解析发行版，共享 runner IP 上未认证请求会被限流）；
+  `protocol matrix` 的安装步骤改为 `continue-on-error`，失败时先清掉
+  `$MOONBIT_HOME/.setup-moonbit-downloads` 里被截断的缓存再重试一次，并在之后加一步
+  `moon version --all` 让工具链问题在注解里可见；两次都失败仍判红。
+
 ## [0.5.0] - 2026-12-11
 
 数据类型范围、Read 元数据与订阅确认版。回应十二月黑客松初审第三次驳回（项目终态永久排除

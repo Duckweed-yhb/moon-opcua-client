@@ -30,14 +30,32 @@ jobs:
           # and run 48780270047, both at this step).
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # setup-moonbit resumes an interrupted download from
-      # $MOONBIT_HOME/.setup-moonbit-downloads on the same runner, so one more
-      # attempt is the documented recovery path for a flaky transfer.
-      - name: Setup MoonBit (retry after an interrupted download)
+      # The action caches a partially downloaded archive in
+      # $MOONBIT_HOME/.setup-moonbit-downloads and resumes from it. A resumed
+      # archive that is already truncated keeps failing the same way, so clear
+      # the cache before the single retry instead of resuming into it.
+      - name: Clear an interrupted MoonBit download
+        if: steps.setup-moonbit.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $cache = Join-Path $env:USERPROFILE '.moon/.setup-moonbit-downloads'
+          if (Test-Path -LiteralPath $cache) {
+            Write-Host "clearing $cache"
+            Remove-Item -LiteralPath $cache -Recurse -Force
+          } else {
+            Write-Host "no partial download cache at $cache"
+          }
+
+      - name: Setup MoonBit (retry from a clean cache)
         if: steps.setup-moonbit.outcome == 'failure'
         uses: hustcer/setup-moonbit@v1.22
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Make a future toolchain failure legible from the annotations instead of
+      # leaving it inside the action's own download logic.
+      - name: Verify the MoonBit toolchain
+        run: moon version --all
 
       # setup-moonbit installs the toolchain, but a fresh runner can still have
       # a registry snapshot that predates newly published dependencies.
