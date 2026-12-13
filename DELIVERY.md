@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.6.0
+moon add Duckweed/moon-opcua-client@0.6.1
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,8 +74,9 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.6.0`，已于 2026-12-13 发布到 Mooncakes；上面的安装命令对应
-该版本。可用 `moon view Duckweed/moon-opcua-client@0.6.0` 核对索引与公开 API。
+仓库当前版本为 `0.6.1`，已于 2026-12-13 发布到 Mooncakes；`0.6.1` 是 `0.6.0` 的文档校订版，
+库能力相同。上面的安装命令对应该版本，可用 `moon view Duckweed/moon-opcua-client@0.6.1`
+核对索引与公开 API。
 
 ## 当前交付边界
 

@@ -34,19 +34,19 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.6.0
+moon add Duckweed/moon-opcua-client@0.6.1
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.6.0` 已于 2026-12-13 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.6.0` 核对。该版本在 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据之上，补齐 OpenSecureChannel Renew、六个服务响应的诊断数组解码，以及分桶队列与 FailBack 的真实链路断言；受控服务器上完成续期（token 13 → 14）后继续浏览、读写与订阅。
+`0.6.1` 已于 2026-12-13 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.6.1` 核对。`0.6.1` 是 `0.6.0` 的文档校订版本，库能力相同：在 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据之上，补齐 OpenSecureChannel Renew、六个服务响应的诊断数组解码，以及分桶队列与 FailBack 的真实链路断言；受控服务器上完成续期（token 13 → 14）后继续浏览、读写与订阅。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.6.0`、`moon view Duckweed/moon-opcua-client@0.6.0`
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.6.1`、`moon view Duckweed/moon-opcua-client@0.6.1`
 - 自动测试：Native 184 项；JavaScript、Wasm、Wasm-GC 各 180 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
-- CI：main 最近一次全绿 [run 48981700559](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48981700559)，五个作业全部通过（含 `live OPC UA …` 与 `release metadata`），对应提交 `8f11e39`
+- CI：main 与 tag 上连续多次五作业全绿，最近一次 [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944)（对应提交 `e41aca3`，含 `live OPC UA …` 与 `release metadata`）；`0.6.1` 发布后的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
