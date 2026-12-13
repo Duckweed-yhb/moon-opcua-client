@@ -97,7 +97,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
 - NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（嵌套上限 8 层）；
 - 通用服务 RequestHeader 编码；
-- OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 路径仅单测覆盖，无真实链路证据；
+- OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 由 `renew_none` 与 `renew_channel` / `accept_renew_response` 实现，沿用通道 id 发 OPN(Renew)、校验入站序号与 RequestId、替换令牌，并在受控服务器上跑出真实链路 `channel=6 token 13 -> 14`，续期后继续浏览、读写与订阅（`docs/evidence/2026-12-12-renew-local/`）；
 - `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块接收侧解析仅单测覆盖，两个主流实现均不主动发送）；
 - `SecurityPolicy None` 下的匿名 CreateSession 请求编码及响应解码；
 - 匿名 ActivateSession 请求，以及服务器 Nonce 和证书校验结果响应解码；
@@ -120,7 +120,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 183 项、JavaScript/Wasm/Wasm-GC 各 179 项测试；
+- Native 184 项、JavaScript/Wasm/Wasm-GC 各 180 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
@@ -164,9 +164,9 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
 安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
-加深，不新增服务或安全策略。范围内的后续里程碑（Event/StatusChange 与确认区间的真实链路、
-以及 Renew／乱序／重放／FailBack／分桶队列等证据补齐）见第 8 节；Read 元数据与 Publish 序列号发送已于
-0.5.0 落地，确认回执的确认区间仍只有单测。
+加深，不新增服务或安全策略。范围内的后续里程碑（Event/StatusChange 解码的真实链路、Publish
+确认回执的确认区间，以及乱序/重放与 `A` 中止块的对端触发）见第 8 节；Read 元数据与 Publish 序列号
+发送已于 0.5.0 落地，Renew、六个服务的诊断数组、分桶队列与 FailBack 已于 0.6.0 落地并有真实链路证据。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
@@ -235,14 +235,14 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 183/183；JavaScript、Wasm、Wasm-GC 各为 179/179（本机 2026-12-11 实测，失败 0）。GitHub
+Native 当前为 184/184；JavaScript、Wasm、Wasm-GC 各为 180/180（本机 2026-12-13 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活，以及请求/响应双向多块分块共八条链路。
-**该 job 已在 GitHub runner 实跑通过**：2026-12-09 核实 run
-[48332788552](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48332788552)
-的 17 个 step 全 success，八条链路逐条 success；2026-12-08 本机等价复跑记录保留在
-`docs/evidence/2026-12-08-live-interop-local/` 作对照。
+**该 job 已在 GitHub runner 实跑通过**：2026-12-12 核实 run
+[48981700559](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48981700559)
+五个作业全 success（对应提交 `8f11e39`，含 `live OPC.UA …` 与 `release metadata`）；
+更早的本机等价复跑记录保留在 `docs/evidence/2026-12-08-live-interop-local/` 作对照。
 
 socket 边界用例由本地桩服务端编排：
 

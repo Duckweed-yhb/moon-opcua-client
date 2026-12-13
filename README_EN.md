@@ -139,8 +139,8 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 183 Native tests and 179 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-11, zero failures);
-- Ubuntu/Windows CI; the `live-interop` job runs eight serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48332788552](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48332788552) (commit `d33f941`, verified 2026-12-09) reports all 17 steps successful, with each of the eight chain steps passing; runs `48314408182` and `48312027320` passed the same job earlier.
+- 184 Native tests and 180 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-13, zero failures);
+- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48981700559](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48981700559) (commit `8f11e39`, verified 2026-12-12) reports all five jobs successful, including `live OPC.UA …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8.
 
 ### Known boundary (caller precondition violation)
 
@@ -154,11 +154,11 @@ rejected explicitly by the decoders.
 The project's **final protocol scope** is fixed in [CONFORMANCE.md](CONFORMANCE.md) §3: the
 service set is a closed list, and the security configuration is permanently `SecurityPolicy None`
 + `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
-services or security policies. Planned milestones **inside** that scope (real-link evidence for
-Event/StatusChange and for the acknowledgement interval, plus evidence gaps for Renew, out-of-order
-sequences, replay, FailBack and the bucketed queue) are listed in
-[CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish acknowledgement send landed in
-0.5.0; only the acknowledgement interval still rests on unit tests alone. The open62541 third-implementation
+services or security policies. Remaining milestones **inside** that scope (real-link evidence for
+Event/StatusChange decoding and for the acknowledgement interval, plus peer-triggered out-of-order/replay
+and `A` abort chunk) are listed in [CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish
+acknowledgement send landed in 0.5.0; Renew, the response diagnostic arrays for six services, the bucketed
+queue and FailBack landed in 0.6.0 with real-link evidence. The open62541 third-implementation
 cross-check is **done**: CI builds `v1.3.19` from source and runs the same
 assertions; see `scripts/open62541/README.md`. The `docker/` path uses the
 bundled example server, whose node set does not match the assertions, and
@@ -239,7 +239,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 183/183; JS, Wasm and Wasm-GC each run 179/179.
+Native currently runs 184/184; JS, Wasm and Wasm-GC each run 180/180.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license

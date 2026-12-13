@@ -170,9 +170,11 @@
    断线后重发、已确认序号不重投；`live_subscription` 在真实链路上携带确认，服务器日志独立记录该请求。
    剩余缺口：**确认回执的确认区间**——asyncua 1.1.8 的 Publish 响应 `results` 为空，Good 确认推进确认区间
    这段只有单测。
-4. **证据补齐（不改实现范围）**：Event / StatusChange 真实链路、确认区间真实链路、OpenSecureChannel Renew、
-   入站序号乱序/重放、通知序号陈旧/跳跃、FailBack 与队列溢出、分桶队列宿主接线、`A` 中止块真实触发源。
-   这些能力已在第 3 节范围内，缺的是真实链路证据而非功能；逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+4. ~~**证据补齐**~~（部分完成）：OpenSecureChannel Renew（`channel=6 token 13 -> 14`，§4.3）与
+   FailBack（真实 socket 超时触发，§4.6）已于 2026-12-12 补齐真实链路。仍缺真实链路证据的是：
+   Event / StatusChange、确认回执的确认区间、入站序号乱序/重放、通知序号陈旧/跳跃、分桶队列从
+   常驻接收循环喂入、`A` 中止块真实触发源。这些能力已在第 3 节范围内，缺的是对端、触发源或宿主
+   接线，而非功能本体；逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 5. ~~**其余服务响应的诊断数组**~~（2026-12-12 已完成）：Write、Browse/BrowseNext、ActivateSession、
    CreateMonitoredItems、DeleteSubscriptions 的响应都解码并暴露 DiagnosticInfo 数组，与 Read、
    Publish 一致；共用 `uabinary.decode_diagnostic_info_array`，单响应上限 4096 条。
