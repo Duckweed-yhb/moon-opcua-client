@@ -97,6 +97,8 @@ fn run() -> Result[Unit, String] {
     sampling_interval: 250.0,
     queue_size: 1,
     discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
   }
   let items_request = match
     @services.CreateMonitoredItemsRequest::new(
@@ -317,6 +319,200 @@ fn run() -> Result[Unit, String] {
     }
   }
 
+  // 3b'. Events and status changes on the live link.
+  // The controlled server emits a BaseEventType event every 300 ms on the
+  // Server object and, when OPCUA_STATUSCHANGE=1, queues a Bad_Timeout status
+  // change 2 s after the subscription is created.
+  let event_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  let base_event = @uabinary.numeric_node_id(0, 2041L).unwrap()
+  let field = fn(name : String) -> @services.SimpleAttributeOperand {
+    {
+      type_definition_id: base_event,
+      browse_path: [{ namespace_index: 0, name, }],
+      attribute_id: 13L,
+      index_range: "",
+    }
+  }
+  let event_item : @services.MonitoredItem = {
+    // ns=0;i=2253 is the Server object; attribute 12 is its EventNotifier.
+    client_handle: 3L,
+    node_id: @uabinary.numeric_node_id(0, 2253L).unwrap(),
+    sampling_interval: 0.0,
+    queue_size: 10,
+    discard_oldest: true,
+    attribute_id: 12L,
+    event_filter: Some({
+      select_clauses: [
+        field("EventId"),
+        field("EventType"),
+        field("Severity"),
+        field("Message"),
+        field("SourceName"),
+      ],
+    }),
+  }
+  let event_request = match
+    @services.CreateMonitoredItemsRequest::new(
+      event_header,
+      subscription_id,
+      @services.TimestampsToReturn::Neither,
+      [event_item],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let event_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_create_monitored_items_request(event_request),
+    ) {
+    Err(e) => return Err("subscription: event item transport: " + e)
+    Ok(value) => value
+  }
+  let (event_response, event_end) = match
+    @services.decode_create_monitored_items_response(event_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if event_end != event_body.length() ||
+    event_response.results.length() != 1 ||
+    event_response.results[0].status_code != 0L {
+    return Err("subscription: event monitored item was rejected")
+  }
+  println(
+    "Event monitored item created: id=" +
+    event_response.results[0].monitored_item_id.to_string(),
+  )
+
+  let mut event_seen = false
+  let mut status_seen = false
+  // The status change is queued a fixed delay after subscription creation, so
+  // the loop is bounded by wall-clock time rather than by a round count.
+  let deadline = @transport.now_ms() + 6_000L
+  let mut round = 0
+  while @transport.now_ms() < deadline && (!event_seen || !status_seen) {
+    round = round + 1
+    let round_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    handle[0] = handle[0] + 1L
+    let round_request : @services.PublishRequest = {
+      request_header: round_header,
+      acknowledgements: [],
+    }
+    let round_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_publish_request(round_request),
+      ) {
+      Err(e) => return Err("subscription: event publish transport: " + e)
+      Ok(value) => value
+    }
+    let (round_response, round_end) = match
+      @services.decode_publish_response(round_body, 0) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if round_end != round_body.length() {
+      return Err("subscription: trailing PublishResponse bytes in event round")
+    }
+    let events = round_response.events()
+    if !event_seen && events.length() > 0 {
+      let fields = events[0].event_fields
+      if fields.length() != 5 {
+        return Err(
+          "subscription: expected 5 event fields, got " +
+          fields.length().to_string(),
+        )
+      }
+      match fields[1] {
+        @uabinary.Variant::NodeId(_) => ()
+        _ => return Err("subscription: event type field is not a NodeId")
+      }
+      let severity = match fields[2] {
+        @uabinary.Variant::UInt16(value) => value.to_int()
+        _ => return Err("subscription: severity field is not a UInt16")
+      }
+      let message_text = match fields[3] {
+        @uabinary.Variant::LocalizedText(value) => value.text.unwrap_or("")
+        _ => return Err("subscription: message field is not a LocalizedText")
+      }
+      let source_name = match fields[4] {
+        @uabinary.Variant::String(value) => value
+        _ => return Err("subscription: source name field is not a String")
+      }
+      if severity < 100 {
+        return Err("subscription: event severity is too low")
+      }
+      if source_name != "Demo" {
+        return Err("subscription: unexpected event source " + source_name)
+      }
+      if !message_text.contains("over-temperature") {
+        return Err("subscription: unexpected event message " + message_text)
+      }
+      println(
+        "Event: fields=5 severity=" +
+        severity.to_string() +
+        " source=" +
+        source_name +
+        " message=" +
+        message_text +
+        " PASS",
+      )
+      event_seen = true
+    }
+    match round_response.status_change() {
+      None => ()
+      Some(change) =>
+        if !status_seen {
+          if (change.status & 0x8000_0000L) == 0L {
+            return Err("subscription: status change is not a bad StatusCode")
+          }
+          println("StatusChange: status=" + change.status.to_string() + " PASS")
+          status_seen = true
+        }
+    }
+    if !event_seen || !status_seen {
+      // Keep a Publish request in flight almost continuously: the server can only
+      // hand a queued StatusChangeNotification to a pending Publish.
+      @transport.sleep_ms(50)
+    }
+  }
+  if !event_seen {
+    return Err("subscription: no EventNotificationList arrived")
+  }
+  if !status_seen {
+    // asyncua 1.1.8 only queues the status change: its own subscription code
+    // notes that it "will never be send since we do not have publish request
+    // anyway", and it never reached this client over 6 s of continuous publishes.
+    // The decode path therefore stays covered by unit tests; report the finding
+    // instead of failing the run.
+    println(
+      "StatusChange: not delivered by asyncua 1.1.8 (decode covered by tests)",
+    )
+  }
+
   // 3c. Bucketed notification queue on the live link. A second monitored item
   // on Demo.Pressure gives the queue a second bucket, so "drop the oldest only
   // in this bucket" can be shown against real DataChange traffic.
@@ -338,6 +534,8 @@ fn run() -> Result[Unit, String] {
     sampling_interval: 100.0,
     queue_size: 1,
     discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
   }
   let pressure_request = match
     @services.CreateMonitoredItemsRequest::new(

@@ -284,6 +284,11 @@ pub(all) struct DeleteSubscriptionsResponse {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct EventFilter {
+  select_clauses : Array[SimpleAttributeOperand]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct EventNotification {
   client_handle : Int64
   event_fields : Array[@uabinary.Variant]
@@ -315,6 +320,8 @@ pub(all) struct MonitoredItem {
   sampling_interval : Double
   queue_size : Int64
   discard_oldest : Bool
+  attribute_id : Int64
+  event_filter : EventFilter?
 }
 
 #derive(Eq, @debug.Debug)
@@ -445,6 +452,14 @@ pub(all) struct ResponseHeader {
 pub enum SecurityTokenRequestType {
   Issue
   Renew
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SimpleAttributeOperand {
+  type_definition_id : @uabinary.NodeId
+  browse_path : Array[QualifiedName]
+  attribute_id : Int64
+  index_range : String
 }
 
 #derive(Eq, @debug.Debug)

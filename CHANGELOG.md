@@ -23,6 +23,16 @@
 
 ### 新增
 
+- Event 通知的真实链路：`services/subscription.mbt` 的 `MonitoredItem` 增加 `attribute_id` 与
+  `event_filter`，可按属性 12（EventNotifier）监控并用 EventFilter 选字段（select clause 为
+  内联 `SimpleAttributeOperand` 结构，WhereClause 为内联空 ContentFilter）；`examples/live_subscription`
+  在 Server 对象上建事件监控项并解码真实 EventNotificationList，断言 Severity/SourceName/Message
+  （`docs/evidence/2026-12-12-event-local/`），`scripts/run_subscription_bucket_harness.py`
+  同步断言并已串入 CI。受控服务器新增事件发生器（每 300 ms 一次）。
+- StatusChangeNotification 的真实链路仍未拿到：受控服务器已按 `OPCUA_STATUSCHANGE=1` 调用
+  `trigger_statuschange(BadTimeout)`（服务器日志可见），但 asyncua 1.1.8 始终不下发该通知
+  （其 `internal_subscription.py` 自注「will never be send」），因此该解码路径继续只有单测，
+  `CONFORMANCE.md` 中单独列为 Partial。
 - 分桶队列与 FailBack 的真实链路断言：`examples/live_subscription` 在同一订阅下建两个监控项
   （Temperature handle 1、Pressure handle 2），桶长 2 且不 drain，连续写 Temperature 直到其桶
   溢出——实测 `dropped_oldest=1` 且 Pressure 桶的条目仍在；随后发一条 Publish 并把 socket 接收

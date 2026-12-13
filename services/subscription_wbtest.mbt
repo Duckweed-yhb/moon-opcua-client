@@ -41,6 +41,8 @@ test "CreateMonitoredItems response roundtrips and enforces result pairing" {
         sampling_interval: 250.0,
         queue_size: 1,
         discard_oldest: true,
+        attribute_id: 13L,
+        event_filter: None,
       },
     ],
   ).unwrap()
@@ -369,4 +371,75 @@ test "PublishResponse rejects an unknown NotificationData body type" {
     decode_publish_response(wire, 0),
     Err("services: unsupported NotificationData type ns=0;i=809"),
   )
+}
+
+///|
+fn find_bytes(data : Array[Int32], pattern : Array[Int32]) -> Int32? {
+  let mut i = 0
+  while i + pattern.length() <= data.length() {
+    let mut matched = true
+    for j in 0..<pattern.length() {
+      if data[i + j] != pattern[j] {
+        matched = false
+        break
+      }
+    }
+    if matched {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+test "event monitored item encodes an EventFilter, a value item does not" {
+  let header = RequestHeader::anonymous(0L, 9L, 5000L).unwrap()
+  let base = @uabinary.numeric_node_id(0, 2041L).unwrap()
+  let clause = fn(name : String) -> SimpleAttributeOperand {
+    {
+      type_definition_id: base,
+      browse_path: [{ namespace_index: 0, name, }],
+      attribute_id: 13L,
+      index_range: "",
+    }
+  }
+  let value_item : MonitoredItem = {
+    client_handle: 1L,
+    node_id: @uabinary.numeric_node_id(0, 2253L).unwrap(),
+    sampling_interval: 0.0,
+    queue_size: 10,
+    discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
+  }
+  let event_item : MonitoredItem = {
+    client_handle: 2L,
+    node_id: @uabinary.numeric_node_id(0, 2253L).unwrap(),
+    sampling_interval: 0.0,
+    queue_size: 10,
+    discard_oldest: true,
+    attribute_id: 12L,
+    event_filter: Some({
+      select_clauses: [clause("Severity"), clause("SourceName")],
+    }),
+  }
+  let value_frame = encode_create_monitored_items_request(
+    CreateMonitoredItemsRequest::new(header, 78L, TimestampsToReturn::Neither, [
+      value_item,
+    ]).unwrap(),
+  )
+  let event_frame = encode_create_monitored_items_request(
+    CreateMonitoredItemsRequest::new(header, 78L, TimestampsToReturn::Neither, [
+      event_item,
+    ]).unwrap(),
+  )
+  // EventFilter binary encoding id is 727, written as a FourByte NodeId.
+  let event_filter_id : Array[Int32] = [0x01, 0x00, 0xD7, 0x02]
+  assert_true(find_bytes(event_frame, event_filter_id) is Some(_))
+  assert_true(find_bytes(value_frame, event_filter_id) is None)
+  // Attribute 12 (EventNotifier) must be on the wire, and the event request
+  // must be strictly longer because of the select clauses.
+  assert_true(event_frame.length() > value_frame.length())
+  assert_true(event_frame.length() > 60)
 }

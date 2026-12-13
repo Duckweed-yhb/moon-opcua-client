@@ -204,6 +204,63 @@ async def main() -> None:
 
     _install_paging(server)
 
+    # Event source: a BaseEventType generator on the Server object. It emits on a
+    # fixed cadence, so a client that subscribes to the Server object's
+    # EventNotifier with an EventFilter receives a real EventNotificationList.
+    event_generator = await server.get_event_generator()
+    event_generator.event.Severity = 500
+    event_generator.event.SourceName = "Demo"
+
+    async def emit_events() -> None:
+        while True:
+            await asyncio.sleep(0.3)
+            try:
+                await event_generator.trigger(message="Demo over-temperature")
+            except Exception:  # keep the fixture alive for the next tick
+                logging.exception("event trigger failed")
+
+    if os.environ.get("OPCUA_EVENTS", "1") == "1":
+        asyncio.create_task(emit_events())
+
+    # StatusChange fixture: with OPCUA_STATUSCHANGE=1 every new subscription gets
+    # a Bad_Timeout status change a while after creation, so a client that keeps
+    # publishing receives a real StatusChangeNotification body. Off by default so
+    # the other harnesses see exactly the traffic they always saw.
+    if os.environ.get("OPCUA_STATUSCHANGE") == "1":
+        from asyncua.server.subscription_service import SubscriptionService
+
+        original_create_subscription = SubscriptionService.create_subscription
+
+        async def create_subscription_with_statuschange(
+            self, params, callback, session_id, request_callback=None
+        ):
+            result = await original_create_subscription(
+                self, params, callback, session_id, request_callback
+            )
+
+            async def trigger_later() -> None:
+                await asyncio.sleep(1.5)
+                subscription = self.subscriptions.get(result.SubscriptionId)
+                if subscription is not None:
+                    print(
+                        f"statuschange fixture: triggering for subscription {result.SubscriptionId}",
+                        flush=True,
+                    )
+                    await subscription.monitored_item_srv.trigger_statuschange(
+                        ua.StatusCode(ua.StatusCodes.BadTimeout)
+                    )
+                else:
+                    print(
+                        f"statuschange fixture: subscription {result.SubscriptionId} is gone",
+                        flush=True,
+                    )
+
+            asyncio.create_task(trigger_later())
+            return result
+
+        SubscriptionService.create_subscription = create_subscription_with_statuschange
+
+
     print(
         "OPC UA test server ready: opc.tcp://127.0.0.1:4840 "
         f"node=ns={namespace};s=Demo.Temperature value=23.5",

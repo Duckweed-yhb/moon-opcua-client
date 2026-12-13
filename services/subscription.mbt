@@ -23,6 +23,11 @@ pub(all) struct MonitoredItem {
   sampling_interval : Double
   queue_size : Int64
   discard_oldest : Bool
+  /// Attribute to monitor: 13 (Value) for data changes, 12 (EventNotifier) for
+  /// events.
+  attribute_id : Int64
+  /// Present for an event monitored item; selects the event fields to return.
+  event_filter : EventFilter?
 }
 
 ///|
@@ -345,9 +350,9 @@ pub fn encode_create_monitored_items_request(
   )
   push_sub_u32(out, value.items.length().to_int64())
   for item in value.items {
-    // ItemToMonitor: ReadValueId (Value attribute 13).
+    // ItemToMonitor: the configured attribute (13 Value, 12 EventNotifier).
     out.append(@uabinary.encode_node_id(item.node_id))
-    push_sub_u32(out, 13L)
+    push_sub_u32(out, item.attribute_id)
     push_sub_string(out, "")
     // QualifiedName data encoding: empty namespace and name.
     out.push(0x00)
@@ -358,7 +363,7 @@ pub fn encode_create_monitored_items_request(
     // MonitoringParameters.
     push_sub_u32(out, item.client_handle)
     push_sub_double(out, item.sampling_interval)
-    push_empty_extension(out)
+    push_monitoring_filter(out, item.event_filter)
     push_sub_u32(out, item.queue_size)
     push_sub_bool(out, item.discard_oldest)
   }
@@ -799,10 +804,8 @@ fn push_event_list_body(list : EventNotificationList) -> Array[Int32] {
       body.append(@uabinary.encode_variant(field))
     }
   }
-  push_sub_u32(body, list.diagnostics.length().to_int64())
-  for diagnostic in list.diagnostics {
-    body.append(@uabinary.encode_diagnostic_info(diagnostic))
-  }
+  // EventNotificationList has no trailing DiagnosticInfos array, matching the
+  // decoder above.
   body
 }
 
@@ -1256,21 +1259,12 @@ fn decode_event_notification_list_body(
     events.push({ client_handle, event_fields, })
     position = field_position
   }
-  let (diagnostic_count, after_codes) = match
-    read_sub_array_length_at(data, position, body_end, "Event diagnostics") {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
-  let diagnostics = match
-    decode_diagnostic_info_array(data, after_codes, diagnostic_count) {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
-  let (diagnostics, end) = diagnostics
-  if end != body_end {
+  // EventNotificationList carries only the Events array; DataChangeNotification
+  // is the only notification body with a trailing DiagnosticInfos array.
+  if position != body_end {
     return Err("services: trailing bytes in EventNotificationList body")
   }
-  Ok({ events, diagnostics, })
+  Ok({ events, diagnostics: [], })
 }
 
 ///|
@@ -1293,4 +1287,63 @@ fn decode_status_change_body(
     return Err("services: trailing bytes in StatusChangeNotification body")
   }
   Ok({ status, diagnostic, })
+}
+
+///|
+/// One field selection inside an EventFilter: which event type to evaluate,
+/// the browse path to the field, and the attribute to read from it.
+#derive(Eq, Debug)
+pub(all) struct SimpleAttributeOperand {
+  type_definition_id : @uabinary.NodeId
+  browse_path : Array[QualifiedName]
+  attribute_id : Int64
+  index_range : String
+}
+
+///|
+/// EventFilter: the select clauses an event monitored item asks the server to
+/// evaluate. Fields come back in this order inside the EventNotificationList.
+#derive(Eq, Debug)
+pub(all) struct EventFilter {
+  select_clauses : Array[SimpleAttributeOperand]
+}
+
+///|
+/// Encode the MonitoringParameters filter: a null ExtensionObject for a data
+/// change item, or an EventFilter (binary encoding id 727) for an event item.
+fn push_monitoring_filter(out : Array[Int32], filter : EventFilter?) -> Unit {
+  match filter {
+    None => push_empty_extension(out)
+    Some(value) => {
+      let body : Array[Int32] = []
+      push_sub_u32(body, value.select_clauses.length().to_int64())
+      for clause in value.select_clauses {
+        // SelectClauses is an array of SimpleAttributeOperand *structures*, not
+        // ExtensionObjects, so the clause body follows the count directly.
+        body.append(@uabinary.encode_node_id(clause.type_definition_id))
+        push_sub_u32(body, clause.browse_path.length().to_int64())
+        for item in clause.browse_path {
+          if item.namespace_index < 0 || item.namespace_index > 0xFFFF {
+            abort(
+              "services: EventFilter browse path namespace index is outside UInt16",
+            )
+          }
+          body.push(item.namespace_index & 0xFF)
+          body.push((item.namespace_index >> 8) & 0xFF)
+          push_sub_string(body, item.name)
+        }
+        push_sub_u32(body, clause.attribute_id)
+        push_sub_string(body, clause.index_range)
+      }
+      // WhereClause is an inline ContentFilter structure; an empty element array
+      // accepts every event of the selected type.
+      push_sub_u32(body, 0L)
+      out.append(
+        @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 727L).unwrap()),
+      )
+      out.push(0x01)
+      push_sub_u32(out, body.length().to_int64())
+      out.append(body)
+    }
+  }
 }

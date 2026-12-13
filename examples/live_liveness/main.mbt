@@ -309,6 +309,8 @@ fn create_monitored(
     sampling_interval: 250.0,
     queue_size: 1,
     discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
   }
   let items_request = match
     @services.CreateMonitoredItemsRequest::new(

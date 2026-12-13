@@ -16,12 +16,20 @@ traffic and a real socket deadline, but the queue itself is still fed by the
 host loop, not wired into a long-lived production receive loop.
 """
 
+import os
 import pathlib
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+
+# The client output is ASCII, but Python's own messages are not guaranteed to be,
+# so force UTF-8 stdout instead of relying on the console code page.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+else:  # pragma: no cover - very old interpreters
+    pass
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERVER_SCRIPT = ROOT / "scripts/run_test_server.py"
@@ -44,11 +52,16 @@ def listener_up(timeout: float) -> bool:
 
 def main() -> int:
     log = tempfile.NamedTemporaryFile(delete=False, suffix=".log", mode="w")
+    environment = dict(os.environ)
+    # Ask the controlled server for the status-change fixture: every new
+    # subscription gets a Bad_Timeout status change two seconds after creation.
+    environment["OPCUA_STATUSCHANGE"] = "1"
     server = subprocess.Popen(
         [sys.executable, str(SERVER_SCRIPT)],
         cwd=str(ROOT),
         stdout=log,
         stderr=subprocess.STDOUT,
+        env=environment,
     )
     try:
         if not listener_up(30.0):
@@ -70,6 +83,8 @@ def main() -> int:
             failures.append(f"client exited {completed.returncode}")
         for marker in [
             "Pressure monitored item created: id=",
+            "Event monitored item created: id=",
+            "Event: fields=5 severity=",
             "Bucket overflow: dropped_oldest=",
             "Pressure bucket intact PASS",
             "FailBack after a real socket timeout: failed_back=1 PASS",
@@ -80,6 +95,15 @@ def main() -> int:
         if failures:
             for failure in failures:
                 print("FAIL: " + failure)
+            log.flush()
+            try:
+                with open(log.name, "r", encoding="utf-8", errors="replace") as handle:
+                    tail = handle.read().splitlines()
+                print(f"===== controlled server log ({len(tail)} lines)")
+                for line in tail:
+                    print(line)
+            except OSError as error:  # pragma: no cover - diagnostics only
+                print(f"could not read the server log: {error}")
             return 1
         print("subscription bucket and failback harness: PASS")
         return 0
