@@ -1,6 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.6.0] - 2026-12-13
+
+### 破坏性变更
+
+- 六个服务响应结构新增 `diagnostics : Array[DiagnosticInfo]`：`WriteResponse`、`BrowseResponse`、
+  `BrowseNextResponse`、`ActivateSessionResponse`、`CreateMonitoredItemsResponse`、
+  `DeleteSubscriptionsResponse`。直接构造这些结构的调用方需补 `diagnostics` 字段（可传空数组）；
+  只做解码与字段读取的调用方不受影响。
 
 ### 新增
 
@@ -41,8 +48,8 @@
   Windows 矩阵项钉在 `windows-2022`。改动后 run `48977443590` @ `ecce11c` 五个作业全绿
   （含 `protocol matrix (windows-2022)`）。
 - 说明 `0.5.0` 与 main 的差异边界：`0.5.0` 的库源码与 `955462c` 一致；本节的诊断数组改动是
-  真正的库变更（六个响应结构新增字段），因此 main 的库源码此后领先已发布的 `0.5.0`，
-  待下一版本发布时并入版本段，并会附带一条破坏性变更说明。
+  真正的库变更（六个响应结构新增字段），因此 main 的库源码此后领先已发布的 `0.5.0`。这些改动
+  已并入本版本 `0.6.0`，破坏性变更见本节上方。
 
 ## [0.5.0] - 2026-12-11
 

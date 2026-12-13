@@ -51,17 +51,17 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.5.0
+moon add Duckweed/moon-opcua-client@0.6.0
 ```
 
-`0.5.0` was published to Mooncakes on 2026-12-11; verify it with `moon view Duckweed/moon-opcua-client@0.5.0`. It carries OPC UA BuiltInType 0–22 scalars, homogeneous one-dimensional arrays (including explicitly typed empty arrays), validated multidimensional matrices, Read response source/server timestamps with the diagnostic array, Event/StatusChange notification decoding, and Publish sequence acknowledgements. The controlled-server path reads a real Float array and 2x2 Float matrix and reads back a source timestamp it wrote.
+`0.6.0` was published to Mooncakes on 2026-12-13; verify it with `moon view Duckweed/moon-opcua-client@0.6.0`. It builds on the 0.5.0 data range (BuiltInType 0–22 scalars, homogeneous one-dimensional arrays including explicitly typed empty arrays, validated multidimensional matrices) and Read metadata by adding OpenSecureChannel Renew, response diagnostic arrays for six services, and live assertions for the bucketed queue and FailBack. On the controlled server it renews the secure channel (token 13 -> 14) and then keeps browsing, reading, writing, and subscribing.
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.5.0` and `moon view Duckweed/moon-opcua-client@0.5.0`
-- Automated tests: 183 Native; 179 each on JavaScript, Wasm, and Wasm-GC
+- Package: `moon add Duckweed/moon-opcua-client@0.6.0` and `moon view Duckweed/moon-opcua-client@0.6.0`
+- Automated tests: 184 Native; 180 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
-- [CI for the 0.5.0 tag commit: run 48775457973, all five jobs passed](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48775457973) for commit `74101e2` (`v0.5.0`); the feature commit `47cb104` passed run [48774662326](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48774662326) with the same five jobs, including `live OPC UA …` with 17 steps and `release metadata`
+- CI: latest green [run 48981700559](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48981700559) on main, all five jobs passed (including `live OPC UA …` and `release metadata`), for commit `8f11e39`
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
