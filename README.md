@@ -110,7 +110,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - Read 响应元数据：每个结果携带源/服务时间戳与两组皮秒，响应携带诊断信息数组（单响应上限 4096 条）；真实链路先写带源时间戳的值再回读，源时间戳逐 tick 相等；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误而非永久阻塞；传输无关的退避重连策略（最大次数、指数退避、可取消），重连后重建 SecureChannel 与 Session；
-- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）三类 NotificationData（DataChange 811 / EventNotificationList 916 / StatusChangeNotification 820）解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；未知 NotificationData 类型显式拒绝；EventNotificationList 的真实链路已在 `main` 跑通：受控服务器每 300 ms 发一次事件，客户端在 Server 对象的 EventNotifier 上按 EventFilter 解出 Severity/SourceName/Message 并断言（日志 `docs/evidence/2026-12-12-event-local/`），尚未发布；StatusChangeNotification（820）只有单测，对端不下发（见 CONFORMANCE.md 第 4.5 节）；
+- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）三类 NotificationData（DataChange 811 / EventNotificationList 916 / StatusChangeNotification 820）解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；未知 NotificationData 类型显式拒绝；EventNotificationList 与 StatusChangeNotification 的真实链路均已跑通，并自 `0.7.0` 随版发布：受控服务器每 300 ms 发一次事件，客户端在 Server 对象的 EventNotifier 上按 EventFilter 解出 Severity/SourceName/Message 并断言（`docs/evidence/2026-12-12-event-local/`）；状态变更由受控服务器在订阅建立后每 0.8 s 入队 `BadTimeout`，客户端解出 `status=0x800B0000`（`docs/evidence/2026-12-14-statuschange-local/`，见 CONFORMANCE.md 第 4.5 节）；
 - 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定；
 - 通知确认台账：`AcknowledgementLedger` 记录尚未确认的序号并在下一次 Publish 中携带，断线重连后重发，服务器已确认的序号不再投递给调用方；服务器不回逐条确认结果时保留待确认状态，不假装已确认；
 - KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
@@ -166,10 +166,10 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
 安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
-加深，不新增服务或安全策略。范围内的后续里程碑（StatusChangeNotification 的真实链路、Publish
+加深，不新增服务或安全策略。范围内的后续里程碑（Publish
 确认回执的确认区间，以及乱序/重放与 `A` 中止块的对端触发）见第 8 节；Read 元数据与 Publish 序列号
 发送已于 0.5.0 落地，Renew、六个服务的诊断数组、分桶队列与 FailBack 已于 0.6.0 落地并有真实链路证据；
-事件监控（EventFilter 编码与真实事件通知链路）已在 `main` 实现并跑通，尚未发布。
+事件监控与状态变更通知（EventFilter 编码、Event/StatusChange 真实链路）已于 0.7.0 发布。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。

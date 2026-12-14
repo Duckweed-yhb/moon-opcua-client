@@ -159,11 +159,11 @@ The project's **final protocol scope** is fixed in [CONFORMANCE.md](CONFORMANCE.
 service set is a closed list, and the security configuration is permanently `SecurityPolicy None`
 + `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
 services or security policies. Remaining milestones **inside** that scope (real-link evidence for
-StatusChangeNotification decoding and for the acknowledgement interval, plus peer-triggered out-of-order/replay
+the acknowledgement interval, plus peer-triggered out-of-order/replay
 and `A` abort chunk) are listed in [CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish
 acknowledgement send landed in 0.5.0; Renew, the response diagnostic arrays for six services, the bucketed
 queue and FailBack landed in 0.6.0 with real-link evidence; event monitoring (EventFilter encoding and the
-real event-notification chain) works on `main` and is not released yet. The open62541 third-implementation
+real event-notification chain) and the StatusChangeNotification chain shipped in 0.7.0. The open62541 third-implementation
 cross-check is **done**: CI builds `v1.3.19` from source and runs the same
 assertions; see `scripts/open62541/README.md`. The `docker/` path uses the
 bundled example server, whose node set does not match the assertions, and

@@ -279,9 +279,18 @@ async def main() -> None:
             )
 
             async def trigger_later() -> None:
-                await asyncio.sleep(1.5)
-                subscription = self.subscriptions.get(result.SubscriptionId)
-                if subscription is not None:
+                # The client's DataChange round can consume the first status change
+                # before it starts watching for one, so enqueue on a fixed cadence
+                # until the watching loop has had several chances to see a body.
+                for _ in range(4):
+                    await asyncio.sleep(0.8)
+                    subscription = self.subscriptions.get(result.SubscriptionId)
+                    if subscription is None:
+                        print(
+                            f"statuschange fixture: subscription {result.SubscriptionId} is gone",
+                            flush=True,
+                        )
+                        return
                     print(
                         f"statuschange fixture: triggering for subscription {result.SubscriptionId}",
                         flush=True,
@@ -289,16 +298,51 @@ async def main() -> None:
                     await subscription.monitored_item_srv.trigger_statuschange(
                         ua.StatusCode(ua.StatusCodes.BadTimeout)
                     )
-                else:
-                    print(
-                        f"statuschange fixture: subscription {result.SubscriptionId} is gone",
-                        flush=True,
-                    )
 
             asyncio.create_task(trigger_later())
             return result
 
         SubscriptionService.create_subscription = create_subscription_with_statuschange
+
+        # Stock asyncua 1.1.8 only checks startup / data changes / events in
+        # InternalSubscription.has_published_results, so a queued status change
+        # waits for the KeepAlive counter instead of riding the Publish request
+        # the client already keeps in flight. Honour the queue directly here;
+        # the normal _pop_triggered_statuschanges path still encodes and sends
+        # the real StatusChangeNotification body.
+        from asyncua.server.internal_subscription import InternalSubscription
+
+        original_has_published_results = InternalSubscription.has_published_results
+
+        def has_published_results_with_statuschange(self):
+            if self._triggered_statuschanges:
+                print(
+                    "statuschange fixture: queued notification forces publish "
+                    f"for subscription {self.data.SubscriptionId}",
+                    flush=True,
+                )
+                return True
+            return original_has_published_results(self)
+
+        InternalSubscription.has_published_results = (
+            has_published_results_with_statuschange
+        )
+
+        original_forward = UaProcessor.forward_publish_response
+
+        async def forward_publish_response_with_trace(self, result, requestdata):
+            kinds = [
+                type(notif).__name__
+                for notif in result.NotificationMessage.NotificationData
+            ]
+            print(
+                "statuschange fixture: forwards PublishResponse "
+                f"seq={result.NotificationMessage.SequenceNumber} kinds={kinds}",
+                flush=True,
+            )
+            await original_forward(self, result, requestdata)
+
+        UaProcessor.forward_publish_response = forward_publish_response_with_trace
 
 
     print(

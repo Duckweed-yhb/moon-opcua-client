@@ -1,4 +1,7 @@
-# 2026-12-12 事件通知（真实链路）与 StatusChange 现状
+# 2026-12-12 事件通知（真实链路）与 StatusChange 当日现状
+
+> 历史快照：本文记录 2026-12-12 当日状态。StatusChangeNotification 已于 2026-12-14 补齐真实链路，
+> 见 `docs/evidence/2026-12-14-statuschange-local/`；下文「只有单测」的表述仅代表当日。
 
 受控服务器：asyncua 1.1.8，`scripts/run_test_server.py`，端点 `opc.tcp://127.0.0.1:4840`，
 `SecurityPolicy None` + 匿名。客户端：Native 后端，`examples/live_subscription`，

@@ -85,6 +85,7 @@ def main() -> int:
             "Pressure monitored item created: id=",
             "Event monitored item created: id=",
             "Event: fields=5 severity=",
+            "StatusChange: status=",
             "Bucket overflow: dropped_oldest=",
             "Pressure bucket intact PASS",
             "FailBack after a real socket timeout: failed_back=1 PASS",

@@ -1,0 +1,15 @@
+$ python scripts/run_test_server.py   # OPCUA_STATUSCHANGE=1
+$ moon run examples/live_subscription --target native
+
+Subscription created: id=78
+Monitored item created: id=112
+DataChange: client_handle=1 value=23.5
+Acknowledgement Publish carried 1 acknowledgement(s)
+Server returned no per-acknowledgement result; the acknowledgement stays pending
+Event monitored item created: id=113
+Event: fields=5 severity=500 source=Demo message=Demo over-temperature PASS
+StatusChange: status=2148139008 PASS
+Pressure monitored item created: id=114
+Bucket overflow: dropped_oldest=1 in the Temperature bucket, Pressure bucket intact PASS
+FailBack after a real socket timeout: failed_back=1 PASS
+Subscription deleted

@@ -1,0 +1,17 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+statuschange fixture: forwards PublishResponse seq=1 kinds=['DataChangeNotification']
+statuschange fixture: triggering for subscription 78
+statuschange fixture: queued notification forces publish for subscription 78
+statuschange fixture: forwards PublishResponse seq=2 kinds=['StatusChangeNotification']
+statuschange fixture: forwards PublishResponse seq=3 kinds=['EventNotificationList']
+statuschange fixture: triggering for subscription 78
+statuschange fixture: queued notification forces publish for subscription 78
+statuschange fixture: forwards PublishResponse seq=4 kinds=['EventNotificationList', 'StatusChangeNotification']
+statuschange fixture: triggering for subscription 78
+statuschange fixture: queued notification forces publish for subscription 78
+statuschange fixture: forwards PublishResponse seq=5 kinds=['DataChangeNotification', 'EventNotificationList', 'StatusChangeNotification']
+statuschange fixture: forwards PublishResponse seq=6 kinds=['DataChangeNotification', 'EventNotificationList']
+statuschange fixture: triggering for subscription 78
+statuschange fixture: queued notification forces publish for subscription 78
+statuschange fixture: forwards PublishResponse seq=7 kinds=['DataChangeNotification', 'EventNotificationList', 'StatusChangeNotification']
+statuschange fixture: forwards PublishResponse seq=8 kinds=['EventNotificationList']

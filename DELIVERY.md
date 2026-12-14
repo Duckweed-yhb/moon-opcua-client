@@ -107,15 +107,12 @@ Variant 非数值标量探针尚未发布，`CHANGELOG.md` 记在 `## [Unrelease
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
   StatusChangeNotification 与确认回执确认区间的真实链路证据，以及入站乱序与重放／通知序号陈旧跳跃／
   分桶队列宿主接线／`A` 中止块触发源等证据补齐。Renew、六个服务的响应诊断数组、分桶队列与 FailBack
-  已于 0.6.0 补齐真实链路，Event 通知已在 `main` 补齐真实链路（尚未发布），三者不再列在此处。
+  已于 0.6.0 补齐真实链路，Event 与 StatusChange 通知已于 0.7.0 补齐真实链路，二者不再列在此处。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
   递归 Variant 及 BuiltInType 23–25；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；StatusChangeNotification 解码只有单测
-  （受控服务器已按 `OPCUA_STATUSCHANGE=1` 触发，但 asyncua 1.1.8 不下发，其源码自注
-  「will never be send」；Event 通知已在 `main` 补上真实链路，日志 `docs/evidence/2026-12-12-event-local/`，
-  尚未发布）；确认回执的确认区间只有单测，asyncua 1.1.8 的 Publish 响应 `results`
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event 与 StatusChange 两类通知均已补齐真实链路（`docs/evidence/2026-12-12-event-local/`、`docs/evidence/2026-12-14-statuschange-local/`，自 `0.7.0` 随版发布）；确认回执的确认区间只有单测，asyncua 1.1.8 的 Publish 响应 `results`
   为空；多块拆分与重组双向已实现，并在本机真实链路
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；

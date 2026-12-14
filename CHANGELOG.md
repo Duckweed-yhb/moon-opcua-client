@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-14
 
 ### 新增
 
@@ -14,13 +14,19 @@
   四个标量节点，`examples/live_read` 在一次 ReadResponse 内解码并逐条比对服务器发布值，
   CI 逐条 `grep` 断言（`docs/evidence/2026-12-14-scalar-coverage/`，同一探针更早一份输出在
   `docs/evidence/2026-12-13-scalar-coverage/`）。
+- StatusChangeNotification 的真实链路：受控服务器在 `OPCUA_STATUSCHANGE=1` 下于订阅建立后每 0.8 s
+  入队 `BadTimeout`，绕开 asyncua 1.1.8 `has_published_results` 漏检后由正常发布路径带出；
+  `examples/live_subscription` 在真实 UA-TCP 链路上解出 `status=0x800B0000`（`2148139008`），
+  并验证同一 Publish 响应可同时携带 Event / DataChange / StatusChange 多个 body
+  （`docs/evidence/2026-12-14-statuschange-local/`），`scripts/run_subscription_bucket_harness.py`
+  同步断言并已串入 CI。
 
 ### 修正
 
 - 符合性口径对齐：`CONFORMANCE.md` 第 5 节不再写「拒绝 Null」——`Null` 是 BuiltInType 0，可编解码、
   目前只有单测；同时把 Variant 拆成 Supported（已有真实链路的那批类型）与 Partial（其余 BuiltInType）
-  两行，使每行的证据面与声明面一致；第 8 节把 Event 从「仍缺真实链路」清单移出，并单列
-  StatusChangeNotification 只有单测的原因（受控 asyncua 1.1.8 不下发，其源码自注「will never be send」）；
+  两行，使每行的证据面与声明面一致；第 8 节把 Event 与 StatusChange 都从「仍缺真实链路」清单移出
+  （StatusChange 于 2026-12-14 补齐，见 §「新增」末条）；
   第 3 节补「终态指协议范围封闭，不指证据覆盖率 100%」的定义，第 5 节补矩阵与递归嵌套数组的区分。
 - 版本口径：事件监控的条目原先记在 `## [0.6.0]`，但 `v0.6.0` 与 `v0.6.1` 的 `services/subscription.mbt`
   都不含 `event_filter`，故移入本节；README、README_EN、DELIVERY、ROADMAP 与申报书的
