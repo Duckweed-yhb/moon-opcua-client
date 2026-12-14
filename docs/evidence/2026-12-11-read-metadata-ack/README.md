@@ -20,8 +20,10 @@
   `results` 数组为空，不回逐条确认状态。因此 `AcknowledgementLedger` 的 **Good 确认 → 推进确认区间**
   这段只有单测（`clientcore/acknowledgement_wbtest.mbt`），本机真实链路只能证明「确认已到达服务器」。
   示例在 `results` 为空时打印「the acknowledgement stays pending」并保留该条目，不假装已确认。
-- **Event / StatusChange 通知真实链路**：本仓受控服务器未构造事件发生器，两个通知体的解码只有单测
-  （`services/subscription_wbtest.mbt`）。状态见 `CONFORMANCE.md` §4.5 与 `docs/ROADMAP.md`。
+- **Event / StatusChange 通知真实链路**（当日状态，后已补齐）：本仓受控服务器当时未构造事件发生器，
+  两个通知体的解码只有单测（`services/subscription_wbtest.mbt`）。Event 于 2026-12-12、StatusChange 于
+  2026-12-14 分别补齐真实链路，见 `docs/evidence/2026-12-12-event-local/` 与
+  `docs/evidence/2026-12-14-statuschange-local/`；当前状态以 `CONFORMANCE.md` §4.5 与 `docs/ROADMAP.md` 为准。
 
 ## 复现
 

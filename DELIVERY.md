@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.1
+moon add Duckweed/moon-opcua-client@0.7.2
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,10 +74,10 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.1`（即最新发布版），已于 2026-12-13 发布到 Mooncakes；`0.6.1` 是 `0.6.0` 的文档校订版，
-库能力相同。上面的安装命令对应该版本，可用 `moon view Duckweed/moon-opcua-client@0.7.1`
-核对索引与公开 API。**`main` 已领先 `0.6.1`**：事件监控（EventFilter 编码与真实事件通知链路）与
-Variant 非数值标量探针尚未发布，`CHANGELOG.md` 记在 `## [Unreleased]` 下。
+仓库当前版本为 `0.7.2`（即最新发布版），已于 2026-12-14 发布到 Mooncakes；它是 `0.7.0` 的文档校订版，
+库能力与 `0.7.0` 相同。上面的安装命令对应该版本，可用 `moon view Duckweed/moon-opcua-client@0.7.2`
+核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控（EventFilter 编码与真实事件通知链路）、
+四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；`0.6.1` 及更早的包不含这三项。
 
 ## 当前交付边界
 

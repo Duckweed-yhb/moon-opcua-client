@@ -16,7 +16,7 @@
 | 字段断言内容 | 事件类型为 NodeId、Severity=500（≥100）、SourceName=`Demo`、Message 含 `over-temperature` |
 | 状态变化通知（StatusChangeNotification） | **未在真实链路拿到**：服务器侧 `trigger_statuschange` 已触发（服务器日志 `statuschange fixture: triggering for subscription 78`），但 asyncua 1.1.8 始终没有把该通知交给客户端 |
 
-## 为什么 StatusChange 仍然只有单测
+## 当日为什么 StatusChange 只有单测
 
 asyncua 自己的订阅代码在到期分支上写着
 「FIXME this will never be send since we do not have publish request anyway」
