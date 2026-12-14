@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased]
+
+### 新增
+
+- Event 通知的真实链路：`services/subscription.mbt` 的 `MonitoredItem` 增加 `attribute_id` 与
+  `event_filter`，可按属性 12（EventNotifier）监控并用 EventFilter 选字段（select clause 为
+  内联 `SimpleAttributeOperand` 结构，WhereClause 为内联空 ContentFilter）；`examples/live_subscription`
+  在 Server 对象上建事件监控项并解码真实 EventNotificationList，断言 Severity/SourceName/Message
+  （`docs/evidence/2026-12-12-event-local/`），`scripts/run_subscription_bucket_harness.py`
+  同步断言并已串入 CI。受控服务器新增事件发生器（每 300 ms 一次）。
+- Variant 非数值标量的真实链路：受控服务器新增 NodeId、StatusCode、LocalizedText、QualifiedName
+  四个标量节点，`examples/live_read` 在一次 ReadResponse 内解码并逐条比对服务器发布值，
+  CI 逐条 `grep` 断言（`docs/evidence/2026-12-14-scalar-coverage/`，同一探针更早一份输出在
+  `docs/evidence/2026-12-13-scalar-coverage/`）。
+
+### 修正
+
+- 符合性口径对齐：`CONFORMANCE.md` 第 5 节不再写「拒绝 Null」——`Null` 是 BuiltInType 0，可编解码、
+  目前只有单测；同时把 Variant 拆成 Supported（已有真实链路的那批类型）与 Partial（其余 BuiltInType）
+  两行，使每行的证据面与声明面一致；第 8 节把 Event 从「仍缺真实链路」清单移出，并单列
+  StatusChangeNotification 只有单测的原因（受控 asyncua 1.1.8 不下发，其源码自注「will never be send」）；
+  第 3 节补「终态指协议范围封闭，不指证据覆盖率 100%」的定义，第 5 节补矩阵与递归嵌套数组的区分。
+- 版本口径：事件监控的条目原先记在 `## [0.6.0]`，但 `v0.6.0` 与 `v0.6.1` 的 `services/subscription.mbt`
+  都不含 `event_filter`，故移入本节；README、README_EN、DELIVERY、ROADMAP 与申报书的
+  「发布内容与 main 一致」表述同步改为「`main` 领先 `0.6.1`，随下一版本发布」。
+- 测试数：README、README_EN、CONTRIBUTION 的 184/180 更正为本机实测的 185/181。
+
 ## [0.6.1] - 2026-12-13
 
 文档校订版本。库源码与公开 API 与 `0.6.0` 完全一致，无破坏性变更；重发只为让注册表内的 README 与仓库当前状态一致。
@@ -11,6 +38,8 @@
   run `49091567944`（`e41aca3`，五作业全绿）。
 - CONFORMANCE 第 8 节：把 Renew 与 FailBack 从「证据补齐」缺口清单移出并注明完成版本；剩余缺口改为
   Event/StatusChange、确认回执的确认区间、入站乱序/重放、通知陈旧/跳跃、分桶常驻接收循环、`A` 中止块触发源。
+  （该清单是 `0.6.1` 当日的记录；Event 随后在 `main` 补齐真实链路，`[Unreleased]` 中已从缺口移除，
+  StatusChangeNotification 单列并注明原因。）
 
 ## [0.6.0] - 2026-12-13
 
@@ -23,16 +52,6 @@
 
 ### 新增
 
-- Event 通知的真实链路：`services/subscription.mbt` 的 `MonitoredItem` 增加 `attribute_id` 与
-  `event_filter`，可按属性 12（EventNotifier）监控并用 EventFilter 选字段（select clause 为
-  内联 `SimpleAttributeOperand` 结构，WhereClause 为内联空 ContentFilter）；`examples/live_subscription`
-  在 Server 对象上建事件监控项并解码真实 EventNotificationList，断言 Severity/SourceName/Message
-  （`docs/evidence/2026-12-12-event-local/`），`scripts/run_subscription_bucket_harness.py`
-  同步断言并已串入 CI。受控服务器新增事件发生器（每 300 ms 一次）。
-- StatusChangeNotification 的真实链路仍未拿到：受控服务器已按 `OPCUA_STATUSCHANGE=1` 调用
-  `trigger_statuschange(BadTimeout)`（服务器日志可见），但 asyncua 1.1.8 始终不下发该通知
-  （其 `internal_subscription.py` 自注「will never be send」），因此该解码路径继续只有单测，
-  `CONFORMANCE.md` 中单独列为 Partial。
 - 分桶队列与 FailBack 的真实链路断言：`examples/live_subscription` 在同一订阅下建两个监控项
   （Temperature handle 1、Pressure handle 2），桶长 2 且不 drain，连续写 Temperature 直到其桶
   溢出——实测 `dropped_oldest=1` 且 Pressure 桶的条目仍在；随后发一条 Publish 并把 socket 接收

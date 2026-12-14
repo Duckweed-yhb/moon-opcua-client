@@ -41,12 +41,14 @@ moon add Duckweed/moon-opcua-client@0.6.1
 
 `0.6.1` 已于 2026-12-13 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.6.1` 核对。`0.6.1` 是 `0.6.0` 的文档校订版本，库能力相同：在 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据之上，补齐 OpenSecureChannel Renew、六个服务响应的诊断数组解码，以及分桶队列与 FailBack 的真实链路断言；受控服务器上完成续期（token 13 → 14）后继续浏览、读写与订阅。
 
+**`main` 已领先 `0.6.1`**：事件监控（EventFilter 编码与真实事件通知链路）与 Variant 非数值标量的真实链路探针本轮才进 `main`，尚未发布，`CHANGELOG.md` 记在 `## [Unreleased]` 下、随下一版本发布；`0.6.1` 及更早的包不含这两项。
+
 ### 快速验收入口
 
 - 安装与包信息：`moon add Duckweed/moon-opcua-client@0.6.1`、`moon view Duckweed/moon-opcua-client@0.6.1`
-- 自动测试：Native 184 项；JavaScript、Wasm、Wasm-GC 各 180 项
+- 自动测试：Native 185 项；JavaScript、Wasm、Wasm-GC 各 181 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
-- CI：main 与 tag 上连续多次五作业全绿，最近一次 [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944)（对应提交 `e41aca3`，含 `live OPC UA …` 与 `release metadata`）；`0.6.1` 发布后的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
+- CI：main 与 tag 上连续多次五作业全绿，例如 [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944)（对应提交 `e41aca3`，含 `live OPC UA …` 与 `release metadata`）；`0.6.1` 发布后的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
@@ -108,7 +110,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - Read 响应元数据：每个结果携带源/服务时间戳与两组皮秒，响应携带诊断信息数组（单响应上限 4096 条）；真实链路先写带源时间戳的值再回读，源时间戳逐 tick 相等；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
 - 连接阶段非阻塞 connect 加 deadline，超时映射为明确错误而非永久阻塞；传输无关的退避重连策略（最大次数、指数退避、可取消），重连后重建 SecureChannel 与 Session；
-- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）三类 NotificationData（DataChange 811 / EventNotificationList 916 / StatusChangeNotification 820）解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；未知 NotificationData 类型显式拒绝；
+- CreateSubscription（TypeId 787/790）、CreateMonitoredItems（751/754）、Publish（826/829）三类 NotificationData（DataChange 811 / EventNotificationList 916 / StatusChangeNotification 820）解码、DeleteSubscriptions（847/850）编解码；`PublishResponse::matches_subscription` 按订阅 id 校验归属，监控项结果数与请求配对，坏状态码原样保留；未知 NotificationData 类型显式拒绝；EventNotificationList 的真实链路已在 `main` 跑通：受控服务器每 300 ms 发一次事件，客户端在 Server 对象的 EventNotifier 上按 EventFilter 解出 Severity/SourceName/Message 并断言（日志 `docs/evidence/2026-12-12-event-local/`），尚未发布；StatusChangeNotification（820）只有单测，对端不下发（见 CONFORMANCE.md 第 4.5 节）；
 - 通知序列号追踪：重复序号去重、低于已投递序号判为陈旧、序号跳跃上报缺失区间；Publish deadline 与 KeepAlive 空闲窗口判定；
 - 通知确认台账：`AcknowledgementLedger` 记录尚未确认的序号并在下一次 Publish 中携带，断线重连后重发，服务器已确认的序号不再投递给调用方；服务器不回逐条确认结果时保留待确认状态，不假装已确认；
 - KeepAlive 超时联动重连：空闲超时记一次失败并按退避重连，重连期间再次超时继续计入重试预算，耗尽与取消为终态，链路恢复后重置预算并允许发请求；
@@ -120,7 +122,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 184 项、JavaScript/Wasm/Wasm-GC 各 180 项测试；
+- Native 185 项、JavaScript/Wasm/Wasm-GC 各 181 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
@@ -164,9 +166,10 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
 安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
-加深，不新增服务或安全策略。范围内的后续里程碑（Event/StatusChange 解码的真实链路、Publish
+加深，不新增服务或安全策略。范围内的后续里程碑（StatusChangeNotification 的真实链路、Publish
 确认回执的确认区间，以及乱序/重放与 `A` 中止块的对端触发）见第 8 节；Read 元数据与 Publish 序列号
-发送已于 0.5.0 落地，Renew、六个服务的诊断数组、分桶队列与 FailBack 已于 0.6.0 落地并有真实链路证据。
+发送已于 0.5.0 落地，Renew、六个服务的诊断数组、分桶队列与 FailBack 已于 0.6.0 落地并有真实链路证据；
+事件监控（EventFilter 编码与真实事件通知链路）已在 `main` 实现并跑通，尚未发布。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。

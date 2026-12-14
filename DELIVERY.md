@@ -74,9 +74,10 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.6.1`，已于 2026-12-13 发布到 Mooncakes；`0.6.1` 是 `0.6.0` 的文档校订版，
+仓库当前版本为 `0.6.1`（即最新发布版），已于 2026-12-13 发布到 Mooncakes；`0.6.1` 是 `0.6.0` 的文档校订版，
 库能力相同。上面的安装命令对应该版本，可用 `moon view Duckweed/moon-opcua-client@0.6.1`
-核对索引与公开 API。
+核对索引与公开 API。**`main` 已领先 `0.6.1`**：事件监控（EventFilter 编码与真实事件通知链路）与
+Variant 非数值标量探针尚未发布，`CHANGELOG.md` 记在 `## [Unreleased]` 下。
 
 ## 当前交付边界
 
@@ -104,14 +105,17 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
-  Event/StatusChange 与确认区间的真实链路证据、其余服务响应的诊断数组解码，以及
-  Renew／入站乱序与重放／通知序号陈旧跳跃／FailBack／分桶队列宿主接线／`A` 中止块触发源等证据补齐。
+  StatusChangeNotification 与确认回执确认区间的真实链路证据，以及入站乱序与重放／通知序号陈旧跳跃／
+  分桶队列宿主接线／`A` 中止块触发源等证据补齐。Renew、六个服务的响应诊断数组、分桶队列与 FailBack
+  已于 0.6.0 补齐真实链路，Event 通知已在 `main` 补齐真实链路（尚未发布），三者不再列在此处。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
   递归 Variant 及 BuiltInType 23–25；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event/StatusChange 通知解码只有单测，
-  受控服务器未构造事件发生器；确认回执的确认区间只有单测，asyncua 1.1.8 的 Publish 响应 `results`
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；StatusChangeNotification 解码只有单测
+  （受控服务器已按 `OPCUA_STATUSCHANGE=1` 触发，但 asyncua 1.1.8 不下发，其源码自注
+  「will never be send」；Event 通知已在 `main` 补上真实链路，日志 `docs/evidence/2026-12-12-event-local/`，
+  尚未发布）；确认回执的确认区间只有单测，asyncua 1.1.8 的 Publish 响应 `results`
   为空；多块拆分与重组双向已实现，并在本机真实链路
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；

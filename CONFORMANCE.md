@@ -1,8 +1,9 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.6.1`）的目标规范、符合性终点、能力矩阵与永久非目标；
-该版本包含 OPC UA BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与多维矩阵，以及 Read 响应元数据、Event/StatusChange
-通知解码与 Publish 序列号确认。
+本文件固化 `moon-opcua-client` 当前版本（`0.6.1`）的目标规范、符合性终点、能力矩阵与永久非目标：
+该版本已包含 OPC UA BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与多维矩阵，以及 Read 响应元数据、
+Event/StatusChange 通知解码与 Publish 序列号确认。`main` 在 `0.6.1` 之上新增事件监控
+（EventFilter 编码与真实事件通知链路）与四类非数值标量的真实链路探针，尚未发布，随下一版本发布。
 审核者可据此判断每一项兼容限制属于「本阶段尚未完成」「后续里程碑」还是「明确不做」，
 而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目未参加 OPC Foundation
 官方认证测试，不声称通过 CTT。
@@ -34,6 +35,9 @@
 齐证据，不新增服务、不新增安全策略或身份模式、不扩大数据类型范围。凡不在本表内的能力，
 一律属于第 9 节永久非目标，而不是「以后会做」；第 8 节的后续里程碑全部落在本表范围内。
 
+**「终态」指协议范围封闭，不指证据覆盖率 100%**：范围内仍允许 Partial 与 Planned 条目存在，
+后续工作方向是补证据而不是扩范围。
+
 | 维度 | 终点范围 |
 |---|---|
 | 传输 | UA-TCP（Part 6 UA-TCP 映射），端点方案 `opc.tcp://` |
@@ -42,7 +46,7 @@
 | MessageSecurityMode | 仅 `None`（终态即如此） |
 | 身份模式 | 仅 Anonymous IdentityToken（终态即如此；用户名口令与 X.509 令牌为永久非目标） |
 | 服务集合 | **封闭列表**：OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions。未列入的服务均为永久非目标 |
-| 通知载荷 | DataChangeNotification、EventNotificationList、StatusChangeNotification 三种 NotificationData 均已解码；Publish 按接收序号携带 Acknowledgement；确认回执的确认区间尚未在真实链路上验证，见第 8 节 |
+| 通知载荷 | DataChangeNotification、EventNotificationList、StatusChangeNotification 三种 NotificationData 均已解码；其中 DataChange 与 Event 有真实链路证据（第 4.5 节），StatusChangeNotification 只有单测、受控对端不下发（第 4.5、8 节）；Publish 按接收序号携带 Acknowledgement，确认回执的确认区间尚未在真实链路上验证，见第 8 节 |
 | 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、OPC UA BuiltInType 0–22 Variant 标量、同质一维数组（含显式类型空数组）、带维度校验的多维矩阵、DataValue（值 + StatusCode + 源/服务时间戳与皮秒）、DiagnosticInfo |
 | 可靠性 | 连接阶段超时映射、传输无关退避重连规划、Publish 超时处置（Requeue/FailBack）、KeepAlive 空闲监督、通知序列号追踪、有界通知队列 |
 | 资源限制与失败行为 | 见第 7 节，逐项给出实际值与来源；范围内的失败一律显式拒绝并返回错误，不静默截断 |
@@ -118,10 +122,15 @@
 | 类型 | 状态 | 范围与限制 | 实现文件 |
 |---|---|---|---|
 | NodeId | Supported | 标识符覆盖 Numeric / String / Guid / ByteString；线序支持 TwoByte / FourByte / Numeric / String 紧凑编码；Guid/ByteString 用于解码服务端会话令牌并在请求头中原样回送，客户端不主动构造这两类 NodeId | `uabinary/node_id.mbt` |
-| Variant | Supported | BuiltInType 0–22 标量；同质一维数组（含显式类型空数组）；行主序扁平值加维度的多维矩阵；拒绝 Null/嵌套/混合类型数组、非法维度和越界标量 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；`live_read` 真实读取 Float[3] 与 Float[2,2] |
+| Variant：BuiltInType 0–22 标量（含 `Null`；已有真实链路的是数值与字符串标量及 NodeId / StatusCode / LocalizedText / QualifiedName 四族，`Null` 无节点形态、真实服务器无法构造该值，依据是编解码实现与四后端往返单测）、同质一维数组与多维矩阵 | Supported | 同质一维数组（含显式类型空数组）；行主序扁平值加维度的多维矩阵；拒绝递归嵌套数组、混合类型数组、非法维度与越界标量。BuiltInType 0–22 的整体编解码范围见下一条；本行的真实链路覆盖是数值/字符串标量、上遍四族非数值标量与 Float 数组/矩阵，`Null` 的例外已写在范围列 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；`live_read` 真实读取 Float[3]、Float[2,2]，以及 NodeId、StatusCode、LocalizedText、QualifiedName 四个非数值标量（同一探针的两次本机运行：`docs/evidence/2026-12-14-scalar-coverage/01-live_read.log` 与 `docs/evidence/2026-12-13-scalar-coverage/01-live_read.log`，前者带采集时间戳、环境头与退出码） |
+| Variant 其余 BuiltInType 标量：Boolean、SByte、Byte、Int16、UInt16、Int32、UInt32、Int64、UInt64、DateTime、Guid、ByteString、XmlElement、ExpandedNodeId、ExtensionObject | Partial | 编解码与四后端往返单测齐备；受控服务器未提供这些类型的节点值，真实链路尚未覆盖 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt` |
 | DataValue | Supported | 对外暴露值、StatusCode、源/服务时间戳（UA DateTime ticks）与源/服务皮秒；皮秒缺失时对应时间戳必须缺失，越界皮秒显式拒绝 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；`live_read` 真实回读写入的源时间戳与服务时间戳（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） |
 | DiagnosticInfo | Supported | 七个字段全量解码并对外暴露：SymbolicId、NamespaceUri、LocalizedText、Locale、AdditionalInfo、InnerStatusCode、InnerDiagnosticInfo；嵌套深度上限 8，超限显式拒绝；单响应条目上限 4096 | `uabinary/diagnostic_info.mbt`、`uabinary/diagnostic_info_wbtest.mbt`、`services/read_wbtest.mbt` |
 | ExpandedNodeId | Partial | 嵌入 NodeId + 可选 NamespaceUri + ServerIndex；仅 Browse 引用描述解码使用 | `uabinary/node_id.mbt` |
+
+**矩阵与嵌套数组的区分**：本文件的「多维矩阵」指扁平值序列加一份独立的维度数组（`Dimensions`），
+维度乘积必须等于值个数，乘积不符或维度非法一律显式拒绝；递归嵌套数组（数组元素本身又是数组）
+才是永久非目标（第 9 节）。二者不是同一件事：前者已实现并纳入终态，后者永久不做。
 
 编解码复用边界：Variant / DataValue / StatusCode 的二进制编解码委托给
 `oilleelssq-wq/moonua@0.3.0`；NodeId 线序、UA-TCP 帧与分块、SecureChannel 序号与安全头、
@@ -165,17 +174,26 @@
 1. ~~**读取结果元数据**~~（2026-12-11 已完成）：Read 响应的源/服务时间戳与皮秒、诊断信息数组均对外暴露；
    `live_read` 写带源时间戳的值后回读，源时间戳逐 tick 相等，服务时间戳落在本次运行窗口
    （`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`）。
-2. ~~**订阅通知解码**~~（2026-12-11 已完成）：EventNotificationList（916）与 StatusChangeNotification（820）
-   解码，未知 NotificationData 类型显式拒绝；现实链路证据仍缺，见第 4 项。
+2. ~~**订阅通知解码**~~（2026-12-11 解码完成；Event 真实链路 2026-12-12 补齐）：EventNotificationList（916）
+   与 StatusChangeNotification（820）解码，未知 NotificationData 类型显式拒绝。EventNotificationList 已有
+   真实链路：受控服务器在 Server 对象的 EventNotifier 上每 300 ms 发一次事件，客户端解出 5 个字段
+   （Severity=500、SourceName=Demo、Message 含 over-temperature），日志
+   `docs/evidence/2026-12-12-event-local/01-live_subscription.log`（§4.5）。
+   StatusChangeNotification **仍无真实链路**：受控服务器按 `OPCUA_STATUSCHANGE=1` 触发
+   `trigger_statuschange(BadTimeout)` 后，asyncua 1.1.8 始终不把它交给客户端——其源码在该投递路径上写着
+   「FIXME this will never be send since we do not have publish request anyway」
+   （`asyncua/server/internal_subscription.py:140`），见第 4 项与 §4.5。
 3. ~~**Publish 序列号确认（发送）**~~（2026-12-11 已完成）：`AcknowledgementLedger` 记录待确认序号、
    断线后重发、已确认序号不重投；`live_subscription` 在真实链路上携带确认，服务器日志独立记录该请求。
    剩余缺口：**确认回执的确认区间**——asyncua 1.1.8 的 Publish 响应 `results` 为空，Good 确认推进确认区间
    这段只有单测。
-4. ~~**证据补齐**~~（部分完成）：OpenSecureChannel Renew（`channel=6 token 13 -> 14`，§4.3）与
-   FailBack（真实 socket 超时触发，§4.6）已于 2026-12-12 补齐真实链路。仍缺真实链路证据的是：
-   Event / StatusChange、确认回执的确认区间、入站序号乱序/重放、通知序号陈旧/跳跃、分桶队列从
-   常驻接收循环喂入、`A` 中止块真实触发源。这些能力已在第 3 节范围内，缺的是对端、触发源或宿主
-   接线，而非功能本体；逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+4. ~~**证据补齐**~~（部分完成）：OpenSecureChannel Renew（`channel=6 token 13 -> 14`，§4.3）、
+   FailBack（真实 socket 超时触发，§4.6）与 Event 通知（2026-12-12，§4.5）已补齐真实链路。
+   仍缺真实链路证据的是：StatusChangeNotification（受控 asyncua 1.1.8 不下发，其
+   `internal_subscription.py` 自注「will never be send」，需要一个会下发该通知的对端）、
+   确认回执的确认区间、入站序号乱序/重放、通知序号陈旧/跳跃、分桶队列从常驻接收循环喂入、
+   `A` 中止块真实触发源。这些能力已在第 3 节范围内，缺的是对端、触发源或宿主接线，而非功能本体；
+   逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 5. ~~**其余服务响应的诊断数组**~~（2026-12-12 已完成）：Write、Browse/BrowseNext、ActivateSession、
    CreateMonitoredItems、DeleteSubscriptions 的响应都解码并暴露 DiagnosticInfo 数组，与 Read、
    Publish 一致；共用 `uabinary.decode_diagnostic_info_array`，单响应上限 4096 条。
@@ -207,6 +225,7 @@
 |---|---|---|
 | 浏览 / 分页 / 读取 / 回写 / 回读 / 关闭 | `examples/live_read` + `scripts/run_test_server.py` | 会话激活、分页浏览、定位 `ns=2;s=Demo.Temperature`、Good、Value 23.5、Wrote 25.75、Read back 25.75、Session closed |
 | Read 响应元数据（源/服务时间戳 + 诊断数组） | `examples/live_read` + `scripts/run_test_server.py` | 写携带源时间戳的 DataValue 后以 `TimestampsToReturn::Both` 回读：源时间戳与写入值逐 tick 相等，服务时间戳落在本次运行窗口，诊断数组长度为 0；2026-12-11 本机 PASS，日志 `docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log` |
+| Variant 非数值标量（真实链路） | `examples/live_read` + `scripts/run_test_server.py` | 受控服务器在 `Demo` 下为 NodeId、StatusCode、LocalizedText、QualifiedName 各发一个标量节点；客户端在一次 ReadResponse 内解码四条，逐条比对解码值与服务器发布值（`ns=2;s=Demo.Temperature`、`0x80340000`、`Text="温度" Locale="zh-CN"`、`Name="Temperature" NamespaceIndex=2`），四行 `PASS`；2026-12-14 本机 PASS，日志 `docs/evidence/2026-12-14-scalar-coverage/01-live_read.log`（同一探针更早的一份输出在 `docs/evidence/2026-12-13-scalar-coverage/`） |
 | Publish 序列号确认（发送） | `examples/live_subscription` + `scripts/run_test_server.py`（`OPCUA_ACK_TRACE=1`） | 收到序号 1 的 DataChange 后，下一次 Publish 携带 1 条确认；asyncua 服务器日志独立记录 `publish request with acks [SubscriptionAcknowledgement(SubscriptionId=78, SequenceNumber=1)]`；2026-12-11 本机 PASS，日志 `docs/evidence/2026-12-11-read-metadata-ack/02-live_subscription.log` 与 `03-server-ack.log` |
 | 掉线重连与会话重建 | `scripts/run_reconnect_harness.py` + `examples/live_reconnect` | 服务器被杀掉再拉起，退避重连重建通道/会话，稳态读 23.5 |
 | 超时请求入队与重放归属 | `scripts/run_requeue_harness.py` + `examples/live_requeue` | 旧句柄→新句柄、归属标签命中、deadline 重新武装、回放值 23.5 |

@@ -201,6 +201,46 @@ async def main() -> None:
     await float_matrix.write_value(
         ua.Variant([1.0, 2.0, 3.0, 4.0], ua.VariantType.Float, [2, 2])
     )
+    # Non-numeric scalars. The client's Variant codec covers BuiltInType 0-22, but
+    # every real-link value used to be a number, a String, or a Float array. These
+    # four nodes hand back a NodeId, a StatusCode, a LocalizedText, and a
+    # QualifiedName, so the Variant matrix row has live evidence beyond numbers.
+    # Both types are frozen dataclasses in asyncua 1.1.8: assign through the
+    # constructor, not the attributes.
+    scalar_localized_text = ua.LocalizedText(Text="温度", Locale="zh-CN")
+    scalar_qualified_name = ua.QualifiedName(
+        Name="Temperature", NamespaceIndex=namespace
+    )
+    scalar_variables = [
+        (
+            "Demo.ScalarNodeId",
+            "ScalarNodeId",
+            ua.Variant(
+                ua.NodeId("Demo.Temperature", namespace), ua.VariantType.NodeId
+            ),
+        ),
+        (
+            "Demo.ScalarStatusCode",
+            "ScalarStatusCode",
+            ua.Variant(
+                ua.StatusCode(0x80340000), ua.VariantType.StatusCode
+            ),
+        ),
+        (
+            "Demo.ScalarLocalizedText",
+            "ScalarLocalizedText",
+            ua.Variant(scalar_localized_text, ua.VariantType.LocalizedText),
+        ),
+        (
+            "Demo.ScalarQualifiedName",
+            "ScalarQualifiedName",
+            ua.Variant(scalar_qualified_name, ua.VariantType.QualifiedName),
+        ),
+    ]
+    for node_id, display_name, value in scalar_variables:
+        await demo.add_variable(
+            ua.NodeId(node_id, namespace), display_name, value
+        )
 
     _install_paging(server)
 

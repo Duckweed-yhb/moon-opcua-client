@@ -720,6 +720,139 @@ fn run_connected(
   println("Variant array: Float[3] PASS")
   println("Variant matrix: Float[2,2] PASS")
 
+  // Non-numeric scalars over the same real link. The Variant row is Supported, so
+  // it needs more than Float/Double arrays crossing a real ReadResponse: the
+  // controlled server publishes one node per server-producible BuiltInType family
+  // (NodeId, StatusCode, LocalizedText, QualifiedName) and this block decodes
+  // each value from the wire and compares it with what the server published.
+  let scalar_header = match
+    session.active_request_header(
+      handle,
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle = handle + 1L
+  let scalar_nodes = [
+    @uabinary.string_node_id(2, "Demo.ScalarNodeId").unwrap(),
+    @uabinary.string_node_id(2, "Demo.ScalarStatusCode").unwrap(),
+    @uabinary.string_node_id(2, "Demo.ScalarLocalizedText").unwrap(),
+    @uabinary.string_node_id(2, "Demo.ScalarQualifiedName").unwrap(),
+  ]
+  let scalar_read = @services.ReadRequest::new(
+    scalar_header,
+    0.0,
+    @services.TimestampsToReturn::Neither,
+    scalar_nodes.map(node => @services.read_value(node)),
+  ).unwrap()
+  let scalar_body = match
+    exchange(connection, channel, @services.encode_read_request(scalar_read)) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let (scalar_response, scalar_end) = match
+    @services.decode_read_response(scalar_body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if scalar_end != scalar_body.length() ||
+    scalar_response.results.length() != scalar_nodes.length() {
+    return Err("live-read: expected four non-numeric scalar results")
+  }
+  for index in 0..<scalar_response.results.length() {
+    if scalar_response.results[index].status_code.unwrap_or(0L) != 0L {
+      return Err(
+        "live-read: scalar node StatusCode is not Good at index " +
+        index.to_string(),
+      )
+    }
+  }
+  // Every node prints two things: what the decoder produced from the wire and
+  // what the controlled server published. A mismatch returns before the PASS
+  // line, so a PASS line in the log means the two printed values are equal.
+  match scalar_response.results[0].value {
+    Some(
+      @uabinary.Variant::NodeId(
+        @uabinary.NodeId::String(namespace_index~, identifier~),
+      ),
+    ) => {
+      if namespace_index != 2 || identifier != "Demo.Temperature" {
+        return Err(
+          "live-read: NodeId scalar mismatch, decoded ns=" +
+          namespace_index.to_string() +
+          ";s=" +
+          identifier,
+        )
+      }
+      println(
+        "Variant scalar NodeId: decoded=ns=" +
+        namespace_index.to_string() +
+        ";s=" +
+        identifier +
+        " published=ns=2;s=Demo.Temperature PASS",
+      )
+    }
+    _ => return Err("live-read: NodeId scalar is not a String NodeId")
+  }
+  match scalar_response.results[1].value {
+    Some(@uabinary.Variant::StatusCode(code)) => {
+      if code != 0x8034_0000L {
+        return Err(
+          "live-read: StatusCode scalar mismatch, decoded=" +
+          code.to_string() +
+          " published=0x80340000",
+        )
+      }
+      println(
+        "Variant scalar StatusCode (0x80340000): decoded=" +
+        code.to_string() +
+        " published=" +
+        0x8034_0000L.to_string() +
+        " PASS",
+      )
+    }
+    _ => return Err("live-read: StatusCode scalar is not a StatusCode")
+  }
+  match scalar_response.results[2].value {
+    Some(@uabinary.Variant::LocalizedText(text)) => {
+      if text.locale != Some("zh-CN") || text.text != Some("温度") {
+        return Err("live-read: LocalizedText scalar mismatch")
+      }
+      println(
+        "Variant scalar LocalizedText: decoded=Text=\"" +
+        text.text.unwrap_or("") +
+        "\" Locale=\"" +
+        text.locale.unwrap_or("") +
+        "\" published=Text=\"温度\" Locale=\"zh-CN\" PASS",
+      )
+    }
+    _ => return Err("live-read: LocalizedText scalar is not a LocalizedText")
+  }
+  match scalar_response.results[3].value {
+    Some(@uabinary.Variant::QualifiedName(name)) => {
+      if name.namespace_index != 2 || name.name != "Temperature" {
+        return Err(
+          "live-read: QualifiedName scalar mismatch, decoded Name=" +
+          name.name +
+          " NamespaceIndex=" +
+          name.namespace_index.to_string(),
+        )
+      }
+      println(
+        "Variant scalar QualifiedName: decoded=Name=\"" +
+        name.name +
+        "\" NamespaceIndex=" +
+        name.namespace_index.to_string() +
+        " published=Name=\"Temperature\" NamespaceIndex=2 PASS",
+      )
+    }
+    _ => return Err("live-read: QualifiedName scalar is not a QualifiedName")
+  }
+
   let close = match
     session.begin_close(
       handle,

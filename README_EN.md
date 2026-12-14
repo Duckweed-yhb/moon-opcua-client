@@ -56,12 +56,16 @@ moon add Duckweed/moon-opcua-client@0.6.1
 
 `0.6.1` was published to Mooncakes on 2026-12-13; verify it with `moon view Duckweed/moon-opcua-client@0.6.1`. It is a documentation-only revision of `0.6.0` with the same library capability: on top of the 0.5.0 data range (BuiltInType 0–22 scalars, homogeneous one-dimensional arrays including explicitly typed empty arrays, validated multidimensional matrices) and Read metadata it adds OpenSecureChannel Renew, response diagnostic arrays for six services, and live assertions for the bucketed queue and FailBack. On the controlled server it renews the secure channel (token 13 -> 14) and then keeps browsing, reading, writing, and subscribing.
 
+**`main` is ahead of `0.6.1`**: event monitoring (EventFilter encoding and the real event-notification chain)
+and the Variant non-numeric-scalar live probe entered `main` in this round and are not released yet;
+`CHANGELOG.md` records them under `## [Unreleased]`, and `0.6.1` and earlier do not contain them.
+
 ### Quick review entry points
 
 - Package: `moon add Duckweed/moon-opcua-client@0.6.1` and `moon view Duckweed/moon-opcua-client@0.6.1`
-- Automated tests: 184 Native; 180 each on JavaScript, Wasm, and Wasm-GC
+- Automated tests: 185 Native; 181 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
-- CI: repeated green five-job runs on main and tags; most recent [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
+- CI: repeated green five-job runs on main and tags, for example [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
@@ -139,7 +143,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 184 Native tests and 180 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-13, zero failures);
+- 185 Native tests and 181 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-13, zero failures);
 - Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48981700559](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48981700559) (commit `8f11e39`, verified 2026-12-12) reports all five jobs successful, including `live OPC.UA …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8.
 
 ### Known boundary (caller precondition violation)
@@ -155,10 +159,11 @@ The project's **final protocol scope** is fixed in [CONFORMANCE.md](CONFORMANCE.
 service set is a closed list, and the security configuration is permanently `SecurityPolicy None`
 + `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
 services or security policies. Remaining milestones **inside** that scope (real-link evidence for
-Event/StatusChange decoding and for the acknowledgement interval, plus peer-triggered out-of-order/replay
+StatusChangeNotification decoding and for the acknowledgement interval, plus peer-triggered out-of-order/replay
 and `A` abort chunk) are listed in [CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish
 acknowledgement send landed in 0.5.0; Renew, the response diagnostic arrays for six services, the bucketed
-queue and FailBack landed in 0.6.0 with real-link evidence. The open62541 third-implementation
+queue and FailBack landed in 0.6.0 with real-link evidence; event monitoring (EventFilter encoding and the
+real event-notification chain) works on `main` and is not released yet. The open62541 third-implementation
 cross-check is **done**: CI builds `v1.3.19` from source and runs the same
 assertions; see `scripts/open62541/README.md`. The `docker/` path uses the
 bundled example server, whose node set does not match the assertions, and
@@ -239,7 +244,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 184/184; JS, Wasm and Wasm-GC each run 180/180.
+Native currently runs 185/185; JS, Wasm and Wasm-GC each run 181/181.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
