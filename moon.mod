@@ -1,6 +1,6 @@
 name = "Duckweed/moon-opcua-client"
 
-version = "0.7.2"
+version = "0.7.3"
 
 description = "MoonBit native OPC UA client core: UA-TCP framing, sessions, service calls, and interoperable industrial data access"
 

@@ -51,11 +51,16 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.2
+moon add Duckweed/moon-opcua-client@0.7.3
 ```
 
-`0.7.2` was published to Mooncakes on 2026-12-14; verify it with `moon view Duckweed/moon-opcua-client@0.7.2`.
-`0.7.2` is a documentation-only revision of `0.7.0` with the same library capability. `0.7.0` adds, on top of
+`0.7.3` was published to Mooncakes on 2026-12-14; verify it with `moon view Duckweed/moon-opcua-client@0.7.3`.
+`0.7.3` adds, on top of `0.7.0`: per-family live reads of 21 BuiltInType scalar families
+(`examples/live_read_builtin_types`, 22 nodes, asserted line by line in CI — `Null` and `XmlElement` stay Partial,
+see `CONFORMANCE.md` §5) and a measured acknowledgment range for Publish results
+(`examples/live_publish_results`: Good advances `acknowledged_through` to 1, `Bad_SequenceNumberUnknown 0x807A0000`
+does not); it also fixes the live read hitting the page limit of 8 by moving the nodes under a separate `DemoBuiltin`
+object, NodeIds unchanged. `0.7.0` adds, on top of
 `0.6.1`: event monitoring (EventFilter encoding and the real EventNotificationList chain), live probes for the
 four non-numeric scalars (NodeId / StatusCode / LocalizedText / QualifiedName), and the real
 StatusChangeNotification chain. `0.6.1` already carried the 0.5.0 data range (BuiltInType 0–22 scalars,
@@ -63,12 +68,13 @@ homogeneous one-dimensional arrays including explicitly typed empty arrays, vali
 Read metadata, OpenSecureChannel Renew, response diagnostic arrays for six services, and live assertions for the
 bucketed queue and FailBack.
 
-**`0.6.1` and earlier do not contain the three additions above** (event monitoring, the four-scalar probe, and
-status changes); they shipped starting with `0.7.0`.
+**`0.6.1` and earlier do not contain event monitoring, the four-scalar probe, or status changes** (they shipped
+starting with `0.7.0`); **releases before `0.7.3` do not contain the per-family BuiltInType reads or the measured
+acknowledgment range**.
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.2` and `moon view Duckweed/moon-opcua-client@0.7.2`
+- Package: `moon add Duckweed/moon-opcua-client@0.7.3` and `moon view Duckweed/moon-opcua-client@0.7.3`
 - Automated tests: 185 Native; 181 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
 - CI: repeated green five-job runs on main and tags, for example [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page

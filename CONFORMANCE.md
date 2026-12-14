@@ -1,11 +1,13 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.7.2`）的目标规范、符合性终点、能力矩阵与永久非目标：
-该版本已包含 OPC UA BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与多维矩阵，Read 响应元数据，
-三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认。
-能力内容自 `0.7.0` 起定型，`0.7.1` 与 `0.7.2` 只校订文档与安装版本锚点，库源码与公开 API 与 `0.7.0` 一致：
-`0.7.0` 相对 `0.6.1` 新增事件监控（EventFilter 编码与真实事件通知链路）、四类非数值标量的真实链路探针
-与 StatusChangeNotification 的真实链路证据；`main` 与该版本一致。
+本文件固化 `moon-opcua-client` 当前版本（`0.7.3`）的目标规范、符合性终点、能力矩阵与永久非目标：
+该版本已包含 OPC UA BuiltInType 0–22 标量（其中 21 族为真实链路逐族验证，`Null` 与 `XmlElement` 两族为
+Partial，理由见第 5 节）、同质一维数组（含显式类型空数组）与多维矩阵，Read 响应元数据，
+三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
+（含确认区间的实测）。
+`0.7.3` 相对 `0.7.0` 新增 BuiltInType 标量 21 族的逐族读取与值比对、发布结果确认区间的实测，并修掉
+live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文档与安装版本锚点，库源码与公开 API
+与 `0.7.0` 一致；`main` 与该版本一致。
 审核者可据此判断每一项兼容限制属于「本阶段尚未完成」「后续里程碑」还是「明确不做」，
 而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目未参加 OPC Foundation
 官方认证测试，不声称通过 CTT。

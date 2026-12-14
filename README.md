@@ -34,18 +34,18 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.2
+moon add Duckweed/moon-opcua-client@0.7.3
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.7.2` 已于 2026-12-14 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.2` 核对。`0.7.2` 是 `0.7.0` 的文档校订版，库能力与 `0.7.0` 相同；`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
+`0.7.3` 已于 2026-12-14 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.3` 核对。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，22 个节点、CI 逐行断言；`Null` 与 `XmlElement` 两族仍为 Partial，理由见 `CONFORMANCE.md` 第 5 节），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
 
-**`0.6.1` 及更早的包不含上述三项**（事件监控、四类标量探针、状态变更通知）；自 `0.7.0` 起随版发布。
+**`0.6.1` 及更早的包不含事件监控、四类标量探针与状态变更通知**（自 `0.7.0` 起随版发布）；**`0.7.3` 之前的包不含 BuiltInType 21 族逐族读取与确认区间实测**。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.2`、`moon view Duckweed/moon-opcua-client@0.7.2`
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.3`、`moon view Duckweed/moon-opcua-client@0.7.3`
 - 自动测试：Native 185 项；JavaScript、Wasm、Wasm-GC 各 181 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
 - CI：main 与 tag 上连续多次五作业全绿，例如 [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944)（对应提交 `e41aca3`，含 `live OPC UA …` 与 `release metadata`）；`0.6.1` 发布后的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
