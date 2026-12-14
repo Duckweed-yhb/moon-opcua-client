@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### 新增
+
+- BuiltInType 标量全族真实链路：`scripts/run_test_server.py` 为 21 个标量族各建一个节点
+  （布尔、有/无符号各宽度整数、Float、Double、String、DateTime、Guid、ByteString、NodeId、
+  ExpandedNodeId 的「带 NamespaceUri」与「纯索引」两种形态、StatusCode、QualifiedName、
+  LocalizedText、ExtensionObject），新增 `examples/live_read_builtin_types` 在一次 Read 内解码
+  并逐条比对服务器发布值，日志 `docs/evidence/2026-12-14-builtin-type-coverage/`；已串入 CI
+  `live-interop`，22 行 PASS 逐行 `grep` 断言。
+- `scripts/preflight_asyncua_xmlelement.py`：记录 asyncua 1.1.8 无法编码 XmlElement 变体
+  （`variant_to_binary` 抛 TypeError），这份预检是第 5 节把该族留在 Partial 的依据。
+
+### 修正
+
+- `CONFORMANCE.md` 第 5 节：Variant 行按实测重写——除 `Null`、`XmlElement` 外的标量族改记
+  Supported，证据列点名 `docs/evidence/2026-12-14-builtin-type-coverage/`；这两族留在 Partial
+  并写明受控服务器构造不出的原因。`ExpandedNodeId` 行同样按实测改记 Supported。
+- `CONTRIBUTION.md` 与 `docs/ROADMAP.md` 里「其余 BuiltInType 标量只有单测」的表述同步改为
+  「已覆盖的族 + 仍缺的两族」。
+
 ## [0.7.2] - 2026-12-14
 
 文档校订版本。库源码与公开 API 与 `0.7.0` 一致。

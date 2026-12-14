@@ -1,0 +1,8 @@
+# asyncua XmlElement encoder preflight (same interpreter as scripts/run_test_server.py)
+# captured: 2026-12-14T15:10:35.303031+08:00
+# $ python scripts/preflight_asyncua_xmlelement.py
+python: 3.13.5
+asyncua version: 1.1.8
+XmlElement: variant_to_binary raised TypeError: must be called with a dataclass type or instance
+ExpandedNodeId (control): variant_to_binary ok, encoding=0x12 hex=128302001000000044656d6f2e54656d70657261747572652200000075726e3a6d6f6f6e6269743a6d6f6f6e2d6f706375612d636c69656e743a74657374
+result: 1 of 2 cases could not be encoded

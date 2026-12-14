@@ -11,6 +11,7 @@ opaque random cursors and are dropped on release or after the last page.
 """
 
 import asyncio
+import datetime
 import logging
 import os
 import uuid
@@ -240,6 +241,106 @@ async def main() -> None:
     for node_id, display_name, value in scalar_variables:
         await demo.add_variable(
             ua.NodeId(node_id, namespace), display_name, value
+        )
+
+    # One node per server-producible BuiltInType family, for
+    # examples/live_read_builtin_types. Each value is chosen so that a
+    # mis-decoded field cannot accidentally match: signed values are negative,
+    # unsigned values sit above the signed range of the same width, the Guid is
+    # not all zeros, the DateTime is a fixed instant, the LocalizedText has a
+    # non-ASCII body, and the ByteString carries 0x00/0x7f/0x80/0xff. XmlElement
+    # is deliberately absent: asyncua 1.1.8 has no encoder for that variant, so no
+    # node value of that type can be published (see
+    # docs/evidence/2026-12-14-builtin-type-coverage/02-asyncua-xmlelement-preflight.log).
+    builtin_guid = uuid.UUID("00112233-4455-6677-8899-aabbccddeeff")
+    builtin_datetime = datetime.datetime(
+        2026, 12, 14, 3, 4, 5, 678000, tzinfo=datetime.timezone.utc
+    )
+    builtin_variables = [
+        ("Boolean", ua.Variant(True, ua.VariantType.Boolean)),
+        ("SByte", ua.Variant(-42, ua.VariantType.SByte)),
+        ("Byte", ua.Variant(200, ua.VariantType.Byte)),
+        ("Int16", ua.Variant(-12345, ua.VariantType.Int16)),
+        ("UInt16", ua.Variant(54321, ua.VariantType.UInt16)),
+        ("Int32", ua.Variant(-1234567890, ua.VariantType.Int32)),
+        ("UInt32", ua.Variant(3210987654, ua.VariantType.UInt32)),
+        ("Int64", ua.Variant(-1234567890123456, ua.VariantType.Int64)),
+        ("UInt64", ua.Variant(12345678901234567890, ua.VariantType.UInt64)),
+        ("Float", ua.Variant(1.5, ua.VariantType.Float)),
+        ("Double", ua.Variant(2.718281828459045, ua.VariantType.Double)),
+        ("String", ua.Variant("moonbit-builtin-probe", ua.VariantType.String)),
+        ("DateTime", ua.Variant(builtin_datetime, ua.VariantType.DateTime)),
+        ("Guid", ua.Variant(builtin_guid, ua.VariantType.Guid)),
+        (
+            "ByteString",
+            ua.Variant(b"\x00\x01\x7f\x80\xff", ua.VariantType.ByteString),
+        ),
+        (
+            "NodeId",
+            ua.Variant(
+                ua.NodeId("Demo.Temperature", namespace), ua.VariantType.NodeId
+            ),
+        ),
+        (
+            "ExpandedNodeId",
+            ua.Variant(
+                ua.ExpandedNodeId(
+                    Identifier="Demo.Temperature",
+                    NamespaceIndex=namespace,
+                    NamespaceUri="urn:moonbit:moon-opcua-client:test",
+                    ServerIndex=0,
+                ),
+                ua.VariantType.ExpandedNodeId,
+            ),
+        ),
+        # Part 6 says an ExpandedNodeId that carries a NamespaceUri shall have a
+        # namespace index of 0; asyncua writes both any way. The client keeps the
+        # URI and normalises the index to 0, which the row above records. This
+        # row is the plain index-only form.
+        (
+            "ExpandedNodeIdIndexOnly",
+            ua.Variant(
+                ua.ExpandedNodeId(
+                    Identifier="Demo.Temperature", NamespaceIndex=namespace
+                ),
+                ua.VariantType.ExpandedNodeId,
+            ),
+        ),
+        ("StatusCode", ua.Variant(ua.StatusCode(0x80340000), ua.VariantType.StatusCode)),
+        (
+            "QualifiedName",
+            ua.Variant(
+                ua.QualifiedName(Name="Temperature", NamespaceIndex=namespace),
+                ua.VariantType.QualifiedName,
+            ),
+        ),
+        (
+            "LocalizedText",
+            ua.Variant(
+                ua.LocalizedText(Text="温度", Locale="zh-CN"),
+                ua.VariantType.LocalizedText,
+            ),
+        ),
+        (
+            "ExtensionObject",
+            ua.Variant(
+                ua.ExtensionObject(TypeId=ua.NodeId(864), Body=b"\x01\x02\x03\x04"),
+                ua.VariantType.ExtensionObject,
+            ),
+        ),
+    ]
+    for suffix, value in builtin_variables:
+        extra = {}
+        if suffix == "ExtensionObject":
+            # asyncua cannot guess a DataType for a bare ExtensionObject variant
+            # (`_guess_datatype` raises UaError), so the variable is declared
+            # Structure (i=22), which is what a server publishes for one.
+            extra["datatype"] = ua.NodeId(22)
+        await demo.add_variable(
+            ua.NodeId("Demo.Builtin" + suffix, namespace),
+            "Builtin" + suffix,
+            value,
+            **extra,
         )
 
     _install_paging(server)

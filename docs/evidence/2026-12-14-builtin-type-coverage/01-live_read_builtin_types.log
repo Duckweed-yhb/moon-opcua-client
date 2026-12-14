@@ -1,0 +1,40 @@
+# moon-opcua-client / examples/live_read_builtin_types — BuiltInType scalar real-link probe
+# captured: 2026-12-14T15:10:35.303031+08:00
+# python: 3.13.5   asyncua: 1.1.8
+# moon: moon 0.1.20261126 (ccd306a 2026-11-26)
+# server: python scripts/run_test_server.py (SecurityPolicy None, opc.tcp://127.0.0.1:4840)
+# client: moon run examples/live_read_builtin_types --target native
+# ---- server stdout ----
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+# ---- client stdout ----
+Connected: opc.tcp://127.0.0.1:4840
+Secure channel opened
+Session created
+Session activated
+BuiltInType Boolean: decoded=true published=true PASS
+BuiltInType SByte: decoded=-42 published=-42 PASS
+BuiltInType Byte: decoded=200 published=200 PASS
+BuiltInType Int16: decoded=-12345 published=-12345 PASS
+BuiltInType UInt16: decoded=54321 published=54321 PASS
+BuiltInType Int32: decoded=-1234567890 published=-1234567890 PASS
+BuiltInType UInt32: decoded=3210987654 published=3210987654 PASS
+BuiltInType Int64: decoded=-1234567890123456 published=-1234567890123456 PASS
+BuiltInType UInt64: decoded=12345678901234567890 published=12345678901234567890 PASS
+BuiltInType Float: decoded=1.5 published=1.5 PASS
+BuiltInType Double: decoded=2.718281828459045 published=2.718281828459045 PASS
+BuiltInType String: decoded="moonbit-builtin-probe" published="moonbit-builtin-probe" PASS
+BuiltInType DateTime: decoded=134416910456780000 published=134416910456780000 PASS
+BuiltInType Guid: decoded=33221100554477668899aabbccddeeff published=33221100554477668899aabbccddeeff PASS
+BuiltInType ByteString: decoded=00017f80ff published=00017f80ff PASS
+BuiltInType NodeId: decoded=ns=2;s=Demo.Temperature published=ns=2;s=Demo.Temperature PASS
+BuiltInType ExpandedNodeId: decoded=ns=0;s=Demo.Temperature nsu=urn:moonbit:moon-opcua-client:test published=ns=0;s=Demo.Temperature nsu=urn:moonbit:moon-opcua-client:test PASS
+BuiltInType ExpandedNodeIdIndexOnly: decoded=ns=2;s=Demo.Temperature published=ns=2;s=Demo.Temperature PASS
+BuiltInType StatusCode: decoded=0x80340000 published=0x80340000 PASS
+BuiltInType QualifiedName: decoded=ns=2;Temperature published=ns=2;Temperature PASS
+BuiltInType LocalizedText: decoded=Text="温度" Locale="zh-CN" published=Text="温度" Locale="zh-CN" PASS
+BuiltInType ExtensionObject: decoded=type=ns=0;i=864 body=01020304 published=type=ns=0;i=864 body=01020304 PASS
+BuiltInType scalars: 22 families PASS
+Session closed
+# ---- client stderr ----
+(empty)
+# exit code: 0
