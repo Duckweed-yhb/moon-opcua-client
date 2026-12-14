@@ -105,15 +105,15 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
-  StatusChangeNotification 与确认回执确认区间的真实链路证据，以及入站乱序与重放／通知序号陈旧跳跃／
-  分桶队列宿主接线／`A` 中止块触发源等证据补齐。Renew、六个服务的响应诊断数组、分桶队列与 FailBack
-  已于 0.6.0 补齐真实链路，Event 与 StatusChange 通知已于 0.7.0 补齐真实链路，二者不再列在此处。
+  入站乱序与重放／通知序号陈旧跳跃／分桶队列宿主接线／`A` 中止块触发源等证据补齐。Renew、六个服务的
+  响应诊断数组、分桶队列与 FailBack 已于 0.6.0 补齐真实链路，Event 与 StatusChange 通知已于 0.7.0
+  补齐真实链路，确认回执的确认区间已于 2026-12-14 在 node-opcua 2.191.0 上补齐，均不再列在此处。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
   递归 Variant 及 BuiltInType 23–25；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event 与 StatusChange 两类通知均已补齐真实链路（`docs/evidence/2026-12-12-event-local/`、`docs/evidence/2026-12-14-statuschange-local/`，自 `0.7.0` 随版发布）；确认回执的确认区间只有单测，asyncua 1.1.8 的 Publish 响应 `results`
-  为空；多块拆分与重组双向已实现，并在本机真实链路
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event 与 StatusChange 两类通知均已补齐真实链路（`docs/evidence/2026-12-12-event-local/`、`docs/evidence/2026-12-14-statuschange-local/`，自 `0.7.0` 随版发布）；确认回执的确认区间已由 node-opcua 2.191.0 对端验证（Good 推进、`BadSequenceNumberUnknown` 不推进，`docs/evidence/2026-12-14-publish-results/`），只有 `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃分支仍只有单测，asyncua 1.1.8 的 Publish 响应 `results`
+  仍为空；多块拆分与重组双向已实现，并在本机真实链路
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
   出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块接收侧识别与部分缓冲清空仅单测覆盖，asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送，缺真实触发源；

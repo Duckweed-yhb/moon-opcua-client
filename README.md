@@ -166,8 +166,8 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 
 项目的**最终协议范围**固化在 [CONFORMANCE.md](CONFORMANCE.md) 第 3 节：服务集合是封闭列表，
 安全配置终态即 `SecurityPolicy None` + `MessageSecurityMode None` + 匿名。后续版本只在该范围内
-加深，不新增服务或安全策略。范围内的后续里程碑（Publish
-确认回执的确认区间，以及乱序/重放与 `A` 中止块的对端触发）见第 8 节；Read 元数据与 Publish 序列号
+加深，不新增服务或安全策略。范围内的后续里程碑（乱序/重放、通知序号陈旧/跳跃、
+分桶队列从常驻接收循环喂入，以及 `A` 中止块的对端触发）见第 8 节；Read 元数据与 Publish 序列号
 发送已于 0.5.0 落地，Renew、六个服务的诊断数组、分桶队列与 FailBack 已于 0.6.0 落地并有真实链路证据；
 事件监控与状态变更通知（EventFilter 编码、Event/StatusChange 真实链路）已于 0.7.0 发布。
 open62541 第三套实现交叉验证**已完成**：

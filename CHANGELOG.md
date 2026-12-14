@@ -12,12 +12,18 @@
   `live-interop`，22 行 PASS 逐行 `grep` 断言。
 - `scripts/preflight_asyncua_xmlelement.py`：记录 asyncua 1.1.8 无法编码 XmlElement 变体
   （`variant_to_binary` 抛 TypeError），这份预检是第 5 节把该族留在 Partial 的依据。
+- 确认回执的确认区间真实链路：node-opcua 2.191.0 oracle 增加固定 NodeId `ns=1;s=Demo.AckProbe`
+  的只读变量，新增 `examples/live_publish_results`——同一个订阅下 Publish 三次，Good 把
+  `acknowledged_through` 推进到序号 1 且 pending 归零，`BadSequenceNumberUnknown`（`0x807A0000`）
+  不推进且条目保持 pending；日志 `docs/evidence/2026-12-14-publish-results/`。
 
 ### 修正
 
 - `CONFORMANCE.md` 第 5 节：Variant 行按实测重写——除 `Null`、`XmlElement` 外的标量族改记
   Supported，证据列点名 `docs/evidence/2026-12-14-builtin-type-coverage/`；这两族留在 Partial
   并写明受控服务器构造不出的原因。`ExpandedNodeId` 行同样按实测改记 Supported。
+- 第 3 节通知载荷行、第 4.5 节 Publish 行、第 8 节第 3、4 项按 A2 的实测更新：确认区间不再记作
+  缺口，只保留 `Bad_SequenceNumberInvalid` 分支的单测说明。
 - `CONTRIBUTION.md` 与 `docs/ROADMAP.md` 里「其余 BuiltInType 标量只有单测」的表述同步改为
   「已覆盖的族 + 仍缺的两族」。
 

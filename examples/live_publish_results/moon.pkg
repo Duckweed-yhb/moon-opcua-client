@@ -1,0 +1,13 @@
+///|Acknowledging Publish notifications against a peer that echoes per-acknowledgement results.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/transport",
+  "Duckweed/moon-opcua-client/uabinary",
+}

@@ -111,6 +111,22 @@ addSensor("Humidity", source.Humidity, false);
 addSensor("Level", source.Level, false);
 addSensor("Flow", source.Flow, false);
 
+// Publishes on a fixed string NodeId so the acknowledgement-interval probe
+// (examples/live_publish_results) can subscribe to it without a Browse step.
+// node-opcua returns a per-acknowledgement PublishResult for Publish requests
+// that carry SubscriptionAcknowledgements, which the asyncua reference server
+// never does; that is the whole reason this second implementation is used here.
+const ackProbe = namespace.addVariable({
+  nodeId: "ns=1;s=Demo.AckProbe",
+  browseName: "AckProbe",
+  componentOf: demo,
+  dataType: DataType.Double,
+  accessLevel: "CurrentRead",
+  value: {
+    get: () => new Variant({ dataType: DataType.Double, value: source.Temperature }),
+  },
+});
+
 await server.start();
 
 const endpointUrl = server.getEndpointUrl();
@@ -123,6 +139,7 @@ for (const name of Object.keys(source)) {
     console.log(`  node ${node.nodeId.toString()} browseName=${name}`);
   }
 }
+console.log(`  node ${ackProbe.nodeId.toString()} browseName=AckProbe`);
 
 function shutdown(signal) {
   console.log(`\nreceived ${signal}, shutting down node-opcua oracle`);

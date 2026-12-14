@@ -48,7 +48,7 @@
 | MessageSecurityMode | 仅 `None`（终态即如此） |
 | 身份模式 | 仅 Anonymous IdentityToken（终态即如此；用户名口令与 X.509 令牌为永久非目标） |
 | 服务集合 | **封闭列表**：OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions。未列入的服务均为永久非目标 |
-| 通知载荷 | DataChangeNotification、EventNotificationList、StatusChangeNotification 三种 NotificationData 均已解码，且三种都有真实链路证据（第 4.5 节）；Publish 按接收序号携带 Acknowledgement，确认回执的确认区间尚未在真实链路上验证，见第 8 节 |
+| 通知载荷 | DataChangeNotification、EventNotificationList、StatusChangeNotification 三种 NotificationData 均已解码，且三种都有真实链路证据（第 4.5 节）；Publish 按接收序号携带 Acknowledgement，确认回执的确认区间已在 node-opcua 2.191.0 上验证（Good 推进、BadSequenceNumberUnknown 不推进，第 4.5 节） |
 | 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、OPC UA BuiltInType 0–22 Variant 标量、同质一维数组（含显式类型空数组）、带维度校验的多维矩阵、DataValue（值 + StatusCode + 源/服务时间戳与皮秒）、DiagnosticInfo |
 | 可靠性 | 连接阶段超时映射、传输无关退避重连规划、Publish 超时处置（Requeue/FailBack）、KeepAlive 空闲监督、通知序列号追踪、有界通知队列 |
 | 资源限制与失败行为 | 见第 7 节，逐项给出实际值与来源；范围内的失败一律显式拒绝并返回错误，不静默截断 |
@@ -103,7 +103,7 @@
 | Write（TypeId 673/676） | Supported | `services/write.mbt` | Value 属性 13、结果保序配对、缺结果拒绝、坏状态码保留 | `live_read` 回写 25.75 并回读 25.75；`live_badcode` 写只读变量返回 BadUserAccessDenied（0x801F0000），逐节点结果保序保留 | — |
 | CreateSubscription（TypeId 787/790） | Supported | `services/subscription.mbt` | 限额校验、请求/响应往返 | `live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue` | — |
 | CreateMonitoredItems（TypeId 751/754） | Supported | `services/subscription.mbt` | 结果配对、逐监控项状态码与修订采样间隔 | 同上 | — |
-| Publish（TypeId 826/829）与 DataChange / Event 两类 NotificationData（811 / 916） | Supported | `services/subscription.mbt`、`clientcore/acknowledgement.mbt` | 订阅归属校验、错误 TypeId 拒绝、DataChange 值解码、EventFilter 编码（select clause 内联结构）、EventNotificationList 解码与字段提取、未知 NotificationData 类型显式拒绝、确认台账（记录/重发/重投抑制） | DataChange：`live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue`；Event：在 Server 对象 EventNotifier（属性 12）上建带 EventFilter 的监控项，受控服务器每 300 ms 发一次事件，客户端解出 5 个字段（Severity=500、SourceName=Demo、Message 含 over-temperature），`docs/evidence/2026-12-12-event-local/01-live_subscription.log`；确认发送：`docs/evidence/2026-12-11-read-metadata-ack/` | asyncua 1.1.8 的确认回执 `results` 为空，确认区间推进仍只有单测 |
+| Publish（TypeId 826/829）与 DataChange / Event 两类 NotificationData（811 / 916） | Supported | `services/subscription.mbt`、`clientcore/acknowledgement.mbt` | 订阅归属校验、错误 TypeId 拒绝、DataChange 值解码、EventFilter 编码（select clause 内联结构）、EventNotificationList 解码与字段提取、未知 NotificationData 类型显式拒绝、确认台账（记录/重发/重投抑制） | DataChange：`live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue`；Event：在 Server 对象 EventNotifier（属性 12）上建带 EventFilter 的监控项，受控服务器每 300 ms 发一次事件，客户端解出 5 个字段（Severity=500、SourceName=Demo、Message 含 over-temperature），`docs/evidence/2026-12-12-event-local/01-live_subscription.log`；确认发送：`docs/evidence/2026-12-11-read-metadata-ack/`；确认区间：`live_publish_results` + node-opcua 2.191.0 oracle，Good 推进到序号 1、`BadSequenceNumberUnknown` 不推进（`docs/evidence/2026-12-14-publish-results/01-live_publish_results.log`） | asyncua 1.1.8 的确认回执 `results` 为空，发送侧由它证明、确认侧由 node-opcua 证明；`Bad_SequenceNumberInvalid`（0x80880000）丢弃条目的分支仍只有单测（node-opcua 对未知序号回 0x807A0000，走不到这个分支） |
 | StatusChangeNotification（TypeId 820） | Supported | `services/subscription.mbt` | 解码 Status + 单个 DiagnosticInfo，坏状态位断言 | `live_subscription`：受控服务器以 `OPCUA_STATUSCHANGE=1` 在订阅建立后每 0.8 s 入队 `BadTimeout`（`0x800B0000`），客户端在真实 UA-TCP 链路上解出 `StatusChange: status=2148139008 PASS`，并验证同一 Publish 响应可同时携带 Event/DataChange 多个 body（`docs/evidence/2026-12-14-statuschange-local/`，客户端与服务端双日志） | 服务端侧的生成策略不在客户端范围；受控对端需绕过 asyncua 1.1.8 的 `has_published_results` 漏检（该证据目录 README 写明改了什么、没改什么） |
 | DeleteSubscriptions（TypeId 847/850） | Supported | `services/subscription.mbt` | 坏状态码保留、响应往返 | `live_subscription_lifecycle` 删除返回 Good，删除后窗口内零通知；`live_badcode` 删未知 subscription id 返回 BadSubscriptionIdInvalid（0x80280000），坏码保留在结果数组 | 只证明观察窗口内无通知，不证明服务端队列已清空 |
 
@@ -187,12 +187,14 @@
    `docs/evidence/2026-12-14-statuschange-local/`（§4.5）。
 3. ~~**Publish 序列号确认（发送）**~~（2026-12-11 已完成）：`AcknowledgementLedger` 记录待确认序号、
    断线后重发、已确认序号不重投；`live_subscription` 在真实链路上携带确认，服务器日志独立记录该请求。
-   剩余缺口：**确认回执的确认区间**——asyncua 1.1.8 的 Publish 响应 `results` 为空，Good 确认推进确认区间
-   这段只有单测。
+   确认回执的确认区间于 2026-12-14 补齐真实链路：换用会回逐条结果的 node-opcua 2.191.0 对端，
+   Good 把 `acknowledged_through` 推进到序号 1 且 pending 归零，`BadSequenceNumberUnknown`
+   （`0x807A0000`）不推进、条目保持 pending（`docs/evidence/2026-12-14-publish-results/`）。
+   `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃条目的分支仍只有单测。
 4. ~~**证据补齐**~~（部分完成）：OpenSecureChannel Renew（`channel=6 token 13 -> 14`，§4.3）、
    FailBack（真实 socket 超时触发，§4.6）、Event 通知（2026-12-12，§4.5）与 StatusChange 通知
-   （2026-12-14，§4.5）已补齐真实链路。
-   仍缺真实链路证据的是：确认回执的确认区间、入站序号乱序/重放、通知序号陈旧/跳跃、
+   （2026-12-14，§4.5）、确认回执的确认区间（2026-12-14，§4.5）已补齐真实链路。
+   仍缺真实链路证据的是：入站序号乱序/重放、通知序号陈旧/跳跃、
    分桶队列从常驻接收循环喂入、`A` 中止块真实触发源。这些能力已在第 3 节范围内，
    缺的是对端、触发源或宿主接线，而非功能本体；
    逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。

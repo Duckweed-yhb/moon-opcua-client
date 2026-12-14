@@ -1,0 +1,35 @@
+# moon-opcua-client / examples/live_publish_results — per-acknowledgement PublishResult probe
+# captured: 2026-12-14T07:26:02.727Z
+# moon: moon 0.1.20261126 (ccd306a 2026-11-26)
+# server: node run_node_opcua_server.mjs (node-opcua 2.191.0, SecurityPolicy None, opc.tcp://127.0.0.1:4841)
+# client: moon run examples/live_publish_results --target native
+# ---- server stdout ----
+07:26:19.912Z :namespace_impl                :1845  [NODE-OPCUA-W30 namespace#addVariable a getter has been specified and minimumSamplingInterval is missing.
+ ...                                                MinimumSamplingInterval has been adjusted to 1000 ms
+ ...                                                variable = AckProbe
+OPC UA node-opcua oracle server ready: opc.tcp://127.0.0.1:4841
+node-opcua version: 2.191.0
+  node ns=1;i=1001 browseName=Temperature
+  node ns=1;i=1002 browseName=Pressure
+  node ns=1;i=1003 browseName=Humidity
+  node ns=1;i=1004 browseName=Level
+  node ns=1;i=1005 browseName=Flow
+  node ns=1;s=Demo.AckProbe browseName=AckProbe
+# ---- client stdout ----
+Target: opc.tcp://127.0.0.1:4841 namespace=1
+Connected: opc.tcp://127.0.0.1:4841
+Secure channel opened
+Session created
+Session activated
+Subscription created: id=711328
+Monitored item created: id=92102
+Publish 1: sequence=1 results=0 (no acknowledgements carried)
+Good acknowledgement: sequence=1 result=00000000 -> acknowledged_through=1 pending=0 PASS
+Client-side bookkeeping: sequence=900 recorded as received but never seen (its notification was lost)
+Bad acknowledgement: sequence=900 result=807a0000 -> acknowledged_through=1 pending=1 PASS
+Subscription deleted
+Session closed
+publish acknowledgement interval probe: PASS
+# ---- client stderr ----
+(empty)
+# exit code: 0
