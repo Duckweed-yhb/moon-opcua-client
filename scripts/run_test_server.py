@@ -329,6 +329,12 @@ async def main() -> None:
             ),
         ),
     ]
+    # The families live under their own object rather than under Demo.
+    # examples/live_read walks the Demo branch through the paged Browse planner
+    # with an 8-page limit; 22 extra children below Demo push that walk past it.
+    # NodeIds keep the "Demo.Builtin<Family>" identifiers, so every path quoted
+    # in the builtin evidence log stays valid.
+    demo_builtin = await server.nodes.objects.add_object(namespace, "DemoBuiltin")
     for suffix, value in builtin_variables:
         extra = {}
         if suffix == "ExtensionObject":
@@ -336,7 +342,7 @@ async def main() -> None:
             # (`_guess_datatype` raises UaError), so the variable is declared
             # Structure (i=22), which is what a server publishes for one.
             extra["datatype"] = ua.NodeId(22)
-        await demo.add_variable(
+        await demo_builtin.add_variable(
             ua.NodeId("Demo.Builtin" + suffix, namespace),
             "Builtin" + suffix,
             value,

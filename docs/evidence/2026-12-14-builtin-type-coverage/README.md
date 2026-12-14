@@ -25,6 +25,12 @@
 宽有符号范围、Guid 非全零、DateTime 固定时刻、LocalizedText 带非 ASCII、ByteString 含
 `0x00/0x7f/0x80/0xff`。
 
+**挂载位置的修正（2026-12-14 晚，CI run `#75` 之后）**：这 22 个节点原本直接挂在 `Demo`
+对象下，把 `examples/live_read` 对 Demo 分支的分页浏览从 7 页撑到 14 页，超过
+`PagedBrowseLimits::new(8, 100)` 的上限，导致同一 job 的标量步骤在 runner 上失败
+（本机 7 页时不会触发）。现在它们挂在独立对象 `DemoBuiltin` 下，**NodeId 与取值一个没变**，
+所以本目录表格里的路径与期望值仍然有效；`live_read` 回到 14 references / 7 页。
+
 ## 22 个节点各自读回了什么
 
 客户端一次 `Read` 带全部节点，**先逐条断言、断言通过才打印 PASS 行**；任一不等就
