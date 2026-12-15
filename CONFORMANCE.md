@@ -1,11 +1,13 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.7.4`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.7.5`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 标量（其中 24 族为真实链路逐族验证，`Null` 与 `XmlElement` 两族为
 Partial，理由见第 5 节）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.7.5` 是 `0.7.4` 的文档校订版：修掉 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径，
+补齐 `docs/evidence/2026-12-15-variant-array-nesting/` 的说明；库源码与公开 API 与 `0.7.4` 相同。
 `0.7.4` 相对 `0.7.3` 把 BuiltInType 23（DataValue）、24（Variant）、25（DiagnosticInfo）作为 Variant 值纳入实现，
 支持 `Variant[]` 异构数组与递归嵌套 Variant（深度上限 8），并在真实 asyncua 服务器上逐条比对；
 `0.7.3` 新增 BuiltInType 标量 21 族的逐族读取与值比对、发布结果确认区间的实测，并修掉

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.5] - 2026-12-15
+
+### 修正
+
+- `CONTRIBUTION.md` 第 9 条：删掉「递归嵌套数组才是永久非目标」的旧口径，改为「`element_type=24` 的异构
+  Variant 数组与递归嵌套 Variant（深度上限 8 层）都在终态内」，并同步 BuiltInType 0–25 的数据范围、
+  24 个节点的真实链路与 `docs/evidence/2026-12-15-variant-array-nesting/` 证据；`moon test --target all`
+  的实测数字从 185/181 改为 191/187。
+- 新增 `docs/evidence/2026-12-15-variant-array-nesting/README.md`：记录两个节点的断言、线上字节
+  （`0x98 03 …` 与两层 `0x98 01 … 0x98 02 …`）、asyncua 拍平标量嵌套 Variant 的限制与复现命令。
+- 库源码与公开 API 与 `0.7.4` 相同，本版只校订文档。
+
 ## [0.7.4] - 2026-12-15
 
 ### 新增

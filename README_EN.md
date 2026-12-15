@@ -51,10 +51,13 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.4
+moon add Duckweed/moon-opcua-client@0.7.5
 ```
 
-`0.7.4` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.4`.
+`0.7.5` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.5`.
+`0.7.5` is a documentation-only revision of `0.7.4`: it corrects `CONTRIBUTION.md`, which still listed recursive
+nested Variants as a permanent non-goal, and documents the new evidence directory; library source and public API are
+identical to `0.7.4`.
 `0.7.4` completes BuiltInType 23/24/25 on top of `0.7.3`: DataValue, Variant, and DiagnosticInfo can appear as
 Variant values, `element_type=24` arrays hold heterogeneous elements (a true `Variant[]`), and an element may itself
 be a Variant array (recursive nesting, capped at 8 levels). `examples/live_read_builtin_types` now reads two extra
@@ -80,7 +83,7 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.4` and `moon view Duckweed/moon-opcua-client@0.7.4`
+- Package: `moon add Duckweed/moon-opcua-client@0.7.5` and `moon view Duckweed/moon-opcua-client@0.7.5`
 - Automated tests: 191 Native; 187 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
 - CI: repeated green five-job runs on main and tags, for example [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
