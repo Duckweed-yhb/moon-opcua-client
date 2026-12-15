@@ -165,8 +165,8 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 185 Native tests and 181 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-13, zero failures);
-- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [48981700559](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48981700559) (commit `8f11e39`, verified 2026-12-12) reports all five jobs successful, including `live OPC.UA …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8.
+- 191 Native tests and 187 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-15, zero failures);
+- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644) (commit `63d6c76`, verified 2026-12-15) reports all five jobs successful, including `live OPC.U.A. …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8.
 
 ### Known boundary (caller precondition violation)
 

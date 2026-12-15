@@ -48,7 +48,7 @@ moon add Duckweed/moon-opcua-client@0.7.6
 - 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.6`、`moon view Duckweed/moon-opcua-client@0.7.6`
 - 自动测试：Native 191 项；JavaScript、Wasm、Wasm-GC 各 187 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
-- CI：main 与 tag 上连续多次五作业全绿，例如 [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944)（对应提交 `e41aca3`，含 `live OPC UA …` 与 `release metadata`）；`0.6.1` 发布后的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
+- CI：main 与 tag 上连续多次五作业全绿，例如 [run 49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644)（对应提交 `63d6c76`，含 `live OPC UA …` 与 `release metadata`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
@@ -122,8 +122,8 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 185 项、JavaScript/Wasm/Wasm-GC 各 181 项测试；
-- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条真实链路。
+- Native 191 项、JavaScript/Wasm/Wasm-GC 各 187 项测试；
+- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分与入站多块重组八条真实链路。
 
 ### 已知边界（调用方违约的前置条件）
 
