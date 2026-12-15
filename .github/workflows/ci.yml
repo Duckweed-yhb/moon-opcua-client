@@ -242,7 +242,7 @@ jobs:
             'BuiltInType LocalizedText: decoded=Text="温度" Locale="zh-CN" published=Text="温度" Locale="zh-CN" PASS'
             'BuiltInType ExtensionObject: decoded=type=ns=0;i=864 body=01020304 published=type=ns=0;i=864 body=01020304 PASS'
             'BuiltInType VariantArray: decoded=array[7,"hi",true] element_type=24 published=array[7,"hi",true] element_type=24 PASS'
-            'BuiltInType VariantNested: decoded=variant(7) published=variant(7) PASS'
+            'BuiltInType VariantNested: decoded=array[array[7,8] element_type=24] element_type=24 published=array[array[7,8] element_type=24] element_type=24 PASS'
           )
           for expected in "${expected_lines[@]}"; do
             grep -qF -- "$expected" /tmp/live-builtin.log

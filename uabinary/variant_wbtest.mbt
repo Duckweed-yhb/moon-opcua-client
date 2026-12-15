@@ -176,7 +176,7 @@ test "Variant[] nested two levels deep roundtrips" {
   let inner = variant_array_variant([Variant::Int32(5), Variant::Int32(6)]).unwrap()
   let value = variant_array_variant([
     Variant::String("outer"),
-    Variant::Nested({ value: inner }),
+    Variant::Nested({ value: inner, }),
   ]).unwrap()
   let encoded = encode_variant(value)
   assert_eq(decode_variant(encoded, 0), Ok((value, encoded.length())))

@@ -87,7 +87,7 @@ pub(all) struct VariantNested {
 /// Maximum nesting depth for Variant-in-Variant and for DiagnosticInfo inside
 /// a Variant. Part 6 sets no depth limit of its own, so this is a local
 /// resource bound; deeper values are rejected explicitly instead of recursing.
-pub const MAX_VARIANT_NESTING : Int = 8
+pub const MAX_VARIANT_NESTING : Int32 = 8
 
 ///|
 /// Construct a Boolean scalar Variant across package boundaries.
@@ -246,7 +246,7 @@ pub fn decode_variant(
 fn decode_variant_at(
   data : Array[Int32],
   start : Int32,
-  depth : Int,
+  depth : Int32,
 ) -> Result[(Variant, Int32), String] {
   if start < 0 || start >= data.length() {
     return Err("uabinary: truncated Variant encoding byte")
@@ -289,12 +289,8 @@ fn decode_variant_at(
         values.push(item)
         cursor = next
       } else {
-        let (item, next) = match decode_variant_element(
-          data,
-          cursor,
-          type_id,
-          depth + 1,
-        ) {
+        let (item, next) = match
+          decode_variant_element(data, cursor, type_id, depth + 1) {
           Ok(item) => item
           Err(error) => return Err(error)
         }
@@ -325,7 +321,11 @@ fn decode_variant_at(
     } else {
       None
     }
-    let array : VariantArrayValue = { element_type: type_id, values, dimensions, }
+    let array : VariantArrayValue = {
+      element_type: type_id,
+      values,
+      dimensions,
+    }
     match validate_variant_array(array) {
       Ok(_) => ()
       Err(error) => return Err(error)
@@ -352,7 +352,7 @@ fn decode_variant_element(
   data : Array[Int32],
   pos : Int32,
   type_id : Int32,
-  depth : Int,
+  depth : Int32,
 ) -> Result[(Variant, Int32), String] {
   match type_id {
     24 => {
@@ -360,7 +360,7 @@ fn decode_variant_element(
         Ok(item) => item
         Err(error) => return Err(error)
       }
-      Ok((Variant::Nested({ value: inner }), next))
+      Ok((Variant::Nested({ value: inner, }), next))
     }
     23 => {
       let (inner, next) = match decode_data_value(data, pos) {
@@ -376,7 +376,8 @@ fn decode_variant_element(
       }
       Ok((Variant::DiagnosticInfo(inner), next))
     }
-    _ => Err("uabinary: unsupported nested Variant element " + type_id.to_string())
+    _ =>
+      Err("uabinary: unsupported nested Variant element " + type_id.to_string())
   }
 }
 
@@ -408,9 +409,9 @@ pub fn encode_data_value(value : DataValue) -> Array[Int32] {
     Ok(_) => ()
   }
   let mask = (match value.value {
-    Some(_) => 0x01
-    None => 0
-  }) |
+      Some(_) => 0x01
+      None => 0
+    }) |
     (match value.status_code {
       Some(_) => 0x02
       None => 0
@@ -828,7 +829,7 @@ fn validate_variant(value : Variant) -> Result[Unit, String] {
 /// instead of recursing, matching the decoder's bound.
 fn validate_variant_depth(
   value : Variant,
-  depth : Int,
+  depth : Int32,
 ) -> Result[Unit, String] {
   if depth > MAX_VARIANT_NESTING {
     return Err(
@@ -913,7 +914,7 @@ fn validate_variant_array(array : VariantArrayValue) -> Result[Unit, String] {
 /// element is validated recursively under the same depth bound.
 fn validate_variant_array_depth(
   array : VariantArrayValue,
-  depth : Int,
+  depth : Int32,
 ) -> Result[Unit, String] {
   if array.element_type == 0 || !is_supported_variant_type(array.element_type) {
     return Err(
@@ -926,7 +927,9 @@ fn validate_variant_array_depth(
     if !nested_elements {
       match item {
         Null | Array(_) =>
-          return Err("uabinary: Variant arrays require non-null scalar elements")
+          return Err(
+            "uabinary: Variant arrays require non-null scalar elements",
+          )
         _ => ()
       }
       if variant_type_id(item) != array.element_type {
@@ -966,8 +969,14 @@ fn validate_variant_array_depth(
 /// Construct a Variant array whose elements are themselves Variants
 /// (BuiltInType 24). Elements may have different types; this is the OPC UA
 /// "Variant[]" form, not a homogeneous array.
-pub fn variant_array_variant(values : Array[Variant]) -> Result[Variant, String] {
-  let array : VariantArrayValue = { element_type: 24, values, dimensions: None, }
+pub fn variant_array_variant(
+  values : Array[Variant],
+) -> Result[Variant, String] {
+  let array : VariantArrayValue = {
+    element_type: 24,
+    values,
+    dimensions: None,
+  }
   match validate_variant_array(array) {
     Ok(_) => Ok(Variant::Array(array))
     Err(error) => Err(error)
@@ -1009,7 +1018,7 @@ fn push_variant_u32(out : Array[Int32], value : Int64) -> Unit {
 }
 
 ///|
-fn push_variant_u16(out : Array[Int32], value : Int) -> Unit {
+fn push_variant_u16(out : Array[Int32], value : Int32) -> Unit {
   out.push(value & 0xFF)
   out.push((value >> 8) & 0xFF)
 }
@@ -1071,9 +1080,7 @@ fn read_variant_i64(
       match read_variant_i32(data, next) {
         Ok(second) => {
           let (high, after) = second
-          Ok(
-            ((low.to_int64() & 0xFFFF_FFFFL) | (high.to_int64() << 32), after),
-          )
+          Ok(((low.to_int64() & 0xFFFF_FFFFL) | (high.to_int64() << 32), after))
         }
         Err(error) => Err(error)
       }

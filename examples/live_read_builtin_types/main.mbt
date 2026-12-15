@@ -251,9 +251,7 @@ fn run_connected(
       " PASS",
     )
   }
-  println(
-    "BuiltInType rows: " + families.length().to_string() + " PASS",
-  )
+  println("BuiltInType rows: " + families.length().to_string() + " PASS")
 
   let close = match
     session.begin_close(
@@ -349,9 +347,7 @@ fn describe(value : @uabinary.Variant) -> String {
       item.element_type.to_string()
     @uabinary.Variant::Nested(item) => "variant(" + describe(item.value) + ")"
     @uabinary.Variant::DataValue(item) =>
-      "datavalue(status=" +
-      item.status_code.unwrap_or(0L).to_string() +
-      ")"
+      "datavalue(status=" + item.status_code.unwrap_or(0L).to_string() + ")"
     @uabinary.Variant::DiagnosticInfo(_) => "diagnosticinfo"
   }
 }
