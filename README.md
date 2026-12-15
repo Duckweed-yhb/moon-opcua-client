@@ -34,19 +34,19 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.8
+moon add Duckweed/moon-opcua-client@0.7.9
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.7.8` 已于 2026-12-15 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.8` 核对。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、通知序号陈旧/跳跃的追踪判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、`Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改成 `resident_receive_loop` 常驻接收循环整批喂入，并验证单批超限整批拒绝。`0.7.7` 把 BuiltInType 的最后两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、客户端读回 `null`（`examples/live_read_builtin_types` 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、客户端读回 `<Demo><v>7</v></Demo>`（新示例 `examples/live_read_xml_element`）；至此 0–25 全部 26 族都有逐族互操作证据，证据目录 `docs/evidence/2026-12-15-null-xmlelement/`，库源码与公开 API 与 `0.7.4` 相同。`0.7.6` 校准文档里的实测数字与复用边界（测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构里 NodeId 与 23–25 的本地实现说明）；`0.7.5` 修的是 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
+`0.7.9` 已于 2026-12-15 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.9` 核对。`0.7.9` 只加单元测试与文档：把 `0.7.8` 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、通知序号陈旧/跳跃的追踪判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、`Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改成 `resident_receive_loop` 常驻接收循环整批喂入，并验证单批超限整批拒绝。`0.7.7` 把 BuiltInType 的最后两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、客户端读回 `null`（`examples/live_read_builtin_types` 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、客户端读回 `<Demo><v>7</v></Demo>`（新示例 `examples/live_read_xml_element`）；至此 0–25 全部 26 族都有逐族互操作证据，证据目录 `docs/evidence/2026-12-15-null-xmlelement/`，库源码与公开 API 与 `0.7.4` 相同。`0.7.6` 校准文档里的实测数字与复用边界（测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构里 NodeId 与 23–25 的本地实现说明）；`0.7.5` 修的是 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
 
 **`0.6.1` 及更早的包不含事件监控、四类标量探针与状态变更通知**（自 `0.7.0` 起随版发布）；**`0.7.3` 之前的包不含 BuiltInType 21 族逐族读取与确认区间实测**；**`0.7.4` 之前的包把 BuiltInType 23–25 与递归嵌套 Variant 排除在范围外**。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.8`、`moon view Duckweed/moon-opcua-client@0.7.8`
-- 自动测试：Native 191 项；JavaScript、Wasm、Wasm-GC 各 187 项
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.9`、`moon view Duckweed/moon-opcua-client@0.7.9`
+- 自动测试：Native 206 项；JavaScript、Wasm、Wasm-GC 各 202 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，例如 [run 49469377933](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49469377933)（对应提交 `294b775`，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
@@ -122,7 +122,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 191 项、JavaScript/Wasm/Wasm-GC 各 187 项测试；
+- Native 206 项、JavaScript/Wasm/Wasm-GC 各 202 项测试；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分与入站多块重组八条真实链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）。
 
 ### 已知边界（调用方违约的前置条件）
@@ -242,7 +242,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 191/191；JavaScript、Wasm、Wasm-GC 各为 187/187（本机 2026-12-15 实测，失败 0）。GitHub
+Native 当前为 206/206；JavaScript、Wasm、Wasm-GC 各为 202/202（本机 2026-12-15 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活，以及请求/响应双向多块分块共八条链路。

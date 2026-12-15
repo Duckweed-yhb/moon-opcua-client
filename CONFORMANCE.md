@@ -1,10 +1,16 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.7.8`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.7.9`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`——新增
+`securechannel/sequence_test.mbt`（入站严格序六种情形）、`clientcore/notification_tracker_test.mbt`
+（Accepted / Duplicate / Stale / SkippedAhead 四态）、`clientcore/notification_queue_test.mbt`
+（桶满丢本桶最旧、单批超限整批拒绝、跨桶保序）、`uatcp/chunk_assembler_test.mbt`（`C`→`A` 中止后
+缓冲归零且下一消息可继续），四后端测试数 native 191→206、其余三后端 187→202；§8 标题改为
+「已全部完成」并保留六条原文，§9 新增「UA-TCP 桩证据的边界」一条；库源码与公开 API 与 `0.7.4` 相同。
 `0.7.8` 关闭 §8 第 4 项余下四项证据缺口：新增可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）
 与 `examples/live_stub_guard`，在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、
 通知序号陈旧/跳跃的 tracker 判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、
@@ -189,7 +195,7 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
-## 8. 后续里程碑（Planned，全部落在第 3 节最终范围内）
+## 8. 后续里程碑（已全部完成）
 
 以下条目是**终点内加深**：只补齐已声明服务/类型的字段、行为与证据，不新增服务、不新增安全
 策略或身份模式、不扩大数据类型范围。每条在落地前不写入 Supported。
@@ -248,6 +254,7 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 - HistoryRead / HistoryUpdate、MethodCall、TranslateBrowsePathsToNodeIds、RegisterNodes/UnregisterNodes、Query 等未列入第 3 节的服务。
 - 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
 - 为 JavaScript / Wasm / Wasm-GC 提供 socket I/O；这三个后端只验证纯协议核心。
+- **UA-TCP 桩证据的边界**：桩不是互操作对端，依赖桩的 §4.2 `A` 中止块、§4.3 入站严格序、§4.6 通知序号三行永久记 Partial，不再作为待补项。
 
 ## 附：互操作证据与环境探测
 

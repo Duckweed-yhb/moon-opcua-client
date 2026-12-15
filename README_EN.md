@@ -51,11 +51,15 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.8
+moon add Duckweed/moon-opcua-client@0.7.9
 ```
 
-`0.7.8` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.8`.
-`0.7.8` closes the four remaining §8 item 4 evidence gaps: a programmable UA-TCP stub
+`0.7.9` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.9`.
+`0.7.9` only adds unit tests and documentation: the behaviours verified in 0.7.8 by the UA-TCP stub and
+the resident receive loop are now guarded by `moon test` (`securechannel/sequence_test.mbt`,
+`clientcore/notification_tracker_test.mbt`, `clientcore/notification_queue_test.mbt`,
+`uatcp/chunk_assembler_test.mbt`), moving the four-backend counts from native 191 / others 187 to
+native 206 / others 202. `0.7.8` closes the four remaining §8 item 4 evidence gaps: a programmable UA-TCP stub
 (`scripts/ua_tcp_stub.py`, Python standard library) plus `examples/live_stub_guard` drive real frames
 for inbound SequenceNumber skip/replay rejection without advancing the baseline, stale/skipped
 notification sequence numbers, `C`-then-`A` abort chunk buffer release with the channel still usable,
@@ -95,8 +99,8 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.8` and `moon view Duckweed/moon-opcua-client@0.7.8`
-- Automated tests: 191 Native; 187 each on JavaScript, Wasm, and Wasm-GC
+- Package: `moon add Duckweed/moon-opcua-client@0.7.9` and `moon view Duckweed/moon-opcua-client@0.7.9`
+- Automated tests: 206 Native; 202 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
 - CI: repeated green five-job runs on main and tags, for example [run 49469377933](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49469377933) for commit `294b775` (five jobs including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
@@ -176,7 +180,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 191 Native tests and 187 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-15, zero failures);
+- 206 Native tests and 202 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-15, zero failures);
 - Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644) (commit `63d6c76`, verified 2026-12-15) reports all five jobs successful, including `live OPC.U.A. …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
 
 ### Known boundary (caller precondition violation)
@@ -280,7 +284,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 191/191; JS, Wasm and Wasm-GC each run 187/187.
+Native currently runs 206/206; JS, Wasm and Wasm-GC each run 202/202.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license

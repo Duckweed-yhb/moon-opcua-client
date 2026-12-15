@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.8
+moon add Duckweed/moon-opcua-client@0.7.9
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,7 +74,7 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.8`（即最新发布版），已于 2026-12-15 发布到 Mooncakes。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放、通知序号陈旧/跳跃、`C` 后接 `A` 中止块与 `Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改由 `resident_receive_loop` 常驻接收循环整批喂入并验证单批超限整批拒绝（证据目录 `docs/evidence/2026-12-15-*`）；库源码与公开 API 与 `0.7.4` 相同。`0.7.7` 把 BuiltInType 的最后
+仓库当前版本为 `0.7.9`（即最新发布版），已于 2026-12-15 发布到 Mooncakes。`0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202；库源码与公开 API 与 `0.7.4` 相同。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放、通知序号陈旧/跳跃、`C` 后接 `A` 中止块与 `Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改由 `resident_receive_loop` 常驻接收循环整批喂入并验证单批超限整批拒绝（证据目录 `docs/evidence/2026-12-15-*`）；库源码与公开 API 与 `0.7.4` 相同。`0.7.7` 把 BuiltInType 的最后
 两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、读回 `null`（`examples/live_read_builtin_types`
 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、读回 `<Demo><v>7</v></Demo>`
 （新增 `examples/live_read_xml_element`，证据 `docs/evidence/2026-12-15-null-xmlelement/`）；库源码与公开 API
@@ -88,7 +88,7 @@ BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的�
 `docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`）。`0.7.3` 在 `0.7.0` 的能力上新增
 BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
 撞上分页上限 8 的夹具问题（节点挪到独立对象 `DemoBuiltin`，NodeId 未改）。上面的安装命令对应该版本，
-可用 `moon view Duckweed/moon-opcua-client@0.7.8` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
+可用 `moon view Duckweed/moon-opcua-client@0.7.9` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
 （EventFilter 编码与真实事件通知链路）、四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；
 `0.6.1` 及更早的包不含这三项。
 
@@ -119,7 +119,7 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   清掉卡住的 outstanding 标志；非重连场景失败后直接复用同一通道实例、不重置就
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
-- 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
+- 后续里程碑（见 CONFORMANCE.md 第 8 节，标题已为「已全部完成」；全部落在第 3 节最终范围内，不计入当前支持）：
   第 8 节列出的证据补齐条目已全部完成，当前无未结的范围内里程碑。Renew、六个服务的
   响应诊断数组、分桶队列与 FailBack 已于 0.6.0 补齐真实链路，Event 与 StatusChange 通知已于 0.7.0
   补齐真实链路，确认回执的确认区间已于 2026-12-14 在 node-opcua 2.191.0 上补齐，入站序号乱序/重放、

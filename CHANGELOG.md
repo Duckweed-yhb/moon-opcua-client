@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.9] - 2026-12-15
+
+### 新增
+
+- 单元测试：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（四后端测试数
+  native 191→206、其余三后端 187→202）：
+  - `securechannel/sequence_test.mbt`：入站严格序六种情形——基线建立、跳号被拒且基线不动、
+    重放被拒且基线不动、期望值被接受、回绕（0xFFFFFFFF→1，0 非法）、新通道重置。
+  - `clientcore/notification_tracker_test.mbt`：Accepted / Duplicate / Stale(水位) /
+    SkippedAhead(计数) 四态，逐态断言枚举值与 `last_sequence` 是否移动。
+  - `clientcore/notification_queue_test.mbt`：桶满只丢本桶最旧且不挤占他桶、单批超限整批拒绝且
+    `pending_count` 不变、跨桶保序。
+  - `uatcp/chunk_assembler_test.mbt`：`C` → `A`（`0x41`，`0x80050000`）中止后缓冲归零，
+    下一消息在同通道可继续组装且不含被中止的字节。
+
+### 修改
+
+- `CONFORMANCE.md` §8 标题改为「后续里程碑（已全部完成）」并保留六条原文；§9 新增
+  「UA-TCP 桩证据的边界」：依赖桩的 §4.2 `A` 中止块、§4.3 入站严格序、§4.6 通知序号三行
+  永久记 Partial，不再作为待补项；文件头版本与叙述同步到 `0.7.9`。
+- README / README_EN / DELIVERY / docs/ROADMAP 的版本锚点与测试数同步到 `0.7.9` / 206 / 202。
+- 库源码与公开 API 与 `0.7.4` 相同；本版只加单元测试与文档。
+
 ## [0.7.8] - 2026-12-15
 
 ### 新增
