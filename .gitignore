@@ -9,3 +9,7 @@
 
 # node-opcua cross-check oracle dependencies (installed locally, never committed)
 node_modules/
+
+# Python bytecode cache from the helper scripts (local only, never committed)
+__pycache__/
+*.pyc

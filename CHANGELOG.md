@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.7.8] - 2026-12-15
+
+### 新增
+
+- 可编程 UA-TCP 桩 `scripts/ua_tcp_stub.py`（Python 标准库，仅回环临时端口）：完成 HEL→ACK 与
+  OPN(None)，之后把每个 MSG 帧交给场景回调，用来注入三套参考实现都不会发的帧。
+- `examples/live_stub_guard`（四个模式）与 `scripts/run_ua_stub_harness.py`：在真实 UA-TCP 帧上验证
+  入站 SequenceNumber 跳号/重放被拒且不推进基线（`inbound-sequence`）、通知序号接受/重复/陈旧/跳跃
+  （`notification-sequence`）、`C` 后接 `A`（`0x41`）中止块释放部分缓冲且通道仍可用（`abort-chunk`）、
+  `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃待确认条目（`ack-invalid`）。
+- 证据目录 `docs/evidence/2026-12-15-inbound-sequence-guard/`、`2026-12-15-notification-sequence/`、
+  `2026-12-15-abort-chunk/`、`2026-12-15-ack-invalid-result/`、`2026-12-15-bucket-resident-loop/`；
+  桩场景已串入 CI `live-interop` 的 `Negative-path UA-TCP stub scenarios` step（15 行逐行 grep）。
+- `examples/live_subscription` 的通知队列喂入改成 `resident_receive_loop` 常驻接收循环：每批通知整批过
+  `accept_batch`，新增第三个监控项（handle 3）后以 `max_notifications_per_publish=1` 在真实 Publish 上
+  验证整批拒绝且 `pending_count` 未变；`scripts/run_subscription_bucket_harness.py` 同步断言新标记。
+
+### 修改
+
+- `CONFORMANCE.md` §8 第 4 项改为完成（四项缺口由 UA-TCP 桩与常驻接收循环补齐）；§4.2 的 `A` 中止块、
+  §4.3 的入站严格序、§4.6 的通知序列号追踪更新证据并写明「证据来自桩、桩不是互操作对端，仍记 Partial」；
+  §4.5 Publish 行与 §8 第 3 项补上 `Bad_SequenceNumberInvalid` 丢弃分支；§4.6 分桶队列行改记 Supported；
+  文件头版本与叙述同步到 `0.7.8`。
+- `README.md` / `README_EN.md` / `DELIVERY.md`：安装锚点与版本叙述改到 `0.7.8`；
+  `docs/ROADMAP.md` 的四行（`A` 中止块、入站乱序/重放、通知陈旧/跳跃、分桶队列接入）改记已完成。
+- 库源码与公开 API 与 `0.7.4` 相同；本版只加桩、示例、脚本、证据与文档。
+
 ## [0.7.7] - 2026-12-15
 
 ### 新增

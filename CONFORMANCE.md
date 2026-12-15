@@ -1,10 +1,16 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.7.7`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.7.8`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.7.8` 关闭 §8 第 4 项余下四项证据缺口：新增可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）
+与 `examples/live_stub_guard`，在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、
+通知序号陈旧/跳跃的 tracker 判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、
+`Bad_SequenceNumberInvalid`（`0x80880000`）丢弃分支；并把 `live_subscription` 的通知队列喂入改成
+常驻接收循环，在真实 DataChange 上同时验证桶满只丢本桶最旧与单批超限整批拒绝。
+证据目录见 `docs/evidence/2026-12-15-*`；库源码与公开 API 与 `0.7.4` 相同。
 `0.7.7` 把最后两族 `Null`（0）与 `XmlElement`（16）从「只有单测」推进到真实链路：`Null` 在 asyncua 1.1.8
 受控服务器上读回 `null`，`XmlElement` 在 node-opcua 2.191.0 oracle 上读回 `<Demo><v>7</v></Demo>`
 （新增 `examples/live_read_xml_element`，证据 `docs/evidence/2026-12-15-null-xmlelement/`）；库源码与公开 API
@@ -84,7 +90,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | UA-TCP 帧头解码与校验（消息类型、分块类型、帧长） | Supported | `uatcp/message.mbt`、`uatcp/framer.mbt` | 帧长下限、未知类型、声明帧长超限、缓冲上限拒绝 | `live_read`/`live_handshake` 经真实 TCP 完成握手 | — |
 | HEL / ACK / ERR 握手消息编解码 | Supported | `uatcp/message.mbt` | HEL 线序、ACK 固定 28 字节、ERR 状态码与 UTF-8 原因 | `live_read` 真实链路 HEL→ACK→OPN | — |
 | 增量分帧（半包/粘包，有界缓冲） | Supported | `uatcp/framer.mbt` | 半包保留、粘包多帧、缓冲与帧长上限 | 真实链路分帧收发 | — |
-| Secure Conversation `C`/`F` 分块重组与 `A` 中止 | Partial | `uatcp/chunk_assembler.mbt`、`securechannel/conversation.mbt`、`clientcore/handshake.mbt` | 类型/数量/长度一致性、续块拼接、中止清空状态；入站重组跨块聚合、序号连续、RequestId 一致、多帧响应归属关联；发送侧 `C`/`F` 拆分序号连续、RequestId 一致、多帧归属关联；协商缓冲推导出站阈值（对端声明 300→服务字节上限 276、声明 0/缺失回落 65511、ACK 缺失报错）、显式覆盖生效、超大 body 分块数正确；重组序号 UInt32 回绕（0xFFFFFFFE、0xFFFFFFFF→1 聚合通过，跳过回绕值 2 拒绝）；更大消息多续块聚合与双缓冲档对照 | 出站：`examples/live_chunk` + `scripts/run_chunking_harness.py`，400 字节 ASCII String 写入被拆为 20 块（19 个 `C` + 1 个 `F`），asyncua 重组后回读逐字节一致（日志 `docs/evidence/2026-12-08-chunking-local/01-live_chunk.log`）。入站：`examples/live_inbound_chunk` + `scripts/run_inbound_chunking_harness.py`，Read `Demo.LargeText` 2500 字节 String 响应，双缓冲档对照：`ReceiveBufferSize=300` 拆 10 块（9 个 `C` + 1 个 `F`），帧字节 300×9 + 102，序号 6–15 连续；`ReceiveBufferSize=1024` 拆 3 块（2 个 `C` + 1 个 `F`），帧字节 1024/1024/586，序号 4–6 连续；两档重组解码值均与节点值逐字节一致（2026-12-08 本机，日志 `docs/evidence/2026-12-08-chunking-local/02-live_inbound_chunk.log`）。node-opcua 中止块探测：默认限额与夹紧 `maxMessageSize=300` 两档下服务端回帧均为 ERR，未出现 `0x41`（A）中止块（2026-12-08 本机，日志 `docs/evidence/2026-12-08-chunking-local/03-nodeopcua-abort-probe.log`） | 出站分块阈值已绑定通道协商缓冲：默认取 ACK 中对端接收容量（`send_buffer_size`）并与本端 HEL 声明的发送缓冲取小，0/缺失时回落默认帧 65535（服务字节上限 65511，扣除 24 字节对称头开销），显式 `max_payload` 覆盖入口保留；`A` 中止块无真实触发源：接收侧识别 A 块并清空部分缓冲仅单测覆盖，受控 asyncua 1.1.8 不支持传输中途主动发 Abort，第二实现 node-opcua 2.191.0 本机探测同样不主动发 A（重组/校验失败回 ERR 帧后断连，超限回 BadTcpMessageTooLarge `0x80800000`，策略校验失败回 BadTcpInternalError `0x80820000`）；重组序号回绕与发送侧同为非零计数器规则（1 起、0xFFFFFFFF→1），非 LegacySequenceNumbers=FALSE 的 0 起/回 0 剖面未覆盖；更大消息已在 300 与 1024 两档缓冲下验证多续块聚合 |
+| Secure Conversation `C`/`F` 分块重组与 `A` 中止 | Partial | `uatcp/chunk_assembler.mbt`、`securechannel/conversation.mbt`、`clientcore/handshake.mbt` | 类型/数量/长度一致性、续块拼接、中止清空状态；入站重组跨块聚合、序号连续、RequestId 一致、多帧响应归属关联；发送侧 `C`/`F` 拆分序号连续、RequestId 一致、多帧归属关联；协商缓冲推导出站阈值（对端声明 300→服务字节上限 276、声明 0/缺失回落 65511、ACK 缺失报错）、显式覆盖生效、超大 body 分块数正确；重组序号 UInt32 回绕（0xFFFFFFFE、0xFFFFFFFF→1 聚合通过，跳过回绕值 2 拒绝）；更大消息多续块聚合与双缓冲档对照 | 出站：`examples/live_chunk` + `scripts/run_chunking_harness.py`，400 字节 ASCII String 写入被拆为 20 块（19 个 `C` + 1 个 `F`），asyncua 重组后回读逐字节一致（日志 `docs/evidence/2026-12-08-chunking-local/01-live_chunk.log`）。入站：`examples/live_inbound_chunk` + `scripts/run_inbound_chunking_harness.py`，Read `Demo.LargeText` 2500 字节 String 响应，双缓冲档对照：`ReceiveBufferSize=300` 拆 10 块（9 个 `C` + 1 个 `F`），帧字节 300×9 + 102，序号 6–15 连续；`ReceiveBufferSize=1024` 拆 3 块（2 个 `C` + 1 个 `F`），帧字节 1024/1024/586，序号 4–6 连续；两档重组解码值均与节点值逐字节一致（2026-12-08 本机，日志 `docs/evidence/2026-12-08-chunking-local/02-live_inbound_chunk.log`）。node-opcua 中止块探测：默认限额与夹紧 `maxMessageSize=300` 两档下服务端回帧均为 ERR，未出现 `0x41`（A）中止块（2026-12-08 本机，日志 `docs/evidence/2026-12-08-chunking-local/03-nodeopcua-abort-probe.log`）。中止块（UA-TCP 桩）：`examples/live_stub_guard abort-chunk` + `scripts/run_ua_stub_harness.py` 先回 `C`（24 字节 body）再回 `A`（`0x41`，`0x80050000`），客户端 `Pending`（缓冲 40 字节）→ `Aborted`（缓冲归零），下一请求同通道成功（`docs/evidence/2026-12-15-abort-chunk/`） | 出站分块阈值已绑定通道协商缓冲：默认取 ACK 中对端接收容量（`send_buffer_size`）并与本端 HEL 声明的发送缓冲取小，0/缺失时回落默认帧 65535（服务字节上限 65511，扣除 24 字节对称头开销），显式 `max_payload` 覆盖入口保留；`A` 中止块仍只有桩证据：`scripts/ua_tcp_stub.py` 在真实帧上把 `C`→`A` 交给 `ChunkAssembler`，三套参考实现仍不主动发 `A`（受控 asyncua 1.1.8 不支持传输中途主动发 Abort，第二实现 node-opcua 2.191.0 本机探测同样不主动发 A（重组/校验失败回 ERR 帧后断连，超限回 BadTcpMessageTooLarge `0x80800000`，策略校验失败回 BadTcpInternalError `0x80820000`），桩不是互操作对端，故本行保持 Partial；重组序号回绕与发送侧同为非零计数器规则（1 起、0xFFFFFFFF→1），非 LegacySequenceNumbers=FALSE 的 0 起/回 0 剖面未覆盖；更大消息已在 300 与 1024 两档缓冲下验证多续块聚合 |
 | Native TCP 完整帧收发与超时映射 | Supported | `transport/transport.mbt` | 端点参数校验；socket 级单测在真实 loopback 上覆盖接收超时、对端关闭、半帧截断（`transport/transport_wbtest.mbt`） | `live_read` 等真实连接读写；`live_socket_edge` 本地桩保留为补充 | 桩 harness 仍保留作对照，但不再是唯一覆盖手段 |
 
 ### 4.3 SecureChannel（Part 4 / Part 6）
@@ -92,7 +98,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
 |---|---|---|---|---|---|
 | SequenceNumber 与 RequestId 独立计数、回绕与重置 | Supported | `securechannel/sequence.mbt` | 独立计数、入站严格序、回绕到 1、新通道重置 | 真实链路请求/响应关联 | — |
-| 入站 SequenceNumber 严格序校验 | Partial | `securechannel/sequence.mbt` | 基线建立、缺口报错、被拒值不推进基线 | 无真实乱序/重放链路验证 | 仅单测覆盖 |
+| 入站 SequenceNumber 严格序校验 | Partial | `securechannel/sequence.mbt` | 基线建立、缺口报错、被拒值不推进基线 | UA-TCP 桩（真实帧）：基线建立在 2，后收到 4（跳号）与 2（重放）均被拒且基线不动，3 仍被接受，下一请求同通道成功（`docs/evidence/2026-12-15-inbound-sequence-guard/`） | 三套参考实现都不发乱序/重放帧，该路径只能由桩触发；桩只到 `ChannelOpen`，不是互操作对端 |
 | OPN / MSG / CLO 分块与通道令牌封装 | Supported | `securechannel/conversation.mbt` | None 策略空证书往返、MSG/CLO 令牌与正文保留、长度不一致拒绝 | 真实链路 OPN/MSG/CLO | — |
 | OpenSecureChannel Issue / Renew 与令牌响应 | Supported | `services/open_secure_channel.mbt`、`services/open_secure_channel_response.mbt`、`clientcore/handshake.mbt` | Issue 往返、服务端 nonce 保留、错误 TypeId 拒绝、Renew 请求类型编码、OPN(Renew) 分块沿用现有通道 id、RequestId 与入站序号校验、令牌替换、续期与在途服务请求互斥、续期后通道继续可用 | Issue 与 Renew 都在 `live_read` 真实链路：开通通道并激活会话后发 OPN(Renew)，服务器回新令牌（同 `channel=6`，`token 13 -> 14`），随后同一会话的分页浏览、读取、回写、回读、元数据断言与 CloseSession 全部成功（`docs/evidence/2026-12-12-renew-local/01-live_read.log`） | 只覆盖 `SecurityPolicy None`；未实现按 `revised_lifetime` 自动续期的后台调度，续期由调用方显式发起 |
 
@@ -115,7 +121,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | Write（TypeId 673/676） | Supported | `services/write.mbt` | Value 属性 13、结果保序配对、缺结果拒绝、坏状态码保留 | `live_read` 回写 25.75 并回读 25.75；`live_badcode` 写只读变量返回 BadUserAccessDenied（0x801F0000），逐节点结果保序保留 | — |
 | CreateSubscription（TypeId 787/790） | Supported | `services/subscription.mbt` | 限额校验、请求/响应往返 | `live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue` | — |
 | CreateMonitoredItems（TypeId 751/754） | Supported | `services/subscription.mbt` | 结果配对、逐监控项状态码与修订采样间隔 | 同上 | — |
-| Publish（TypeId 826/829）与 DataChange / Event 两类 NotificationData（811 / 916） | Supported | `services/subscription.mbt`、`clientcore/acknowledgement.mbt` | 订阅归属校验、错误 TypeId 拒绝、DataChange 值解码、EventFilter 编码（select clause 内联结构）、EventNotificationList 解码与字段提取、未知 NotificationData 类型显式拒绝、确认台账（记录/重发/重投抑制） | DataChange：`live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue`；Event：在 Server 对象 EventNotifier（属性 12）上建带 EventFilter 的监控项，受控服务器每 300 ms 发一次事件，客户端解出 5 个字段（Severity=500、SourceName=Demo、Message 含 over-temperature），`docs/evidence/2026-12-12-event-local/01-live_subscription.log`；确认发送：`docs/evidence/2026-12-11-read-metadata-ack/`；确认区间：`live_publish_results` + node-opcua 2.191.0 oracle，Good 推进到序号 1、`BadSequenceNumberUnknown` 不推进（`docs/evidence/2026-12-14-publish-results/01-live_publish_results.log`） | asyncua 1.1.8 的确认回执 `results` 为空，发送侧由它证明、确认侧由 node-opcua 证明；`Bad_SequenceNumberInvalid`（0x80880000）丢弃条目的分支仍只有单测（node-opcua 对未知序号回 0x807A0000，走不到这个分支） |
+| Publish（TypeId 826/829）与 DataChange / Event 两类 NotificationData（811 / 916） | Supported | `services/subscription.mbt`、`clientcore/acknowledgement.mbt` | 订阅归属校验、错误 TypeId 拒绝、DataChange 值解码、EventFilter 编码（select clause 内联结构）、EventNotificationList 解码与字段提取、未知 NotificationData 类型显式拒绝、确认台账（记录/重发/重投抑制） | DataChange：`live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue`；Event：在 Server 对象 EventNotifier（属性 12）上建带 EventFilter 的监控项，受控服务器每 300 ms 发一次事件，客户端解出 5 个字段（Severity=500、SourceName=Demo、Message 含 over-temperature），`docs/evidence/2026-12-12-event-local/01-live_subscription.log`；确认发送：`docs/evidence/2026-12-11-read-metadata-ack/`；确认区间：`live_publish_results` + node-opcua 2.191.0 oracle，Good 推进到序号 1、`BadSequenceNumberUnknown` 不推进（`docs/evidence/2026-12-14-publish-results/01-live_publish_results.log`） | asyncua 1.1.8 的确认回执 `results` 为空，发送侧由它证明、确认侧由 node-opcua 证明；`Bad_SequenceNumberInvalid`（0x80880000）丢弃条目分支由 UA-TCP 桩在真实 PublishResponse 上验证：条目出队、水位不动、序号仍需投递（`docs/evidence/2026-12-15-ack-invalid-result/`；node-opcua 对未知序号回 0x807A0000，走不到这个分支） |
 | StatusChangeNotification（TypeId 820） | Supported | `services/subscription.mbt` | 解码 Status + 单个 DiagnosticInfo，坏状态位断言 | `live_subscription`：受控服务器以 `OPCUA_STATUSCHANGE=1` 在订阅建立后每 0.8 s 入队 `BadTimeout`（`0x800B0000`），客户端在真实 UA-TCP 链路上解出 `StatusChange: status=2148139008 PASS`，并验证同一 Publish 响应可同时携带 Event/DataChange 多个 body（`docs/evidence/2026-12-14-statuschange-local/`，客户端与服务端双日志） | 服务端侧的生成策略不在客户端范围；受控对端需绕过 asyncua 1.1.8 的 `has_published_results` 漏检（该证据目录 README 写明改了什么、没改什么） |
 | DeleteSubscriptions（TypeId 847/850） | Supported | `services/subscription.mbt` | 坏状态码保留、响应往返 | `live_subscription_lifecycle` 删除返回 Good，删除后窗口内零通知；`live_badcode` 删未知 subscription id 返回 BadSubscriptionIdInvalid（0x80280000），坏码保留在结果数组 | 只证明观察窗口内无通知，不证明服务端队列已清空 |
 
@@ -124,12 +130,12 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
 |---|---|---|---|---|---|
 | 退避重连策略：最大次数、指数退避、上限因子、可取消 | Supported | `clientcore/reconnect.mbt` | 策略参数校验、退避增长与封顶、成功重置预算、耗尽、二次超时计入、取消终态 | `run_reconnect_harness.py`：受控服务器被杀掉再拉起后重连重建、稳态读 23.5 | 耗尽/取消路径仅纯时钟单测，无真实链路证据 |
-| 通知序列号追踪：去重、陈旧、跳跃区间 | Partial | `clientcore/notification_tracker.mbt` | 严格序与缺口、重复去重、陈旧判定、首条接受推进 | 无真实陈旧/跳跃链路验证 | 仅单测覆盖 |
+| 通知序列号追踪：去重、陈旧、跳跃区间 | Partial | `clientcore/notification_tracker.mbt` | 严格序与缺口、重复去重、陈旧判定、首条接受推进 | UA-TCP 桩（真实 PublishResponse 帧）：序号 5 接受、5 重复、4 判 `Stale(5)` 且水位不动、8 报 `SkippedAhead(2)`、9 恢复接受（`docs/evidence/2026-12-15-notification-sequence/`） | 三套参考实现造不出陈旧/跳跃的通知序号（asyncua 的 `results` 为空且不重传），证据来自桩；桩只到 `ChannelOpen`，不是互操作对端 |
 | Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job 并**在 GitHub ubuntu runner 实跑通过**（run `48332788552` @ `d33f941`，step「KeepAlive timeout reconnect and subscription rebuild」success）；2026-12-08 本机等价复跑 PASS（12290 ms，日志 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 | 耗尽/取消路径真实链路、纯静默（链路打开但不应答 Publish）场景仍缺，二者仅受控时钟单测 |
 | KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接；runner 实跑见 run `48332788552`；2026-12-08 本机串行复跑链路见 `06-liveness.log` | 耗尽/取消路径真实链路与纯静默场景仍缺，二者仅受控时钟单测 |
 | Publish 超时处置：Requeue 有序保留原始 body 与归属标签 | Supported | `clientcore/notification_queue.mbt`（注册表部分） | 负/重复/未知句柄拒绝、按序回放、标签归属命中、回放保序 | `run_requeue_harness.py`：旧句柄→新句柄、标签命中、deadline 重新武装、回放值 23.5 | — |
 | FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：Publish 已发出后 socket 接收超时 150 ms，`on_timeout` 在 `FailBack` 策略下返回 `FailedBack`，`failed_back_count()==1`，迟到的 keep-alive 响应被消费后通道继续可用（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`） | 队列超上限转 FailBack 仍仅单测；本轮真实链路覆盖的是超时后 FailBack |
-| 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Partial | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：同一订阅两个监控项（handle 1/2），桶长 2 不 drain，实测 `dropped_oldest=1` 且另一桶条目仍在（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`）；已串入 CI `live-interop` | 单批超上限整批拒绝仍仅单测；桶内条目由示例宿主循环喂入，不是常驻接收循环 |
+| 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Supported | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：同一订阅两个监控项（handle 1/2），桶长 2 不 drain，实测 `dropped_oldest=1` 且另一桶条目仍在（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`）；通知队列改由 `resident_receive_loop` 从真实 Publish 批次整批喂入（3 次 Publish、`max_batch=2`），新增 handle 3 后 `max_notifications_per_publish=1` 的批次整批拒绝且 `pending_count` 未变（`docs/evidence/2026-12-15-bucket-resident-loop/01-live_subscription.log`）；已串入 CI `live-interop` | 分桶查找为线性（见第 7 节）；循环由示例宿主进程驱动，不是独立接收任务 |
 
 ## 5. 数据类型与编码范围
 
@@ -207,14 +213,20 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
    确认回执的确认区间于 2026-12-14 补齐真实链路：换用会回逐条结果的 node-opcua 2.191.0 对端，
    Good 把 `acknowledged_through` 推进到序号 1 且 pending 归零，`BadSequenceNumberUnknown`
    （`0x807A0000`）不推进、条目保持 pending（`docs/evidence/2026-12-14-publish-results/`）。
-   `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃条目的分支仍只有单测。
-4. ~~**证据补齐**~~（部分完成）：OpenSecureChannel Renew（`channel=6 token 13 -> 14`，§4.3）、
+   `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃条目的分支于 2026-12-15 由 UA-TCP 桩补齐：
+  真实 PublishResponse 的 `results=[0x80880000]` 使条目出队、水位不动、序号仍需投递
+  （`docs/evidence/2026-12-15-ack-invalid-result/`）。
+4. ~~**证据补齐**~~（2026-12-15 完成）：OpenSecureChannel Renew（`channel=6 token 13 -> 14`，§4.3）、
    FailBack（真实 socket 超时触发，§4.6）、Event 通知（2026-12-12，§4.5）与 StatusChange 通知
    （2026-12-14，§4.5）、确认回执的确认区间（2026-12-14，§4.5）已补齐真实链路。
-   仍缺真实链路证据的是：入站序号乱序/重放、通知序号陈旧/跳跃、
-   分桶队列从常驻接收循环喂入、`A` 中止块真实触发源。这些能力已在第 3 节范围内，
-   缺的是对端、触发源或宿主接线，而非功能本体；
-   逐条现状与「缺什么」见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+   余下四项由可编程 UA-TCP 桩与常驻接收循环补齐：入站序号乱序/重放
+   （`docs/evidence/2026-12-15-inbound-sequence-guard/`）、通知序号陈旧/跳跃
+   （`docs/evidence/2026-12-15-notification-sequence/`）、分桶队列从常驻接收循环喂入与单批超限整批拒绝
+   （`docs/evidence/2026-12-15-bucket-resident-loop/`）、`A` 中止块
+   （`docs/evidence/2026-12-15-abort-chunk/`）。桩场景（`examples/live_stub_guard` + `scripts/run_ua_stub_harness.py`）
+   已串入 CI `live-interop` 的 `Negative-path UA-TCP stub scenarios` step（15 行逐行 grep）；桩不是互操作对端，
+   三套参考实现的行为不变，§4.2/§4.3/§4.6 相应行仍按「缺真实服务器证据」记 Partial 并写明限制。
+   条目细化见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 5. ~~**其余服务响应的诊断数组**~~（2026-12-12 已完成）：Write、Browse/BrowseNext、ActivateSession、
    CreateMonitoredItems、DeleteSubscriptions 的响应都解码并暴露 DiagnosticInfo 数组，与 Read、
    Publish 一致；共用 `uabinary.decode_diagnostic_info_array`，单响应上限 4096 条。

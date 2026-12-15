@@ -51,11 +51,17 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.7
+moon add Duckweed/moon-opcua-client@0.7.8
 ```
 
-`0.7.7` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.7`.
-`0.7.7` closes the last two BuiltInType families with live evidence: `Null` (0) is published by the asyncua 1.1.8
+`0.7.8` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.8`.
+`0.7.8` closes the four remaining §8 item 4 evidence gaps: a programmable UA-TCP stub
+(`scripts/ua_tcp_stub.py`, Python standard library) plus `examples/live_stub_guard` drive real frames
+for inbound SequenceNumber skip/replay rejection without advancing the baseline, stale/skipped
+notification sequence numbers, `C`-then-`A` abort chunk buffer release with the channel still usable,
+and the `Bad_SequenceNumberInvalid` (0x80880000) drop branch; `examples/live_subscription` now feeds
+the bounded queue from a `resident_receive_loop` and checks whole-batch rejection above the per-Publish
+cap. `0.7.7` closes the last two BuiltInType families with live evidence: `Null` (0) is published by the asyncua 1.1.8
 controlled server and decodes back as `null` (`examples/live_read_builtin_types` is now 25 rows, asserted line by
 line in CI), and `XmlElement` (16) is published by the node-opcua 2.191.0 oracle and decodes back as
 `<Demo><v>7</v></Demo>` (new `examples/live_read_xml_element`). All 26 families of 0–25 now have per-family
@@ -89,7 +95,7 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.7` and `moon view Duckweed/moon-opcua-client@0.7.7`
+- Package: `moon add Duckweed/moon-opcua-client@0.7.8` and `moon view Duckweed/moon-opcua-client@0.7.8`
 - Automated tests: 191 Native; 187 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
 - CI: repeated green five-job runs on main and tags, for example [run 49469377933](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49469377933) for commit `294b775` (five jobs including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
@@ -160,7 +166,7 @@ bad code preserved in the result array.
 - cardinality-checked `ReadRequest::pair_response` mapping from ordered values back to their exact NodeId and AttributeId, with source/server timestamps and picoseconds on every result and a decoded diagnostic array on the response (4096 entries per response cap);
 - connection-stage non-blocking connect with deadline mapped to a distinct error; transport-independent backoff reconnect policy (max attempts, exponential backoff, cancellable) that rebuilds the SecureChannel and Session after reconnect;
 - CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), all three Publish notification bodies — DataChange (811), EventNotificationList (916), StatusChangeNotification (820) — and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, bad StatusCodes are preserved verbatim, and an unknown NotificationData type is rejected explicitly;
-- notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks;
+- notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks; a UA-TCP stub checks 5→accepted, 5→duplicate, 4→`Stale(5)` (high-water mark unchanged), 8→`SkippedAhead(2)`, 9→accepted on real PublishResponse frames (`docs/evidence/2026-12-15-notification-sequence/`);
 - acknowledgement ledger: `AcknowledgementLedger` keeps unconfirmed sequence numbers, carries them on the next Publish, resends them after a reconnect, and never hands a server-confirmed number to the caller again; when a server returns no per-acknowledgement result the entry stays pending instead of being reported as confirmed;
 - KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
 - bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
@@ -171,7 +177,7 @@ bad code preserved in the result array.
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
 - 191 Native tests and 187 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-15, zero failures);
-- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644) (commit `63d6c76`, verified 2026-12-15) reports all five jobs successful, including `live OPC.U.A. …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8.
+- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644) (commit `63d6c76`, verified 2026-12-15) reports all five jobs successful, including `live OPC.U.A. …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
 
 ### Known boundary (caller precondition violation)
 
@@ -185,9 +191,10 @@ rejected explicitly by the decoders.
 The project's **final protocol scope** is fixed in [CONFORMANCE.md](CONFORMANCE.md) §3: the
 service set is a closed list, and the security configuration is permanently `SecurityPolicy None`
 + `MessageSecurityMode None` + anonymous. Later versions only deepen that scope; they do not add
-services or security policies. Remaining milestones **inside** that scope (peer-triggered
-out-of-order/replay, stale or skipped notification sequence numbers, feeding the bucketed queue from a
-resident receive loop, and the `A` abort chunk) are listed in [CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish
+services or security policies. The §8 milestones inside that scope (peer-triggered out-of-order/replay,
+stale or skipped notification sequence numbers, feeding the bucketed queue from a resident receive loop,
+and the `A` abort chunk) were closed on 2026-12-15 by the programmable UA-TCP stub and the resident
+receive loop, and are listed in [CONFORMANCE.md](CONFORMANCE.md) §8. Read metadata and the Publish
 acknowledgement send landed in 0.5.0; Renew, the response diagnostic arrays for six services, the bucketed
 queue and FailBack landed in 0.6.0 with real-link evidence; event monitoring (EventFilter encoding and the
 real event-notification chain) and the StatusChangeNotification chain shipped in 0.7.0. The open62541 third-implementation

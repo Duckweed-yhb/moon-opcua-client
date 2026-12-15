@@ -571,86 +571,33 @@ fn run() -> Result[Unit, String] {
     pressure_response.results[0].monitored_item_id.to_string(),
   )
 
-  // Bucket size 2 and no draining: force Temperature changes until its bucket
-  // overflows, then check the Pressure bucket kept its own item.
+  // 3c. Resident notification receive loop. The host stays in the Publish
+  // receive path for the whole window: every PublishResponse batch goes through
+  // `accept_batch`, which applies the per-bucket overflow rule (drop only this
+  // bucket's oldest) and rejects a batch above the per-Publish cap whole.
+  // Bucket size 2 and no draining, so the Temperature bucket must overflow
+  // while the Pressure bucket keeps its own item.
   let limits = match @clientcore.NotificationLimits::new(2, 8) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
   let queue = @clientcore.BoundedNotificationQueue::new(limits)
-  let mut rounds = 0
-  let mut wrote : Double = 30.5
-  while rounds < 6 && queue.dropped_oldest() == 0 {
-    rounds = rounds + 1
-    let write_header = match
-      session.active_request_header(
-        handle[0],
-        10_000L,
-        timestamp=@services.ua_datetime_from_unix_millis(
-          @transport.wall_clock_ms(),
-        ),
-      ) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    handle[0] = handle[0] + 1L
-    wrote = wrote + 0.5
-    let write_request = @services.WriteRequest::new(write_header, [
-      @services.write_value(
-        node,
-        @uabinary.data_value(Some(@uabinary.double_variant(wrote)), None),
-      ),
-    ]).unwrap()
-    let write_body = match
-      exchange(
-        connection,
-        channel,
-        @services.encode_write_request(write_request),
-      ) {
-      Err(e) => return Err("subscription: bucket write transport: " + e)
-      Ok(value) => value
-    }
-    let (write_response, _) = match
-      @services.decode_write_response(write_body, 0) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    if write_response.results.length() != 1 || write_response.results[0] != 0L {
-      return Err("subscription: bucket probe write was rejected")
-    }
-    let round_header = match
-      session.active_request_header(
-        handle[0],
-        10_000L,
-        timestamp=@services.ua_datetime_from_unix_millis(
-          @transport.wall_clock_ms(),
-        ),
-      ) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    handle[0] = handle[0] + 1L
-    let round_request : @services.PublishRequest = {
-      request_header: round_header,
-      acknowledgements: [],
-    }
-    let round_body = match
-      exchange(
-        connection,
-        channel,
-        @services.encode_publish_request(round_request),
-      ) {
-      Err(e) => return Err("subscription: bucket publish transport: " + e)
-      Ok(value) => value
-    }
-    let (round_response, _) = match
-      @services.decode_publish_response(round_body, 0) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    for item in round_response.notification.items {
-      ignore(queue.enqueue(item))
-    }
+  let overflow_stats : Array[Int32] = [0, 0, 0]
+  match
+    resident_receive_loop(
+      connection,
+      channel,
+      session,
+      handle,
+      node,
+      queue,
+      30.5,
+      8,
+      (target, _stats) => target.dropped_oldest() > 0,
+      overflow_stats,
+    ) {
+    Err(e) => return Err("subscription: resident receive loop: " + e)
+    Ok(_) => ()
   }
   if queue.dropped_oldest() == 0 {
     return Err("subscription: the Temperature bucket never overflowed")
@@ -667,10 +614,105 @@ fn run() -> Result[Unit, String] {
     )
   }
   println(
+    "Resident receive loop: publishes=" +
+    overflow_stats[0].to_string() +
+    " max_batch=" +
+    overflow_stats[2].to_string() +
+    " rejected=" +
+    overflow_stats[1].to_string(),
+  )
+  println(
     "Bucket overflow: dropped_oldest=" +
     queue.dropped_oldest().to_string() +
     " in the Temperature bucket, Pressure bucket intact PASS",
   )
+
+  // 3c'. Single-batch cap on the real link. A third monitored item on the same
+  // Temperature node makes one Publish carry two notifications (handles 1 and
+  // 3); with `max_notifications_per_publish = 1` that batch must be rejected
+  // whole and leave the queue's pending count untouched.
+  let pair_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  let pair_item : @services.MonitoredItem = {
+    client_handle: 3L,
+    node_id: node,
+    sampling_interval: 50.0,
+    queue_size: 1,
+    discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
+  }
+  let pair_request = match
+    @services.CreateMonitoredItemsRequest::new(
+      pair_header,
+      subscription_id,
+      @services.TimestampsToReturn::Neither,
+      [pair_item],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let pair_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_create_monitored_items_request(pair_request),
+    ) {
+    Err(e) => return Err("subscription: pair item transport: " + e)
+    Ok(value) => value
+  }
+  let (pair_response, pair_end) = match
+    @services.decode_create_monitored_items_response(pair_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if pair_end != pair_body.length() ||
+    pair_response.results.length() != 1 ||
+    pair_response.results[0].status_code != 0L {
+    return Err("subscription: pair monitored item was rejected")
+  }
+  println(
+    "Pair monitored item created: id=" +
+    pair_response.results[0].monitored_item_id.to_string(),
+  )
+  let reject_limits = match @clientcore.NotificationLimits::new(4, 1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let reject_queue = @clientcore.BoundedNotificationQueue::new(reject_limits)
+  let reject_stats : Array[Int32] = [0, 0, 0]
+  match
+    resident_receive_loop(
+      connection,
+      channel,
+      session,
+      handle,
+      node,
+      reject_queue,
+      60.5,
+      12,
+      (_target, stats) => stats[1] > 0,
+      reject_stats,
+    ) {
+    Err(e) => return Err("subscription: single-batch loop: " + e)
+    Ok(_) => ()
+  }
+  if reject_stats[1] == 0 {
+    return Err(
+      "subscription: no Publish carried a batch above the per-Publish cap",
+    )
+  }
+  println("Single-batch cap: batch rejected whole, pending unchanged PASS")
 
   // 3d. FailBack on a real socket timeout: send one Publish, let the socket read
   // expire, apply the FailBack policy, then consume the late keep-alive response
@@ -985,4 +1027,116 @@ fn main {
     }
     Ok(_) => ()
   }
+}
+
+///|
+/// Resident notification receive loop: each round writes one value to the
+/// monitored node and reads the resulting PublishResponse, feeding the whole
+/// notification batch into the queue through `accept_batch`. That call applies
+/// the per-bucket overflow rule and rejects a batch above the per-Publish cap
+/// whole; a rejected batch must leave the pending count untouched.
+///
+/// `stats` collects `[publishes, rejected_batches, largest_batch]` and `stop`
+/// decides when the observation window is over, so the same loop drives both
+/// the bucket-overflow window and the single-batch-cap window.
+fn resident_receive_loop(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  node : @uabinary.NodeId,
+  queue : @clientcore.BoundedNotificationQueue,
+  start_value : Double,
+  max_rounds : Int32,
+  stop : (@clientcore.BoundedNotificationQueue, Array[Int32]) -> Bool,
+  stats : Array[Int32],
+) -> Result[Unit, String] {
+  let mut round = 0
+  let mut wrote = start_value
+  while round < max_rounds && !stop(queue, stats) {
+    round = round + 1
+    stats[0] = stats[0] + 1
+    let write_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    handle[0] = handle[0] + 1L
+    wrote = wrote + 0.5
+    let write_request = @services.WriteRequest::new(write_header, [
+      @services.write_value(
+        node,
+        @uabinary.data_value(Some(@uabinary.double_variant(wrote)), None),
+      ),
+    ]).unwrap()
+    let write_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_write_request(write_request),
+      ) {
+      Err(e) => return Err("bucket write transport: " + e)
+      Ok(value) => value
+    }
+    let (write_response, _) = match
+      @services.decode_write_response(write_body, 0) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if write_response.results.length() != 1 || write_response.results[0] != 0L {
+      return Err("bucket probe write was rejected")
+    }
+    let round_header = match
+      session.active_request_header(
+        handle[0],
+        10_000L,
+        timestamp=@services.ua_datetime_from_unix_millis(
+          @transport.wall_clock_ms(),
+        ),
+      ) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    handle[0] = handle[0] + 1L
+    let round_request : @services.PublishRequest = {
+      request_header: round_header,
+      acknowledgements: [],
+    }
+    let round_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_publish_request(round_request),
+      ) {
+      Err(e) => return Err("bucket publish transport: " + e)
+      Ok(value) => value
+    }
+    let (round_response, _) = match
+      @services.decode_publish_response(round_body, 0) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let batch = round_response.notification.items
+    if batch.length() > stats[2] {
+      stats[2] = batch.length()
+    }
+    let pending_before = queue.pending_count()
+    match queue.accept_batch(batch) {
+      Ok(_) => ()
+      Err(e) => {
+        stats[1] = stats[1] + 1
+        if queue.pending_count() != pending_before {
+          return Err("rejected batch changed the pending count")
+        }
+        println("Batch above per-Publish cap rejected whole: " + e + " PASS")
+      }
+    }
+  }
+  Ok(())
 }

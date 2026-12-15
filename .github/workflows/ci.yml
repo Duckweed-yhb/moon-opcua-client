@@ -287,6 +287,35 @@ jobs:
         shell: bash
         run: python scripts/run_subscription_bucket_harness.py
 
+      # UA-TCP 桩（Python 标准库，scripts/ua_tcp_stub.py）：四个负向场景，每个场景
+      # 自起临时端口，不占用 4840。逐行 grep。
+      - name: Negative-path UA-TCP stub scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/run_ua_stub_harness.py | tee /tmp/ua-stub-harness.log
+          expected_lines=(
+            'Sequence guard: baseline established at sequence 2 accepted PASS'
+            'Sequence guard: skipped sequence rejected (expected 3, received 4) PASS'
+            'Sequence guard: replayed sequence rejected (expected 3, received 2) PASS'
+            'Sequence guard: baseline not advanced, sequence 3 accepted PASS'
+            'Sequence guard: channel usable after rejections PASS'
+            'Notification tracker: accepted sequence 5 -> Accepted PASS'
+            'Notification tracker: duplicate sequence 5 -> Duplicate PASS'
+            'Notification tracker: stale sequence 4 -> Stale(5) PASS'
+            'Notification tracker: skipped sequence 8 -> SkippedAhead(2) PASS'
+            'Notification tracker: next sequence 9 -> Accepted PASS'
+            'Abort chunk: C chunk buffered 40 bytes, assembler Pending PASS'
+            'Abort chunk: A chunk (0x41) surfaced as Aborted, buffer released PASS'
+            'Abort chunk: next request accepted on the same channel PASS'
+            'Acknowledgement ledger: Bad_SequenceNumberInvalid (0x80880000) dropped the entry PASS'
+            'Acknowledgement ledger: acknowledged_through unset, sequence 5 still needs delivery PASS'
+          )
+          for expected in "${expected_lines[@]}"; do
+            grep -qF -- "$expected" /tmp/ua-stub-harness.log
+          done
+          grep -qF "UA-TCP stub harness: PASS" /tmp/ua-stub-harness.log
+
   # Third independent implementation. asyncua (Python) and node-opcua (JS) are
   # already covered above; open62541 is a C stack with its own encoder, view
   # service and session state machine. Building it here rather than only on the

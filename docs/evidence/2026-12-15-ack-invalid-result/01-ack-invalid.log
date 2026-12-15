@@ -1,0 +1,23 @@
+# captured: 2026-12-15T14:12:52.789129+08:00
+# python: 3.13.5
+# moon: moon 0.1.20261126 (ccd306a 2026-11-26)
+# command: python scripts/run_ua_stub_harness.py ack-invalid
+# stub: scripts/ua_tcp_stub.py (Python standard library only, ephemeral loopback port); client: examples/live_stub_guard --target native ack-invalid
+# ---- raw output ----
+$ moon run examples/live_stub_guard --target native -- ack-invalid 127.0.0.1 <port>
+---- stub log ----
+  stub: received HEL chunk=F bytes=57
+  stub: sent ACKF bytes=28
+  stub: received OPN request=1 bytes=132
+  stub: sent OPN F seq=1 request=1 channel=1 token=1 bytes=135
+  stub: received MSG chunk=F channel=1 token=1 seq=2 request=2 body=45
+  stub: sent MSG F seq=2 request=2 bytes=120
+  stub: peer closed the connection
+---- client output ----
+Handshake complete: opc.tcp://127.0.0.1:64771 channel=1 token=1
+Acknowledgement ledger: Bad_SequenceNumberInvalid (0x80880000) dropped the entry PASS
+Acknowledgement ledger: acknowledged_through unset, sequence 5 still needs delivery PASS
+---- end ack-invalid ----
+UA-TCP stub harness: PASS (ack-invalid)
+
+# exit code: 0

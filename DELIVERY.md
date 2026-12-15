@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.7
+moon add Duckweed/moon-opcua-client@0.7.8
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,7 +74,7 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.7`（即最新发布版），已于 2026-12-15 发布到 Mooncakes。`0.7.7` 把 BuiltInType 的最后
+仓库当前版本为 `0.7.8`（即最新发布版），已于 2026-12-15 发布到 Mooncakes。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放、通知序号陈旧/跳跃、`C` 后接 `A` 中止块与 `Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改由 `resident_receive_loop` 常驻接收循环整批喂入并验证单批超限整批拒绝（证据目录 `docs/evidence/2026-12-15-*`）；库源码与公开 API 与 `0.7.4` 相同。`0.7.7` 把 BuiltInType 的最后
 两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、读回 `null`（`examples/live_read_builtin_types`
 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、读回 `<Demo><v>7</v></Demo>`
 （新增 `examples/live_read_xml_element`，证据 `docs/evidence/2026-12-15-null-xmlelement/`）；库源码与公开 API
@@ -88,7 +88,7 @@ BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的�
 `docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`）。`0.7.3` 在 `0.7.0` 的能力上新增
 BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
 撞上分页上限 8 的夹具问题（节点挪到独立对象 `DemoBuiltin`，NodeId 未改）。上面的安装命令对应该版本，
-可用 `moon view Duckweed/moon-opcua-client@0.7.7` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
+可用 `moon view Duckweed/moon-opcua-client@0.7.8` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
 （EventFilter 编码与真实事件通知链路）、四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；
 `0.6.1` 及更早的包不含这三项。
 
@@ -120,18 +120,20 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   再发请求，本库不会自动清标志，调用方需先 reset 重建或新建通道实例。触发条件、
   覆盖范围与可见影响见 README「通道 outstanding 标志观察」一节。
 - 后续里程碑（Planned，见 CONFORMANCE.md 第 8 节，全部落在第 3 节最终范围内，不计入当前支持）：
-  入站乱序与重放／通知序号陈旧跳跃／分桶队列宿主接线／`A` 中止块触发源等证据补齐。Renew、六个服务的
+  第 8 节列出的证据补齐条目已全部完成，当前无未结的范围内里程碑。Renew、六个服务的
   响应诊断数组、分桶队列与 FailBack 已于 0.6.0 补齐真实链路，Event 与 StatusChange 通知已于 0.7.0
-  补齐真实链路，确认回执的确认区间已于 2026-12-14 在 node-opcua 2.191.0 上补齐，均不再列在此处。
+  补齐真实链路，确认回执的确认区间已于 2026-12-14 在 node-opcua 2.191.0 上补齐，入站序号乱序/重放、
+  通知序号陈旧/跳跃、`A` 中止块与 `Bad_SequenceNumberInvalid` 丢弃分支已于 2026-12-15 由可编程 UA-TCP 桩补齐，
+  分桶队列已改由常驻接收循环喂入并覆盖单批超限整批拒绝（`docs/evidence/2026-12-15-*`）。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
   HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
-- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event 与 StatusChange 两类通知均已补齐真实链路（`docs/evidence/2026-12-12-event-local/`、`docs/evidence/2026-12-14-statuschange-local/`，自 `0.7.0` 随版发布）；确认回执的确认区间已由 node-opcua 2.191.0 对端验证（Good 推进、`BadSequenceNumberUnknown` 不推进，`docs/evidence/2026-12-14-publish-results/`），只有 `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃分支仍只有单测，asyncua 1.1.8 的 Publish 响应 `results`
+- 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event 与 StatusChange 两类通知均已补齐真实链路（`docs/evidence/2026-12-12-event-local/`、`docs/evidence/2026-12-14-statuschange-local/`，自 `0.7.0` 随版发布）；确认回执的确认区间已由 node-opcua 2.191.0 对端验证（Good 推进、`BadSequenceNumberUnknown` 不推进，`docs/evidence/2026-12-14-publish-results/`），`Bad_SequenceNumberInvalid`（`0x80880000`）丢弃分支已由 UA-TCP 桩在真实 PublishResponse 上验证（`docs/evidence/2026-12-15-ack-invalid-result/`），asyncua 1.1.8 的 Publish 响应 `results`
   仍为空；多块拆分与重组双向已实现，并在本机真实链路
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
-  出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块接收侧识别与部分缓冲清空仅单测覆盖，asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送，缺真实触发源；
+  出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块由 UA-TCP 桩在真实帧上验证（先 `C` 后 `A`，40 字节部分缓冲在 `Aborted` 时归零且通道仍可用，`docs/evidence/2026-12-15-abort-chunk/`），asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送；
   `live-interop` job 已在 CI 配置中串入坏码、存活与多块拆分链路，
   并**已在 GitHub ubuntu runner 实跑通过**（2026-12-09 核实 run `48332788552` @ `d33f941`，
   17 个 step 全 success，八条链路逐条 success；此前 run `48314408182`、`48312027320` 同样通过）；

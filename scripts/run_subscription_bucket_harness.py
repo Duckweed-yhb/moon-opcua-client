@@ -11,9 +11,15 @@ Timeline:
      bucket while the Pressure bucket kept its item, and FailBack reported one
      failed-back cycle after a real socket timeout.
 
-What this does and does not prove: both assertions run against real DataChange
-traffic and a real socket deadline, but the queue itself is still fed by the
-host loop, not wired into a long-lived production receive loop.
+What this does and does not prove: the assertions run against real DataChange
+traffic and a real socket deadline. The queue is now fed from a resident
+Publish receive loop (`resident_receive_loop` in `examples/live_subscription`),
+not from a one-shot host write-then-feed; the loop stays in the receive path
+for the whole observation window and feeds every whole batch through
+`accept_batch`, which applies the per-bucket overflow rule and the whole-batch
+rejection for a batch above the per-Publish cap. The loop is still driven by
+the example process (a real deployment would run it on its own task), so this
+is host-loop evidence, not a production scheduler.
 """
 
 import os
@@ -86,8 +92,12 @@ def main() -> int:
             "Event monitored item created: id=",
             "Event: fields=5 severity=",
             "StatusChange: status=",
+            "Resident receive loop: publishes=",
             "Bucket overflow: dropped_oldest=",
             "Pressure bucket intact PASS",
+            "Pair monitored item created: id=",
+            "Batch above per-Publish cap rejected whole:",
+            "Single-batch cap: batch rejected whole, pending unchanged PASS",
             "FailBack after a real socket timeout: failed_back=1 PASS",
             "Subscription deleted",
         ]:

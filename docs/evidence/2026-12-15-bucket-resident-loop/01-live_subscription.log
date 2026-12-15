@@ -1,0 +1,26 @@
+# captured: 2026-12-15T14:12:52.789129+08:00
+# python: 3.13.5
+# moon: moon 0.1.20261126 (ccd306a 2026-11-26)
+# command: python scripts/run_subscription_bucket_harness.py
+# server: scripts/run_test_server.py (asyncua 1.1.8, SecurityPolicy None, opc.tcp://127.0.0.1:4840)
+# client: moon run examples/live_subscription --target native
+# ---- raw output ----
+Subscription created: id=78
+Monitored item created: id=112
+DataChange: client_handle=1 value=23.5
+Acknowledgement Publish carried 1 acknowledgement(s)
+Server returned no per-acknowledgement result; the acknowledgement stays pending
+Event monitored item created: id=113
+Event: fields=5 severity=500 source=Demo message=Demo over-temperature PASS
+StatusChange: status=2148139008 PASS
+Pressure monitored item created: id=114
+Resident receive loop: publishes=3 max_batch=2 rejected=0
+Bucket overflow: dropped_oldest=1 in the Temperature bucket, Pressure bucket intact PASS
+Pair monitored item created: id=115
+Batch above per-Publish cap rejected whole: clientcore: Publish batch 2 exceeds per-Publish cap 1 PASS
+Single-batch cap: batch rejected whole, pending unchanged PASS
+FailBack after a real socket timeout: failed_back=1 PASS
+Subscription deleted
+subscription bucket and failback harness: PASS
+
+# exit code: 0
