@@ -48,7 +48,7 @@ moon add Duckweed/moon-opcua-client@0.8.0
 - 安装与包信息：`moon add Duckweed/moon-opcua-client@0.8.0`、`moon view Duckweed/moon-opcua-client@0.8.0`
 - 自动测试：Native 226 项；JavaScript、Wasm、Wasm-GC 各 222 项（2026-12-16 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
-- CI：main 与 tag 上连续多次五作业全绿，最新实测为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
+- CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
@@ -249,7 +249,7 @@ Native 当前为 226/226；JavaScript、Wasm、Wasm-GC 各为 222/222（本机 2
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活、纯静默 Publish 耗尽/取消，以及请求/响应双向多块分块等链路。
-**该 job 已在 GitHub runner 实跑通过**：2026-12-15 取证 run `#85 @ a9de4ac` 五个作业全 success（含 `live OPC UA …` 与 `release metadata`）；
+**该 job 已在 GitHub runner 实跑通过**：2026-12-15 取证 run `#85 @ a9de4ac` 五个作业全 success，0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全 success（含 `live OPC UA …` 与 `release metadata`，详见 `docs/ACCEPTANCE.md`）；
 更早的本机等价复跑记录保留在 `docs/evidence/2026-12-08-live-interop-local/` 作对照。
 
 socket 边界用例由本地桩服务端编排：

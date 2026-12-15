@@ -104,7 +104,7 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 - Package: `moon add Duckweed/moon-opcua-client@0.8.0` and `moon view Duckweed/moon-opcua-client@0.8.0`
 - Automated tests: 226 Native; 222 each on JavaScript, Wasm, and Wasm-GC (measured locally on 2026-12-16, zero failures)
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
-- CI: repeated green five-job runs on main and tags; the latest verified run is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful (including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
+- CI: repeated green five-job runs on main and tags; the number-reconciliation baseline is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful (including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`), and the 0.8.0 release commit's run `#86 @ a2d88a7` is also green across all five jobs (see `docs/ACCEPTANCE.md`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
@@ -190,7 +190,7 @@ bad code preserved in the result array.
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
 - 226 Native tests and 222 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-16, zero failures);
-- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, pure-silent Publish deadline/exhaustion/cancel, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: the latest verified run is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful, including `live OPC UA …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
+- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, pure-silent Publish deadline/exhaustion/cancel, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: the number-reconciliation baseline is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful, and the 0.8.0 release commit's run `#86 @ a2d88a7` is also green across all five jobs, including `live OPC UA …` and `release metadata` (see `docs/ACCEPTANCE.md`); earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
 
 ### Known boundary (caller precondition violation)
 

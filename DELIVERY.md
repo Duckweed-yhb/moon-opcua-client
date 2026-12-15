@@ -144,7 +144,7 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
   出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块由 UA-TCP 桩在真实帧上验证（先 `C` 后 `A`，40 字节部分缓冲在 `Aborted` 时归零且通道仍可用，`docs/evidence/2026-12-15-abort-chunk/`），asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送；
   `live-interop` job 已在 CI 配置中串入坏码、存活、纯静默 Publish 与多块拆分链路，
-  并**已在 GitHub ubuntu runner 实跑通过**（2026-12-15 取证最新 run `#85 @ a9de4ac` 五个作业全 success；
+  并**已在 GitHub ubuntu runner 实跑通过**（2026-12-15 取证 run `#85 @ a9de4ac` 五个作业全 success；0.8.0 发布提交 `a2d88a7` 的 run `#86` 同样五个作业 success；
   2026-12-09 核实 run `48332788552` @ `d33f941` 的 17 个 step 全 success，八条链路逐条 success，
   更早 run `48314408182`、`48312027320` 同样通过，均为历史记录）；
   2026-12-08 本机等价复跑六条链路均 PASS，原始输出与耗时见

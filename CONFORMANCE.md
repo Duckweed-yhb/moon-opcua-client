@@ -291,7 +291,8 @@ UA-TCP 桩负向场景（复用 `127.0.0.1:4840`，串行执行避开端口冲�
 
 | run | 提交 | live-interop job | 说明 |
 |---|---|---|---|
-| `#85` | `a9de4ac`（`v0.7.9` 发布提交） | success（五作业全绿） | 2026-12-15 取证：`protocol matrix`（ubuntu/windows）、`release metadata`、`live OPC UA …`、`open62541 third-implementation cross-check` 均 success；0.8.0 发布提交后的新 run 待发布流程核实 |
+| `#85` | `a9de4ac`（`v0.7.9` 发布提交） | success（五作业全绿） | 2026-12-15 取证：`protocol matrix`（ubuntu/windows）、`release metadata`、`live OPC UA …`、`open62541 third-implementation cross-check` 均 success |
+| `#86` | `a2d88a7`（`v0.8.0` 发布提交） | success（五作业全绿） | 2026-12-16 核实（GitHub API run id `49502298057`）：0.8.0 发布提交同样五个作业 success；GitHub Release `v0.8.0` 已创建 |
 | `48775457973` | `74101e2`（`v0.5.0` 标签提交） | success（17/17 step） | 与上一行同一工作流，含 `release metadata` 作业，即 `scripts/check-release.ps1` 在该提交上实跑通过 |
 | `48774662326` | `47cb104`（0.5.0 功能提交） | success（17/17 step） | 五个作业均 success：`protocol matrix`（ubuntu/windows）、`release metadata`、`open62541 third-implementation cross-check`、`live OPC UA …`；2026-12-11 经 GitHub API 核实 conclusion=success |
 | `48332788552` | `d33f941` | success（17/17 step） | 八条链路 step 逐条 success：live_read、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活 |
