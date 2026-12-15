@@ -17,8 +17,14 @@ SecureChannel sequencing, service messages, and connection state machines.
   `0.3.0`, Apache-2.0: OPC UA Binary Encoding primitives and data-model codecs.
 
 The `uabinary` package is a narrow compatibility facade over MoonUA. It keeps
-the project's focused API while delegating Variant, DataValue, and StatusCode
-work to MoonUA. NodeId wire encoding and decoding is implemented locally to
+the project's focused API while delegating BuiltInType 0–22 Variant scalars,
+homogeneous arrays and StatusCode work to MoonUA. BuiltInType 23 (DataValue),
+24 (Variant) and 25 (DiagnosticInfo) as Variant values, `element_type=24` arrays
+with heterogeneous elements, recursive nested Variants and the DataValue
+container are encoded and decoded locally in `uabinary/variant.mbt`, because
+MoonUA 0.3.0 has no branches for them (`VariantValue` lacks a Variant case and
+`VariantArray::from_values` rejects nested arrays). NodeId wire encoding and
+decoding is implemented locally to
 enforce the exact Part 6 byte lengths needed by real Session tokens, covering
 Numeric, String, Guid, and ByteString identifiers with TwoByte / FourByte /
 Numeric / String compact forms. The facade deliberately exposes only the

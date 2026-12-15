@@ -10,6 +10,8 @@ pub const MAX_DIAGNOSTIC_INFO_DEPTH : Int32 = 8
 
 pub const MAX_DIAGNOSTIC_INFO_ENTRIES : Int32 = 4096
 
+pub const MAX_VARIANT_NESTING : Int32 = 8
+
 pub fn array_variant(Array[Variant]) -> Result[Variant, String]
 
 pub fn boolean_variant(Bool) -> Variant
@@ -53,6 +55,8 @@ pub fn numeric_node_id(Int32, Int64) -> Result[NodeId, String]
 pub fn string_node_id(Int32, String) -> Result[NodeId, String]
 
 pub fn string_variant(String) -> Variant
+
+pub fn variant_array_variant(Array[Variant]) -> Result[Variant, String]
 
 // Errors
 
@@ -119,6 +123,9 @@ pub enum Variant {
   QualifiedName(VariantQualifiedName)
   LocalizedText(VariantLocalizedText)
   ExtensionObject(VariantExtensionObject)
+  DataValue(DataValue)
+  DiagnosticInfo(DiagnosticInfo)
+  Nested(VariantNested)
   Array(VariantArrayValue)
 }
 
@@ -146,6 +153,11 @@ pub(all) struct VariantExtensionObject {
 pub(all) struct VariantLocalizedText {
   locale : String?
   text : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct VariantNested {
+  value : Variant
 }
 
 #derive(Eq, @debug.Debug)

@@ -170,6 +170,11 @@ fn run_connected(
     ("QualifiedName", "ns=2;Temperature"),
     ("LocalizedText", "Text=\"温度\" Locale=\"zh-CN\""),
     ("ExtensionObject", "type=ns=0;i=864 body=01020304"),
+    // BuiltInType 24: an array whose element type is Variant keeps each
+    // element's own type, and a Variant holding one Variant shows a single
+    // wrapper. Both are decoded by uabinary/variant.mbt, not by MoonUA.
+    ("VariantArray", "array[7,\"hi\",true] element_type=24"),
+    ("VariantNested", "array[array[7,8] element_type=24] element_type=24"),
   ]
 
   let header = match
@@ -247,7 +252,7 @@ fn run_connected(
     )
   }
   println(
-    "BuiltInType scalars: " + families.length().to_string() + " families PASS",
+    "BuiltInType rows: " + families.length().to_string() + " PASS",
   )
 
   let close = match
@@ -342,6 +347,12 @@ fn describe(value : @uabinary.Variant) -> String {
       item.values.map(describe).join(",") +
       "] element_type=" +
       item.element_type.to_string()
+    @uabinary.Variant::Nested(item) => "variant(" + describe(item.value) + ")"
+    @uabinary.Variant::DataValue(item) =>
+      "datavalue(status=" +
+      item.status_code.unwrap_or(0L).to_string() +
+      ")"
+    @uabinary.Variant::DiagnosticInfo(_) => "diagnosticinfo"
   }
 }
 

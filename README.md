@@ -20,7 +20,7 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 | 传输与编码 | `opc.tcp`、UA-TCP、UA Binary |
 | 安全与身份 | 仅 `SecurityPolicy None`、`MessageSecurityMode None`、Anonymous |
 | 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext；Read/Write；CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| 数据访问类型 | OPC UA BuiltInType 0–22 标量；同质一维数组（含显式类型空数组）；带维度校验的多维矩阵 |
+| 数据访问类型 | OPC UA BuiltInType 0–25 标量（含 23 DataValue、24 Variant、25 DiagnosticInfo 作为 Variant 的值）；同质一维数组（含显式类型空数组）；以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 8）；带维度校验的多维矩阵 |
 | 真实网络目标 | Native |
 | 纯协议核心目标 | JavaScript、Wasm、Wasm-GC（不提供 socket I/O） |
 
@@ -34,19 +34,19 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.3
+moon add Duckweed/moon-opcua-client@0.7.4
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.7.3` 已于 2026-12-14 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.3` 核对。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，22 个节点、CI 逐行断言；`Null` 与 `XmlElement` 两族仍为 Partial，理由见 `CONFORMANCE.md` 第 5 节），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
+`0.7.4` 已于 2026-12-15 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.4` 核对。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言；`Null` 与 `XmlElement` 两族仍为 Partial，理由见 `CONFORMANCE.md` 第 5 节），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
 
-**`0.6.1` 及更早的包不含事件监控、四类标量探针与状态变更通知**（自 `0.7.0` 起随版发布）；**`0.7.3` 之前的包不含 BuiltInType 21 族逐族读取与确认区间实测**。
+**`0.6.1` 及更早的包不含事件监控、四类标量探针与状态变更通知**（自 `0.7.0` 起随版发布）；**`0.7.3` 之前的包不含 BuiltInType 21 族逐族读取与确认区间实测**；**`0.7.4` 之前的包把 BuiltInType 23–25 与递归嵌套 Variant 排除在范围外**。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.3`、`moon view Duckweed/moon-opcua-client@0.7.3`
-- 自动测试：Native 185 项；JavaScript、Wasm、Wasm-GC 各 181 项
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.4`、`moon view Duckweed/moon-opcua-client@0.7.4`
+- 自动测试：Native 191 项；JavaScript、Wasm、Wasm-GC 各 187 项
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19
 - CI：main 与 tag 上连续多次五作业全绿，例如 [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944)（对应提交 `e41aca3`，含 `live OPC UA …` 与 `release metadata`）；`0.6.1` 发布后的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
@@ -97,7 +97,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
 - 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
-- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–22 标量、同质一维数组（含显式类型空数组）与带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（嵌套上限 8 层）；
+- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–25 标量（含 DataValue / Variant / DiagnosticInfo 作为 Variant 值）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 8 层），以及带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（嵌套上限 8 层）；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 由 `renew_none` 与 `renew_channel` / `accept_renew_response` 实现，沿用通道 id 发 OPN(Renew)、校验入站序号与 RequestId、替换令牌，并在受控服务器上跑出真实链路 `channel=6 token 13 -> 14`，续期后继续浏览、读写与订阅（`docs/evidence/2026-12-12-renew-local/`）；
 - `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块接收侧解析仅单测覆盖，两个主流实现均不主动发送）；

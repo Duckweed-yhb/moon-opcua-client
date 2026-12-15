@@ -136,11 +136,85 @@ test "DataValue rejects a picosecond fraction without its timestamp" {
 ///|
 test "unsupported Variant and reserved DataValue flags fail explicitly" {
   assert_eq(
-    decode_variant([0x97], 0),
-    Err("uabinary: unsupported Variant type 23"),
+    decode_variant([0x9A], 0),
+    Err("uabinary: unsupported Variant type 26"),
   )
   assert_eq(
     decode_data_value([0x40], 0),
     Err("uabinary: reserved DataValue encoding bits are set"),
   )
+}
+
+///|
+test "Variant inside Variant roundtrips" {
+  let value = Variant::Nested({ value: Variant::Int32(7), })
+  let encoded = encode_variant(value)
+  assert_eq(encoded, [24, 6, 7, 0, 0, 0])
+  assert_eq(decode_variant(encoded, 0), Ok((value, encoded.length())))
+}
+
+///|
+test "Variant[] keeps heterogeneous element types" {
+  let value = variant_array_variant([
+    Variant::Int32(1),
+    Variant::String("设备"),
+    Variant::Boolean(true),
+    Variant::Double(2.5),
+  ]).unwrap()
+  let encoded = encode_variant(value)
+  // 0x80 array flag | 24 Variant element type, then 4 complete nested Variants.
+  assert_eq(encoded[0], 0x98)
+  assert_eq(encoded[1], 4)
+  assert_eq(encoded[2], 0)
+  assert_eq(encoded[3], 0)
+  assert_eq(encoded[4], 0)
+  assert_eq(decode_variant(encoded, 0), Ok((value, encoded.length())))
+}
+
+///|
+test "Variant[] nested two levels deep roundtrips" {
+  let inner = variant_array_variant([Variant::Int32(5), Variant::Int32(6)]).unwrap()
+  let value = variant_array_variant([
+    Variant::String("outer"),
+    Variant::Nested({ value: inner }),
+  ]).unwrap()
+  let encoded = encode_variant(value)
+  assert_eq(decode_variant(encoded, 0), Ok((value, encoded.length())))
+}
+
+///|
+test "Variant nesting deeper than the bound is rejected" {
+  // Nine chained Variant masks, then an Int32 payload.
+  let data : Array[Int32] = []
+  for _ in 0..<9 {
+    data.push(24)
+  }
+  data.push(6)
+  data.push(1)
+  data.push(0)
+  data.push(0)
+  data.push(0)
+  assert_eq(
+    decode_variant(data, 0),
+    Err("uabinary: Variant nesting exceeds 8 levels"),
+  )
+}
+
+///|
+test "DataValue carrying a nested Variant roundtrips" {
+  let nested = Variant::Nested({
+    value: variant_array_variant([Variant::Int32(1), Variant::String("x")]).unwrap(),
+  })
+  let value = data_value(Some(nested), Some(0L))
+  let encoded = encode_data_value(value)
+  assert_eq(encoded[0], 0x03)
+  assert_eq(decode_data_value(encoded, 0), Ok((value, encoded.length())))
+}
+
+///|
+test "DiagnosticInfo inside a Variant roundtrips" {
+  let value = Variant::DiagnosticInfo(empty_diagnostic_info())
+  let encoded = encode_variant(value)
+  assert_eq(encoded[0], 25)
+  assert_eq(decode_variant(encoded, 0), Ok((value, encoded.length())))
 }

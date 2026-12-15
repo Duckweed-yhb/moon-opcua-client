@@ -26,7 +26,7 @@ boundary, not a temporary limitation:
 | Transport and encoding | `opc.tcp`, UA-TCP, UA Binary |
 | Security and identity | `SecurityPolicy None`, `MessageSecurityMode None`, Anonymous only |
 | Service set | OpenSecureChannel; Create/Activate/CloseSession; Browse/BrowseNext; Read/Write; CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| Data-access values | OPC UA BuiltInType 0–22 scalars; homogeneous one-dimensional arrays (including explicitly typed empty arrays); validated multidimensional matrices |
+| Data-access values | OPC UA BuiltInType 0–25 scalars (23 DataValue, 24 Variant and 25 DiagnosticInfo as Variant values); homogeneous one-dimensional arrays (including explicitly typed empty arrays); heterogeneous arrays of `element_type=24` and recursive nested Variants (8-level cap); validated multidimensional matrices |
 | Live networking target | Native |
 | Pure protocol-core targets | JavaScript, Wasm, Wasm-GC (no socket I/O) |
 
@@ -51,12 +51,18 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.3
+moon add Duckweed/moon-opcua-client@0.7.4
 ```
 
-`0.7.3` was published to Mooncakes on 2026-12-14; verify it with `moon view Duckweed/moon-opcua-client@0.7.3`.
+`0.7.4` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.4`.
+`0.7.4` completes BuiltInType 23/24/25 on top of `0.7.3`: DataValue, Variant, and DiagnosticInfo can appear as
+Variant values, `element_type=24` arrays hold heterogeneous elements (a true `Variant[]`), and an element may itself
+be a Variant array (recursive nesting, capped at 8 levels). `examples/live_read_builtin_types` now reads two extra
+nodes from the same controlled server and compares them line by line
+(`Demo.BuiltinVariantArray` = `array[7,"hi",true]`, `Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`),
+asserted in CI.
 `0.7.3` adds, on top of `0.7.0`: per-family live reads of 21 BuiltInType scalar families
-(`examples/live_read_builtin_types`, 22 nodes, asserted line by line in CI — `Null` and `XmlElement` stay Partial,
+(`examples/live_read_builtin_types`, asserted line by line in CI — `Null` and `XmlElement` stay Partial,
 see `CONFORMANCE.md` §5) and a measured acknowledgment range for Publish results
 (`examples/live_publish_results`: Good advances `acknowledged_through` to 1, `Bad_SequenceNumberUnknown 0x807A0000`
 does not); it also fixes the live read hitting the page limit of 8 by moving the nodes under a separate `DemoBuiltin`
@@ -70,12 +76,12 @@ bucketed queue and FailBack.
 
 **`0.6.1` and earlier do not contain event monitoring, the four-scalar probe, or status changes** (they shipped
 starting with `0.7.0`); **releases before `0.7.3` do not contain the per-family BuiltInType reads or the measured
-acknowledgment range**.
+acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 and recursive nested Variants**.
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.3` and `moon view Duckweed/moon-opcua-client@0.7.3`
-- Automated tests: 185 Native; 181 each on JavaScript, Wasm, and Wasm-GC
+- Package: `moon add Duckweed/moon-opcua-client@0.7.4` and `moon view Duckweed/moon-opcua-client@0.7.4`
+- Automated tests: 191 Native; 187 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
 - CI: repeated green five-job runs on main and tags, for example [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
@@ -137,7 +143,7 @@ bad code preserved in the result array.
 - bounded UA-TCP framing and Secure Conversation chunk reassembly;
 - HEL/ACK/ERR plus OPN/MSG/CLO message handling;
 - independent SequenceNumber and RequestId correlation;
-- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant codecs with local validation for BuiltInType 0–22 scalars, homogeneous one-dimensional arrays (including explicitly typed empty arrays), and validated multidimensional matrices; DataValue exposes the value, StatusCode, source/server timestamps and picosecond fractions; DiagnosticInfo decodes all seven fields with an 8-level nesting cap;
+- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant codecs for BuiltInType 0–22 scalars and homogeneous arrays, with local codecs for BuiltInType 23/24/25 (DataValue / Variant / DiagnosticInfo as Variant values), heterogeneous `Variant[]` (`element_type=24`), recursive nested Variants (8-level cap) and the DataValue container, plus validated multidimensional matrices; DataValue exposes the value, StatusCode, source/server timestamps and picosecond fractions; DiagnosticInfo decodes all seven fields with an 8-level nesting cap;
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
 - BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;

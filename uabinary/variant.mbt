@@ -26,6 +26,12 @@ pub enum Variant {
   QualifiedName(VariantQualifiedName)
   LocalizedText(VariantLocalizedText)
   ExtensionObject(VariantExtensionObject)
+  /// A DataValue carried inside a Variant (BuiltInType 23).
+  DataValue(DataValue)
+  /// A DiagnosticInfo carried inside a Variant (BuiltInType 25).
+  DiagnosticInfo(DiagnosticInfo)
+  /// A Variant carried inside a Variant (BuiltInType 24).
+  Nested(VariantNested)
   Array(VariantArrayValue)
 }
 
@@ -59,13 +65,29 @@ pub(all) struct VariantExtensionObject {
 }
 
 ///|
-/// A homogeneous one-dimensional array or flattened matrix.
+/// A homogeneous one-dimensional array or flattened matrix. When
+/// `element_type` is 23, 24 or 25 the elements are DataValue, Variant and
+/// DiagnosticInfo respectively, and are encoded as complete nested values.
 #derive(Eq, Debug)
 pub(all) struct VariantArrayValue {
   element_type : Int32
   values : Array[Variant]
   dimensions : Array[Int32]?
 }
+
+///|
+/// One Variant nested directly inside another (BuiltInType 24). The struct
+/// breaks the type recursion: `Variant` -> `VariantNested` -> `Variant`.
+#derive(Eq, Debug)
+pub(all) struct VariantNested {
+  value : Variant
+}
+
+///|
+/// Maximum nesting depth for Variant-in-Variant and for DiagnosticInfo inside
+/// a Variant. Part 6 sets no depth limit of its own, so this is a local
+/// resource bound; deeper values are rejected explicitly instead of recursing.
+pub const MAX_VARIANT_NESTING : Int = 8
 
 ///|
 /// Construct a Boolean scalar Variant across package boundaries.
@@ -143,11 +165,16 @@ pub fn matrix_variant(
 }
 
 ///|
-/// Encode one scalar, array, or matrix OPC UA Variant.
+/// Encode one scalar, array, or matrix OPC UA Variant. Values that contain a
+/// nested Variant, DataValue or DiagnosticInfo are written locally; everything
+/// else is handed to MoonUA's writer.
 pub fn encode_variant(value : Variant) -> Array[Int32] {
   match validate_variant(value) {
     Err(error) => abort(error)
     Ok(_) => ()
+  }
+  if variant_needs_local_codec(value) {
+    return encode_variant_nested(value)
   }
   let writer = @moonua.UaWriter::new()
   writer.write_variant(to_moonua_variant(value)) catch {
@@ -157,16 +184,154 @@ pub fn encode_variant(value : Variant) -> Array[Int32] {
 }
 
 ///|
+/// Local writer for BuiltInType 23/24/25 and for arrays of them. Each nested
+/// element is a complete encoding, including its own encoding mask.
+fn encode_variant_nested(value : Variant) -> Array[Int32] {
+  match value {
+    Nested(inner) => {
+      let out : Array[Int32] = [24]
+      out.append(encode_variant(inner.value))
+      out
+    }
+    DataValue(inner) => {
+      let out : Array[Int32] = [23]
+      out.append(encode_data_value(inner))
+      out
+    }
+    DiagnosticInfo(inner) => {
+      let out : Array[Int32] = [25]
+      out.append(encode_diagnostic_info(inner))
+      out
+    }
+    Array(array) => {
+      let mask = 0x80 |
+        (match array.dimensions {
+          Some(_) => 0x40
+          None => 0
+        }) |
+        array.element_type
+      let out : Array[Int32] = [mask]
+      push_variant_i32(out, array.values.length())
+      for item in array.values {
+        out.append(encode_variant(item))
+      }
+      match array.dimensions {
+        Some(dimensions) => {
+          push_variant_i32(out, dimensions.length())
+          for dimension in dimensions {
+            push_variant_i32(out, dimension)
+          }
+        }
+        None => ()
+      }
+      out
+    }
+    _ => abort("uabinary: local Variant writer reached a scalar value")
+  }
+}
+
+///|
 /// Decode one scalar, array, or matrix Variant and return the next position.
 pub fn decode_variant(
   data : Array[Int32],
   start : Int32,
+) -> Result[(Variant, Int32), String] {
+  decode_variant_at(data, start, 0)
+}
+
+///|
+/// Depth-aware Variant decoder. BuiltInType 23/24/25 (DataValue, Variant,
+/// DiagnosticInfo) are decoded locally, including arrays of them; the remaining
+/// built-in types still go through MoonUA.
+fn decode_variant_at(
+  data : Array[Int32],
+  start : Int32,
+  depth : Int,
 ) -> Result[(Variant, Int32), String] {
   if start < 0 || start >= data.length() {
     return Err("uabinary: truncated Variant encoding byte")
   }
   let encoding = data[start]
   let type_id = encoding & 0x3F
+  let is_array = (encoding & 0x80) != 0
+  let has_dimensions = (encoding & 0x40) != 0
+  if has_dimensions && !is_array {
+    return Err("uabinary: unsupported Variant type " + type_id.to_string())
+  }
+  if variant_is_container_type(type_id) {
+    if depth >= MAX_VARIANT_NESTING {
+      return Err(
+        "uabinary: Variant nesting exceeds " +
+        MAX_VARIANT_NESTING.to_string() +
+        " levels",
+      )
+    }
+    if !is_array {
+      return decode_variant_element(data, start + 1, type_id, depth + 1)
+    }
+    let (length, after_length) = match read_variant_i32(data, start + 1) {
+      Ok(item) => item
+      Err(error) => return Err(error)
+    }
+    if length < 0 {
+      return Err("uabinary: malformed Variant")
+    }
+    let values : Array[Variant] = []
+    let mut cursor = after_length
+    for _ in 0..<length {
+      if type_id == 24 {
+        // In a Variant[] the element type already says "Variant", so the
+        // decoded element is the inner value itself, not a wrapper.
+        let (item, next) = match decode_variant_at(data, cursor, depth + 1) {
+          Ok(item) => item
+          Err(error) => return Err(error)
+        }
+        values.push(item)
+        cursor = next
+      } else {
+        let (item, next) = match decode_variant_element(
+          data,
+          cursor,
+          type_id,
+          depth + 1,
+        ) {
+          Ok(item) => item
+          Err(error) => return Err(error)
+        }
+        values.push(item)
+        cursor = next
+      }
+    }
+    let dimensions = if has_dimensions {
+      let (count, after_count) = match read_variant_i32(data, cursor) {
+        Ok(item) => item
+        Err(error) => return Err(error)
+      }
+      if count < 2 {
+        return Err("uabinary: malformed Variant")
+      }
+      let dims : Array[Int32] = []
+      let mut p = after_count
+      for _ in 0..<count {
+        let (dimension, next) = match read_variant_i32(data, p) {
+          Ok(item) => item
+          Err(error) => return Err(error)
+        }
+        dims.push(dimension)
+        p = next
+      }
+      cursor = p
+      Some(dims)
+    } else {
+      None
+    }
+    let array : VariantArrayValue = { element_type: type_id, values, dimensions, }
+    match validate_variant_array(array) {
+      Ok(_) => ()
+      Err(error) => return Err(error)
+    }
+    return Ok((Variant::Array(array), cursor))
+  }
   if !is_supported_variant_type(type_id) {
     return Err("uabinary: unsupported Variant type " + type_id.to_string())
   }
@@ -177,6 +342,41 @@ pub fn decode_variant(
   match from_moonua_variant(decoded) {
     Some(value) => Ok((value, start + reader.position()))
     None => Err("uabinary: unsupported Variant type " + type_id.to_string())
+  }
+}
+
+///|
+/// Decode one element of BuiltInType 23/24/25 at `pos`, which is a complete
+/// encoding of that type (for Variant, including its own mask byte).
+fn decode_variant_element(
+  data : Array[Int32],
+  pos : Int32,
+  type_id : Int32,
+  depth : Int,
+) -> Result[(Variant, Int32), String] {
+  match type_id {
+    24 => {
+      let (inner, next) = match decode_variant_at(data, pos, depth) {
+        Ok(item) => item
+        Err(error) => return Err(error)
+      }
+      Ok((Variant::Nested({ value: inner }), next))
+    }
+    23 => {
+      let (inner, next) = match decode_data_value(data, pos) {
+        Ok(item) => item
+        Err(error) => return Err(error)
+      }
+      Ok((Variant::DataValue(inner), next))
+    }
+    25 => {
+      let (inner, next) = match decode_diagnostic_info(data, pos) {
+        Ok(item) => item
+        Err(error) => return Err(error)
+      }
+      Ok((Variant::DiagnosticInfo(inner), next))
+    }
+    _ => Err("uabinary: unsupported nested Variant element " + type_id.to_string())
   }
 }
 
@@ -199,31 +399,64 @@ pub(all) struct DataValue {
 ///|
 /// Encode Value, StatusCode, both timestamps, and their picosecond fractions.
 /// A picosecond fraction outside 0..9999, or one without its timestamp, is a
-/// caller precondition violation and aborts instead of being truncated.
+/// caller precondition violation and aborts instead of being truncated. The
+/// container is written locally so a nested Variant (BuiltInType 24) inside the
+/// value round-trips.
 pub fn encode_data_value(value : DataValue) -> Array[Int32] {
   match validate_data_value_picoseconds(value) {
     Err(error) => abort(error)
     Ok(_) => ()
   }
-  let upstream : @moonua.DataValue = {
-    value: value.value.map(to_moonua_variant),
-    status: value.status_code.map(code => {
-      @moonua.StatusCode::new(code.to_uint())
-    }),
-    source_timestamp: value.source_timestamp.map(ticks => {
-      @moonua.UaDateTime::from_ticks(ticks)
-    }),
-    server_timestamp: value.server_timestamp.map(ticks => {
-      @moonua.UaDateTime::from_ticks(ticks)
-    }),
-    source_picoseconds: value.source_picoseconds.map(ps => ps.to_uint16()),
-    server_picoseconds: value.server_picoseconds.map(ps => ps.to_uint16()),
+  let mask = (match value.value {
+    Some(_) => 0x01
+    None => 0
+  }) |
+    (match value.status_code {
+      Some(_) => 0x02
+      None => 0
+    }) |
+    (match value.source_timestamp {
+      Some(_) => 0x04
+      None => 0
+    }) |
+    (match value.server_timestamp {
+      Some(_) => 0x08
+      None => 0
+    }) |
+    (match value.source_picoseconds {
+      Some(_) => 0x10
+      None => 0
+    }) |
+    (match value.server_picoseconds {
+      Some(_) => 0x20
+      None => 0
+    })
+  let out : Array[Int32] = [mask]
+  match value.value {
+    Some(item) => out.append(encode_variant(item))
+    None => ()
   }
-  let writer = @moonua.UaWriter::new()
-  writer.write_data_value(upstream) catch {
-    _ => abort("uabinary: MoonUA rejected a validated DataValue")
+  match value.status_code {
+    Some(item) => push_variant_u32(out, item)
+    None => ()
   }
-  bytes_to_wire(writer.to_bytes())
+  match value.source_timestamp {
+    Some(item) => push_variant_i64(out, item)
+    None => ()
+  }
+  match value.server_timestamp {
+    Some(item) => push_variant_i64(out, item)
+    None => ()
+  }
+  match value.source_picoseconds {
+    Some(item) => push_variant_u16(out, item.to_int())
+    None => ()
+  }
+  match value.server_picoseconds {
+    Some(item) => push_variant_u16(out, item.to_int())
+    None => ()
+  }
+  out
 }
 
 ///|
@@ -241,30 +474,86 @@ pub fn decode_data_value(
   if (mask & 0xC0) != 0 {
     return Err("uabinary: reserved DataValue encoding bits are set")
   }
-  let reader = @moonua.UaReader::from_bytes(wire_to_bytes(data, start))
-  let decoded = reader.read_data_value() catch {
-    _ => return Err("uabinary: malformed DataValue")
+  let mut pos = start + 1
+  let value = if (mask & 0x01) != 0 {
+    let (item, next) = match decode_variant(data, pos) {
+      Ok(item) => item
+      Err(error) => return Err(error)
+    }
+    pos = next
+    Some(item)
+  } else {
+    None
   }
-  let value = match decoded.value {
-    Some(item) =>
-      match from_moonua_variant(item) {
-        Some(value) => Some(value)
-        None => return Err("uabinary: unsupported Variant in DataValue")
-      }
-    None => None
+  let status_code = if (mask & 0x02) != 0 {
+    let (item, next) = match read_variant_u32(data, pos) {
+      Ok(item) => item
+      Err(_) => return Err("uabinary: malformed DataValue")
+    }
+    pos = next
+    Some(item)
+  } else {
+    None
   }
-  let status_code = decoded.status.map(status => status.raw().to_int64())
+  let source_timestamp = if (mask & 0x04) != 0 {
+    let (item, next) = match read_variant_i64(data, pos) {
+      Ok(item) => item
+      Err(_) => return Err("uabinary: malformed DataValue")
+    }
+    pos = next
+    Some(item)
+  } else {
+    None
+  }
+  let server_timestamp = if (mask & 0x08) != 0 {
+    let (item, next) = match read_variant_i64(data, pos) {
+      Ok(item) => item
+      Err(_) => return Err("uabinary: malformed DataValue")
+    }
+    pos = next
+    Some(item)
+  } else {
+    None
+  }
+  let source_picoseconds = if (mask & 0x10) != 0 {
+    let (item, next) = match read_variant_u16(data, pos) {
+      Ok(item) => item
+      Err(_) => return Err("uabinary: malformed DataValue")
+    }
+    pos = next
+    Some(item)
+  } else {
+    None
+  }
+  let server_picoseconds = if (mask & 0x20) != 0 {
+    let (item, next) = match read_variant_u16(data, pos) {
+      Ok(item) => item
+      Err(_) => return Err("uabinary: malformed DataValue")
+    }
+    pos = next
+    Some(item)
+  } else {
+    None
+  }
+  match (source_picoseconds, source_timestamp) {
+    (Some(_), None) => return Err("uabinary: malformed DataValue")
+    _ => ()
+  }
+  match (server_picoseconds, server_timestamp) {
+    (Some(_), None) => return Err("uabinary: malformed DataValue")
+    _ => ()
+  }
   Ok(
     (
       {
         value,
         status_code,
-        source_timestamp: decoded.source_timestamp.map(item => item.ticks),
-        server_timestamp: decoded.server_timestamp.map(item => item.ticks),
-        source_picoseconds: decoded.source_picoseconds.map(item => item.to_int()),
-        server_picoseconds: decoded.server_picoseconds.map(item => item.to_int()),
+        source_timestamp,
+        server_timestamp,
+        source_picoseconds,
+        server_picoseconds,
       },
-      start + reader.position(),
+      pos,
     ),
   )
 }
@@ -395,6 +684,8 @@ fn to_moonua_variant(value : Variant) -> @moonua.VariantValue {
       }
       @moonua.VariantValue::ArrayValue(upstream)
     }
+    DataValue(_) | DiagnosticInfo(_) | Nested(_) =>
+      abort("uabinary: nested values are written by the local encoder")
   }
 }
 
@@ -486,7 +777,12 @@ fn from_moonua_variant(value : @moonua.VariantValue) -> Variant? {
 
 ///|
 fn is_supported_variant_type(type_id : Int32) -> Bool {
-  type_id >= 0 && type_id <= 22
+  type_id >= 0 && type_id <= 25
+}
+
+///|
+fn variant_is_container_type(type_id : Int32) -> Bool {
+  type_id == 23 || type_id == 24 || type_id == 25
 }
 
 ///|
@@ -515,12 +811,32 @@ fn variant_type_id(value : Variant) -> Int32 {
     QualifiedName(_) => 20
     LocalizedText(_) => 21
     ExtensionObject(_) => 22
+    DataValue(_) => 23
+    Nested(_) => 24
+    DiagnosticInfo(_) => 25
     Array(value) => value.element_type
   }
 }
 
 ///|
 fn validate_variant(value : Variant) -> Result[Unit, String] {
+  validate_variant_depth(value, 0)
+}
+
+///|
+/// Depth-aware validation: nesting past `MAX_VARIANT_NESTING` is rejected
+/// instead of recursing, matching the decoder's bound.
+fn validate_variant_depth(
+  value : Variant,
+  depth : Int,
+) -> Result[Unit, String] {
+  if depth > MAX_VARIANT_NESTING {
+    return Err(
+      "uabinary: Variant nesting exceeds " +
+      MAX_VARIANT_NESTING.to_string() +
+      " levels",
+    )
+  }
   match value {
     SByte(item) if item < -128 || item > 127 =>
       Err("uabinary: SByte Variant is outside its wire range")
@@ -540,7 +856,9 @@ fn validate_variant(value : Variant) -> Result[Unit, String] {
       Err("uabinary: QualifiedName namespace index is outside UInt16")
     ExtensionObject({ body: ByteString(items), .. }) =>
       validate_wire_bytes(items)
-    Array(array) => validate_variant_array(array)
+    DataValue(inner) => validate_data_value_picoseconds(inner)
+    Nested(inner) => validate_variant_depth(inner.value, depth + 1)
+    Array(array) => validate_variant_array_depth(array, depth)
     _ => Ok(())
   }
 }
@@ -586,22 +904,36 @@ fn validate_wire_bytes(items : Array[Int32]) -> Result[Unit, String] {
 
 ///|
 fn validate_variant_array(array : VariantArrayValue) -> Result[Unit, String] {
+  validate_variant_array_depth(array, 0)
+}
+
+///|
+/// Validate an array or matrix. Arrays whose element type is 23/24/25 carry
+/// complete nested values, so they are heterogeneous by definition and each
+/// element is validated recursively under the same depth bound.
+fn validate_variant_array_depth(
+  array : VariantArrayValue,
+  depth : Int,
+) -> Result[Unit, String] {
   if array.element_type == 0 || !is_supported_variant_type(array.element_type) {
     return Err(
       "uabinary: unsupported Variant array element type " +
       array.element_type.to_string(),
     )
   }
+  let nested_elements = variant_is_container_type(array.element_type)
   for item in array.values {
-    match item {
-      Null | Array(_) =>
-        return Err("uabinary: Variant arrays require non-null scalar elements")
-      _ => ()
+    if !nested_elements {
+      match item {
+        Null | Array(_) =>
+          return Err("uabinary: Variant arrays require non-null scalar elements")
+        _ => ()
+      }
+      if variant_type_id(item) != array.element_type {
+        return Err("uabinary: Variant array elements must be homogeneous")
+      }
     }
-    if variant_type_id(item) != array.element_type {
-      return Err("uabinary: Variant array elements must be homogeneous")
-    }
-    match validate_variant(item) {
+    match validate_variant_depth(item, depth + 1) {
       Err(error) => return Err(error)
       Ok(_) => ()
     }
@@ -627,5 +959,125 @@ fn validate_variant_array(array : VariantArrayValue) -> Result[Unit, String] {
       }
       Ok(())
     }
+  }
+}
+
+///|
+/// Construct a Variant array whose elements are themselves Variants
+/// (BuiltInType 24). Elements may have different types; this is the OPC UA
+/// "Variant[]" form, not a homogeneous array.
+pub fn variant_array_variant(values : Array[Variant]) -> Result[Variant, String] {
+  let array : VariantArrayValue = { element_type: 24, values, dimensions: None, }
+  match validate_variant_array(array) {
+    Ok(_) => Ok(Variant::Array(array))
+    Err(error) => Err(error)
+  }
+}
+
+///|
+/// Whether this value needs the local writer: it is itself BuiltInType 23/24/25
+/// or an array of one of them.
+fn variant_needs_local_codec(value : Variant) -> Bool {
+  match value {
+    DataValue(_) | DiagnosticInfo(_) | Nested(_) => true
+    Array(array) => {
+      if variant_is_container_type(array.element_type) {
+        return true
+      }
+      for item in array.values {
+        if variant_needs_local_codec(item) {
+          return true
+        }
+      }
+      false
+    }
+    _ => false
+  }
+}
+
+///|
+fn push_variant_i32(out : Array[Int32], value : Int32) -> Unit {
+  out.push(value & 0xFF)
+  out.push((value >> 8) & 0xFF)
+  out.push((value >> 16) & 0xFF)
+  out.push((value >> 24) & 0xFF)
+}
+
+///|
+fn push_variant_u32(out : Array[Int32], value : Int64) -> Unit {
+  push_variant_i32(out, (value & 0xFFFF_FFFFL).to_int())
+}
+
+///|
+fn push_variant_u16(out : Array[Int32], value : Int) -> Unit {
+  out.push(value & 0xFF)
+  out.push((value >> 8) & 0xFF)
+}
+
+///|
+fn push_variant_i64(out : Array[Int32], value : Int64) -> Unit {
+  push_variant_i32(out, (value & 0xFFFF_FFFFL).to_int())
+  push_variant_i32(out, (value >> 32).to_int())
+}
+
+///|
+fn read_variant_i32(
+  data : Array[Int32],
+  pos : Int32,
+) -> Result[(Int32, Int32), String] {
+  if pos < 0 || pos + 4 > data.length() {
+    return Err("uabinary: malformed Variant")
+  }
+  let value = data[pos] |
+    (data[pos + 1] << 8) |
+    (data[pos + 2] << 16) |
+    (data[pos + 3] << 24)
+  Ok((value, pos + 4))
+}
+
+///|
+fn read_variant_u32(
+  data : Array[Int32],
+  pos : Int32,
+) -> Result[(Int64, Int32), String] {
+  match read_variant_i32(data, pos) {
+    Ok(pair) => {
+      let (value, next) = pair
+      Ok((value.to_int64() & 0xFFFF_FFFFL, next))
+    }
+    Err(error) => Err(error)
+  }
+}
+
+///|
+fn read_variant_u16(
+  data : Array[Int32],
+  pos : Int32,
+) -> Result[(Int32, Int32), String] {
+  if pos < 0 || pos + 2 > data.length() {
+    return Err("uabinary: malformed Variant")
+  }
+  Ok((data[pos] | (data[pos + 1] << 8), pos + 2))
+}
+
+///|
+fn read_variant_i64(
+  data : Array[Int32],
+  pos : Int32,
+) -> Result[(Int64, Int32), String] {
+  match read_variant_i32(data, pos) {
+    Ok(pair) => {
+      let (low, next) = pair
+      match read_variant_i32(data, next) {
+        Ok(second) => {
+          let (high, after) = second
+          Ok(
+            ((low.to_int64() & 0xFFFF_FFFFL) | (high.to_int64() << 32), after),
+          )
+        }
+        Err(error) => Err(error)
+      }
+    }
+    Err(error) => Err(error)
   }
 }

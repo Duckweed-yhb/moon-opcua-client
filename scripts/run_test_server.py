@@ -328,6 +328,39 @@ async def main() -> None:
                 ua.VariantType.ExtensionObject,
             ),
         ),
+        # BuiltInType 24: a Variant[] whose elements keep their own types, and a
+        # Variant that contains one Int32 Variant. Both are what
+        # uabinary/variant.mbt decodes locally instead of through MoonUA.
+        (
+            "VariantArray",
+            ua.Variant(
+                [
+                    ua.Variant(7, ua.VariantType.Int32),
+                    ua.Variant("hi", ua.VariantType.String),
+                    ua.Variant(True, ua.VariantType.Boolean),
+                ],
+                ua.VariantType.Variant,
+            ),
+        ),
+        (
+            "VariantNested",
+            # A Variant whose single element is itself a Variant array: on the
+            # wire that is 0x98 01 | 0x98 02 06 07 06 08, i.e. two levels of
+            # BuiltInType 24. asyncua keeps it because a Variant-list value is
+            # not unwrapped by ua.Variant.__post_init__.
+            ua.Variant(
+                [
+                    ua.Variant(
+                        [
+                            ua.Variant(7, ua.VariantType.Int32),
+                            ua.Variant(8, ua.VariantType.Int32),
+                        ],
+                        ua.VariantType.Variant,
+                    )
+                ],
+                ua.VariantType.Variant,
+            ),
+        ),
     ]
     # The families live under their own object rather than under Demo.
     # examples/live_read walks the Demo branch through the paged Browse planner
@@ -342,6 +375,10 @@ async def main() -> None:
             # (`_guess_datatype` raises UaError), so the variable is declared
             # Structure (i=22), which is what a server publishes for one.
             extra["datatype"] = ua.NodeId(22)
+        if suffix in ("VariantArray", "VariantNested"):
+            # Same reason: a Variant-typed value has no inferable DataType, so
+            # the variable is declared Variant (i=24) explicitly.
+            extra["datatype"] = ua.NodeId(24)
         await demo_builtin.add_variable(
             ua.NodeId("Demo.Builtin" + suffix, namespace),
             "Builtin" + suffix,

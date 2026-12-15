@@ -217,7 +217,7 @@ jobs:
           done
           grep -q "OPC UA test server ready" /tmp/moon-opcua-server-builtin.log
           moon run examples/live_read_builtin_types --target native | tee /tmp/live-builtin.log
-          grep -q "BuiltInType scalars: 22 families PASS" /tmp/live-builtin.log
+          grep -q "BuiltInType rows: 24 PASS" /tmp/live-builtin.log
           expected_lines=(
             'BuiltInType Boolean: decoded=true published=true PASS'
             'BuiltInType SByte: decoded=-42 published=-42 PASS'
@@ -241,6 +241,8 @@ jobs:
             'BuiltInType QualifiedName: decoded=ns=2;Temperature published=ns=2;Temperature PASS'
             'BuiltInType LocalizedText: decoded=Text="温度" Locale="zh-CN" published=Text="温度" Locale="zh-CN" PASS'
             'BuiltInType ExtensionObject: decoded=type=ns=0;i=864 body=01020304 published=type=ns=0;i=864 body=01020304 PASS'
+            'BuiltInType VariantArray: decoded=array[7,"hi",true] element_type=24 published=array[7,"hi",true] element_type=24 PASS'
+            'BuiltInType VariantNested: decoded=variant(7) published=variant(7) PASS'
           )
           for expected in "${expected_lines[@]}"; do
             grep -qF -- "$expected" /tmp/live-builtin.log

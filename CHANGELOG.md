@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.7.4] - 2026-12-15
+
+### 新增
+
+- BuiltInType 23/24/25 作为 Variant 的值：`uabinary/variant.mbt` 新增 `Variant::DataValue`
+  （23）、`Variant::Nested`（24）、`Variant::DiagnosticInfo`（25）三个分支与
+  `VariantNested` 包装结构（打破递归），`is_supported_variant_type` 上限由 22 提到 25；
+  由于依赖 `oilleelssq-wq/moonua@0.3.0` 没有这三个分支（`VariantValue` 无 Variant 变体、
+  `read_variant_scalar` 对未知类型抛 `UnsupportedType`），这三类值改由本项目本地编解码。
+- 异构 `Variant[]`：`element_type=24` 的数组允许元素各自不同类型，构造入口
+  `variant_array_variant(values)`；解码时该类型数组的元素不再被额外包一层 `Nested`，元素本身
+  可以再是 Variant 数组，形成真正的递归嵌套。
+- 递归嵌套深度上限：公开常量 `MAX_VARIANT_NESTING = 8`，第 9 层解码/校验返回
+  `uabinary: Variant nesting exceeds 8 levels`，不做静默截断。
+- DataValue 容器改为本地编解码：值里可以装嵌套 Variant，保留原有的保留位与皮秒校验报错文案。
+- 真实链路：`scripts/run_test_server.py` 增 `Demo.BuiltinVariantArray`（三元素异构 `Variant[]`）与
+  `Demo.BuiltinVariantNested`（元素本身是 `Variant[]` 的两层嵌套）两个节点，
+  `examples/live_read_builtin_types` 期望表加两行并在同一次 Read 内比对；真实 asyncua 1.1.8
+  上线字节为 `0x98 03 …`（数组|24）与 `0x98 01 … 0x98 02 …`（两层 24），日志
+  `docs/evidence/2026-12-15-variant-array-nesting/`；CI `live-interop` 断言同步改为 24 行。
+- 测试：`uabinary` 新增 6 条用例（嵌套 Variant 标量字节、异构 `Variant[]`、两层嵌套数组、
+  9 层链被拒、DataValue 内嵌嵌套 Variant、DiagnosticInfo 装在 Variant 里）；native 191、其余三后端 187。
+
+### 修正
+
+- `CONFORMANCE.md` 第 3/5/7/9 节：数据范围由「BuiltInType 0–22」改为「0–25 含 23/24/25 作为 Variant
+  值、异构 `Variant[]` 与递归嵌套 Variant（上限 8 层）」，删除第 9 节「递归 Variant、嵌套数组及
+  BuiltInType 23–25 永久不做」条目，第 5 节「矩阵与嵌套数组的区分」改写为「矩阵与嵌套 Variant 的区分」
+  并说明二者都在终态内，第 7 节新增 Variant 嵌套深度限额行。
+- `README.md` / `README_EN.md` / `DELIVERY.md` / `docs/ROADMAP.md`：能力表、数据访问类型、测试数与
+  版本叙述同步到 `0.7.4`。
+- `PROVENANCE.md`：编解码归属改为如实描述——0–22 标量与同质数组仍委托 MoonUA，23/24/25、
+  `element_type=24` 数组、递归嵌套与 DataValue 容器为本地实现。
+
 ## [0.7.3] - 2026-12-14
 
 ### 新增

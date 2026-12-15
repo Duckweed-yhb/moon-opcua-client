@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.3
+moon add Duckweed/moon-opcua-client@0.7.4
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,11 +74,15 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.3`（即最新发布版），已于 2026-12-14 发布到 Mooncakes；它在 `0.7.0` 的能力上新增
+仓库当前版本为 `0.7.4`（即最新发布版），已于 2026-12-15 发布到 Mooncakes；它在 `0.7.3` 的能力上补齐
+BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的值）、`element_type=24` 的异构
+`Variant[]` 与递归嵌套 Variant（深度上限 8 层），`examples/live_read_builtin_types` 在同一受控服务器上多读
+`Demo.BuiltinVariantArray` 与 `Demo.BuiltinVariantNested` 两节点并逐条比对（证据
+`docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`）。`0.7.3` 在 `0.7.0` 的能力上新增
 BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言；`Null` 与
 `XmlElement` 两族仍 Partial）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
 撞上分页上限 8 的夹具问题（节点挪到独立对象 `DemoBuiltin`，NodeId 未改）。上面的安装命令对应该版本，
-可用 `moon view Duckweed/moon-opcua-client@0.7.3` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
+可用 `moon view Duckweed/moon-opcua-client@0.7.4` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
 （EventFilter 编码与真实事件通知链路）、四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；
 `0.6.1` 及更早的包不含这三项。
 
@@ -96,10 +100,12 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；socket 握手
   关闭、半帧截断与连接超时边界用例，另有不依赖桩的 socket 级单测在真实 loopback 上覆盖
   接收超时、对端关闭与半帧截断。
-- 数据访问类型（终态范围）：OPC UA BuiltInType 0–22 标量；同质一维数组，含显式类型空数组；
+- 数据访问类型（终态范围）：OPC UA BuiltInType 0–25 标量（含 DataValue、Variant、DiagnosticInfo 作为
+  Variant 的值）；同质一维数组，含显式类型空数组；`element_type=24` 的异构 `Variant[]` 与递归嵌套
+  Variant（深度上限 8 层，超限显式拒绝）；
   行主序扁平值加维度的多维矩阵（维度乘积必须等于值个数，非法维度显式拒绝）；DataValue 对外
   暴露值、StatusCode、源/服务时间戳与皮秒；DiagnosticInfo 七字段全量解码，嵌套上限 8 层。
-  递归 Variant、嵌套数组与 BuiltInType 23–25 属永久非目标（见下）。
+  唯一保留的 Variant 缺口是 `Null` 与 `XmlElement` 两族的真实链路（受控服务器无法产出该值，见 CONFORMANCE 第 5 节）。
 - Read 响应元数据与通知确认：Read 响应携带诊断信息数组且结果携带两组时间戳，真实链路上写
   带源时间戳的值再回读逐 tick 相等（`docs/evidence/2026-12-11-read-metadata-ack/`）；Publish
   按接收序号携带 Acknowledgement，服务器日志独立记录该确认（同一证据目录）。
@@ -113,7 +119,7 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   补齐真实链路，确认回执的确认区间已于 2026-12-14 在 node-opcua 2.191.0 上补齐，均不再列在此处。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
-  递归 Variant 及 BuiltInType 23–25；HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
+  HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
   PubSub、Companion Spec、CTT 认证；非 native 后端的 socket I/O。
 - 已知证据缺口：监控项分桶当前为线性查找，未做索引优化；Event 与 StatusChange 两类通知均已补齐真实链路（`docs/evidence/2026-12-12-event-local/`、`docs/evidence/2026-12-14-statuschange-local/`，自 `0.7.0` 随版发布）；确认回执的确认区间已由 node-opcua 2.191.0 对端验证（Good 推进、`BadSequenceNumberUnknown` 不推进，`docs/evidence/2026-12-14-publish-results/`），只有 `Bad_SequenceNumberInvalid`（`0x80880000`）丢弃分支仍只有单测，asyncua 1.1.8 的 Publish 响应 `results`
   仍为空；多块拆分与重组双向已实现，并在本机真实链路
