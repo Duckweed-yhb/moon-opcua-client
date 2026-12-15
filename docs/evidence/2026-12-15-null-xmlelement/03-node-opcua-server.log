@@ -1,0 +1,8 @@
+
+ ...                                                variable = AckProbe
+ ...                                                variable = XmlElement
+OPC UA node-opcua oracle server ready: opc.tcp://127.0.0.1:4841
+node-opcua version: 2.191.0
+  node ns=1;s=Demo.AckProbe browseName=AckProbe
+  node ns=1;s=Demo.XmlElement browseName=XmlElement
+

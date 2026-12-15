@@ -1,15 +1,18 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.7.6`）的目标规范、符合性终点、能力矩阵与永久非目标：
-该版本已包含 OPC UA BuiltInType 0–25 标量（其中 24 族为真实链路逐族验证，`Null` 与 `XmlElement` 两族为
-Partial，理由见第 5 节）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
+本文件固化 `moon-opcua-client` 当前版本（`0.7.7`）的目标规范、符合性终点、能力矩阵与永久非目标：
+该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.7.7` 把最后两族 `Null`（0）与 `XmlElement`（16）从「只有单测」推进到真实链路：`Null` 在 asyncua 1.1.8
+受控服务器上读回 `null`，`XmlElement` 在 node-opcua 2.191.0 oracle 上读回 `<Demo><v>7</v></Demo>`
+（新增 `examples/live_read_xml_element`，证据 `docs/evidence/2026-12-15-null-xmlelement/`）；库源码与公开 API
+与 `0.7.4` 相同。
 `0.7.6` 是文档校准版：把 README/README_EN 的实测数字与复用边界改成本机实测值（测试数 191/187、
 `uabinary` 编解码层 1699 行约占 17.5%、包结构中 NodeId 与 BuiltInType 23–25 的本地实现说明）；
 `0.7.5` 修掉 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径并补齐
-`docs/evidence/2026-12-15-variant-array-nesting/` 的说明；两版库源码与公开 API 均与 `0.7.4` 相同。
+`docs/evidence/2026-12-15-variant-array-nesting/` 的说明；`0.7.5`、`0.7.6` 库源码与公开 API 均与 `0.7.4` 相同。
 `0.7.4` 相对 `0.7.3` 把 BuiltInType 23（DataValue）、24（Variant）、25（DiagnosticInfo）作为 Variant 值纳入实现，
 支持 `Variant[]` 异构数组与递归嵌套 Variant（深度上限 8），并在真实 asyncua 服务器上逐条比对；
 `0.7.3` 新增 BuiltInType 标量 21 族的逐族读取与值比对、发布结果确认区间的实测，并修掉
@@ -133,8 +136,8 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 类型 | 状态 | 范围与限制 | 实现文件 |
 |---|---|---|---|
 | NodeId | Supported | 标识符覆盖 Numeric / String / Guid / ByteString；线序支持 TwoByte / FourByte / Numeric / String 紧凑编码；Guid/ByteString 用于解码服务端会话令牌并在请求头中原样回送，客户端不主动构造这两类 NodeId | `uabinary/node_id.mbt` |
-| Variant：BuiltInType 0–25 中除 `Null`、`XmlElement` 外的全部标量族（Boolean、SByte、Byte、Int16、UInt16、Int32、UInt32、Int64、UInt64、Float、Double、String、DateTime、Guid、ByteString、NodeId、ExpandedNodeId、StatusCode、QualifiedName、LocalizedText、ExtensionObject、DataValue、Variant、DiagnosticInfo）、同质一维数组、以 Variant 为元素类型的异构数组、递归嵌套 Variant 与多维矩阵 | Supported | 同质一维数组（含显式类型空数组）；`element_type=24` 的数组允许元素各自不同类型（异构），元素本身可以再是 Variant 数组，嵌套深度上限 8 层、超限显式拒绝；行主序扁平值加维度的多维矩阵；拒绝非法维度、越界标量与非 24 元素型的混合类型数组 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；真实链路：`examples/live_read_builtin_types` 在一次 ReadResponse 内读回上述 24 族共 24 个节点并逐条比对发布值，其中 `VariantArray` 读回三元素异构 `Variant[]`（`array[7,"hi",true]`）、`VariantNested` 读回两层嵌套 `Variant[]`（`array[array[7,8] element_type=24] element_type=24`，`docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`）；标量 21 族证据见 `docs/evidence/2026-12-14-builtin-type-coverage/01-live_read_builtin_types.log`，`live_read` 另读 Float[3]、Float[2,2] 与 NodeId/StatusCode/LocalizedText/QualifiedName 四族（`docs/evidence/2026-12-13-scalar-coverage/01-live_read.log` 与 `docs/evidence/2026-12-14-scalar-coverage/01-live_read.log`） |
-| Variant 剩余两族：`Null`（BuiltInType 0）、`XmlElement`（16） | Partial | 编解码与四后端往返单测齐备，受控服务器无法产出可读的节点值：`Null` 没有对应的 DataType 节点，变量无法以它为数据类型；asyncua 1.1.8 没有 `XmlElement` 变体编码器（`variant_to_binary` 抛 TypeError，见 `docs/evidence/2026-12-14-builtin-type-coverage/02-asyncua-xmlelement-preflight.log`） | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt` |
+| Variant：BuiltInType 0–25 全部 26 个标量族（`Null`、Boolean、SByte、Byte、Int16、UInt16、Int32、UInt32、Int64、UInt64、Float、Double、String、DateTime、Guid、ByteString、`XmlElement`、NodeId、ExpandedNodeId、StatusCode、QualifiedName、LocalizedText、ExtensionObject、DataValue、Variant、DiagnosticInfo）、同质一维数组、以 Variant 为元素类型的异构数组、递归嵌套 Variant 与多维矩阵 | Supported | 同质一维数组（含显式类型空数组）；`element_type=24` 的数组允许元素各自不同类型（异构），元素本身可以再是 Variant 数组，嵌套深度上限 8 层、超限显式拒绝；行主序扁平值加维度的多维矩阵；拒绝非法维度、越界标量与非 24 元素型的混合类型数组 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；真实链路：`examples/live_read_builtin_types` 在一次 ReadResponse 内读回 25 族共 25 个节点（含 `Null`）并逐条比对发布值，其中 `VariantArray` 读回三元素异构 `Variant[]`（`array[7,"hi",true]`）、`VariantNested` 读回两层嵌套 `Variant[]`（`array[array[7,8] element_type=24] element_type=24`，`docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`），`Null` 行为 `decoded=null published=null`（`docs/evidence/2026-12-15-null-xmlelement/01-live-builtin-types.log`）；标量 21 族证据见 `docs/evidence/2026-12-14-builtin-type-coverage/01-live_read_builtin_types.log`，`live_read` 另读 Float[3]、Float[2,2] 与 NodeId/StatusCode/LocalizedText/QualifiedName 四族（`docs/evidence/2026-12-13-scalar-coverage/01-live_read.log` 与 `docs/evidence/2026-12-14-scalar-coverage/01-live_read.log`） |
+| `XmlElement`（BuiltInType 16） | Supported | 编解码按 Part 6 当 UTF-8 String 处理，空值解码为 `XmlElement(None)`；asyncua 1.1.8 没有该族的变体编码器（`variant_to_binary` 抛 TypeError，见 `scripts/preflight_asyncua_xmlelement.py`），故真实链路取 node-opcua 2.191.0：其 `Variant` 对 XmlElement 只接受字符串本体，传 `{ xml: ... }` 会在编码时崩 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；真实链路：`examples/live_read_xml_element` 读 `ns=1;s=Demo.XmlElement`，`decoded=<Demo><v>7</v></Demo> published=<Demo><v>7</v></Demo> PASS`（`docs/evidence/2026-12-15-null-xmlelement/02-live-xml-element.log`） |
 | DataValue | Supported | 对外暴露值、StatusCode、源/服务时间戳（UA DateTime ticks）与源/服务皮秒；皮秒缺失时对应时间戳必须缺失，越界皮秒显式拒绝 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；`live_read` 真实回读写入的源时间戳与服务时间戳（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） |
 | DiagnosticInfo | Supported | 七个字段全量解码并对外暴露：SymbolicId、NamespaceUri、LocalizedText、Locale、AdditionalInfo、InnerStatusCode、InnerDiagnosticInfo；嵌套深度上限 8，超限显式拒绝；单响应条目上限 4096 | `uabinary/diagnostic_info.mbt`、`uabinary/diagnostic_info_wbtest.mbt`、`services/read_wbtest.mbt` |
 | ExpandedNodeId | Supported | 嵌入 NodeId + 可选 NamespaceUri 与 ServerIndex；用于 Browse 引用描述与 Variant 类型 18 解码，客户端不主动构造。带 NamespaceUri 时按 Part 6 把命名空间索引正常化为 0（受控 asyncua 会同时写 URI 与索引 2，两行断言都在证据里） | `uabinary/node_id.mbt`、`uabinary/node_id_wbtest.mbt`；真实链路：`live_read` 浏览引用描述，`live_read_builtin_types` 的 `ExpandedNodeId` 与 `ExpandedNodeIdIndexOnly` 两行（`docs/evidence/2026-12-14-builtin-type-coverage/01-live_read_builtin_types.log`） |

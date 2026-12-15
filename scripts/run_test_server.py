@@ -257,6 +257,10 @@ async def main() -> None:
         2026, 12, 14, 3, 4, 5, 678000, tzinfo=datetime.timezone.utc
     )
     builtin_variables = [
+        # BuiltInType 0: a Variant with no body. BaseDataType (i=24) is the only
+        # DataType a null Variant can be declared under, so the node carries it
+        # explicitly; on the wire the value is a single 0x00 type byte.
+        ("Null", ua.Variant(None, ua.VariantType.Null)),
         ("Boolean", ua.Variant(True, ua.VariantType.Boolean)),
         ("SByte", ua.Variant(-42, ua.VariantType.SByte)),
         ("Byte", ua.Variant(200, ua.VariantType.Byte)),
@@ -378,6 +382,10 @@ async def main() -> None:
         if suffix in ("VariantArray", "VariantNested"):
             # Same reason: a Variant-typed value has no inferable DataType, so
             # the variable is declared Variant (i=24) explicitly.
+            extra["datatype"] = ua.NodeId(24)
+        if suffix == "Null":
+            # A null Variant has no inferable DataType either; BaseDataType is
+            # the DataType every server publishes for a bare null value.
             extra["datatype"] = ua.NodeId(24)
         await demo_builtin.add_variable(
             ua.NodeId("Demo.Builtin" + suffix, namespace),

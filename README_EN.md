@@ -26,7 +26,7 @@ boundary, not a temporary limitation:
 | Transport and encoding | `opc.tcp`, UA-TCP, UA Binary |
 | Security and identity | `SecurityPolicy None`, `MessageSecurityMode None`, Anonymous only |
 | Service set | OpenSecureChannel; Create/Activate/CloseSession; Browse/BrowseNext; Read/Write; CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| Data-access values | OPC UA BuiltInType 0–25 scalars (23 DataValue, 24 Variant and 25 DiagnosticInfo as Variant values); homogeneous one-dimensional arrays (including explicitly typed empty arrays); heterogeneous arrays of `element_type=24` and recursive nested Variants (8-level cap); validated multidimensional matrices |
+| Data-access values | All 26 OPC UA BuiltInType families of 0–25, each with live evidence (including 23 DataValue, 24 Variant and 25 DiagnosticInfo as Variant values); homogeneous one-dimensional arrays (including explicitly typed empty arrays); heterogeneous arrays of `element_type=24` and recursive nested Variants (8-level cap); validated multidimensional matrices |
 | Live networking target | Native |
 | Pure protocol-core targets | JavaScript, Wasm, Wasm-GC (no socket I/O) |
 
@@ -51,10 +51,16 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.6
+moon add Duckweed/moon-opcua-client@0.7.7
 ```
 
-`0.7.6` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.6`.
+`0.7.7` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.7`.
+`0.7.7` closes the last two BuiltInType families with live evidence: `Null` (0) is published by the asyncua 1.1.8
+controlled server and decodes back as `null` (`examples/live_read_builtin_types` is now 25 rows, asserted line by
+line in CI), and `XmlElement` (16) is published by the node-opcua 2.191.0 oracle and decodes back as
+`<Demo><v>7</v></Demo>` (new `examples/live_read_xml_element`). All 26 families of 0–25 now have per-family
+interoperability evidence (`docs/evidence/2026-12-15-null-xmlelement/`); library source and public API are identical
+to `0.7.4`.
 `0.7.6` is a documentation revision: it calibrates the measured numbers and the reuse boundary in this file and in
 `README_EN.md` (tests 191/187, the `uabinary` codec layer at 1699 lines ≈ 17.5%, the package map noting the local
 NodeId and BuiltInType 23–25 work); library source and public API are identical to `0.7.4`. `0.7.5` corrected
@@ -66,8 +72,7 @@ nodes from the same controlled server and compares them line by line
 (`Demo.BuiltinVariantArray` = `array[7,"hi",true]`, `Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`),
 asserted in CI.
 `0.7.3` adds, on top of `0.7.0`: per-family live reads of 21 BuiltInType scalar families
-(`examples/live_read_builtin_types`, asserted line by line in CI — `Null` and `XmlElement` stay Partial,
-see `CONFORMANCE.md` §5) and a measured acknowledgment range for Publish results
+(`examples/live_read_builtin_types`, asserted line by line in CI) and a measured acknowledgment range for Publish results
 (`examples/live_publish_results`: Good advances `acknowledged_through` to 1, `Bad_SequenceNumberUnknown 0x807A0000`
 does not); it also fixes the live read hitting the page limit of 8 by moving the nodes under a separate `DemoBuiltin`
 object, NodeIds unchanged. `0.7.0` adds, on top of
@@ -84,10 +89,10 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.6` and `moon view Duckweed/moon-opcua-client@0.7.6`
+- Package: `moon add Duckweed/moon-opcua-client@0.7.7` and `moon view Duckweed/moon-opcua-client@0.7.7`
 - Automated tests: 191 Native; 187 each on JavaScript, Wasm, and Wasm-GC
-- Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
-- CI: repeated green five-job runs on main and tags, for example [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
+- Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
+- CI: repeated green five-job runs on main and tags, for example [run 49469377933](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49469377933) for commit `294b775` (five jobs including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
@@ -249,6 +254,8 @@ once; the reconnect planner records it as one failure and retries.
 - `examples/live_requeue/`: timed-out request queued for replay; after reconnect a fresh handle/header are assigned, the body is re-encoded, the deadline re-armed, and the response attributed by tag;
 - `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe;
 - `examples/live_crosscheck/`: Browse/Read/Write/read-back/close closed loop against the node-opcua second independent implementation server;
+- `examples/live_read_builtin_types/`: one Read returning 25 BuiltInType nodes (including `Null`), each compared with the published value;
+- `examples/live_read_xml_element/`: reads the `XmlElement` (16) family from the node-opcua oracle and compares the XML text;
 - `examples/live_badcode/`: real-link rejection paths for three bad StatusCodes (unknown node, read-only node, unknown subscription id);
 - `scripts/node-opcua/`: node-opcua local oracle server script and reproducible `package.json` (`node_modules/` is not committed).
 

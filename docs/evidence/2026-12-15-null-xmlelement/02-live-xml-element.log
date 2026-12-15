@@ -1,0 +1,7 @@
+Connected: opc.tcp://127.0.0.1:4841
+Secure channel opened
+Session created
+Session activated
+BuiltInType XmlElement: decoded=<Demo><v>7</v></Demo> published=<Demo><v>7</v></Demo> PASS
+BuiltInType rows: 1 PASS
+Session closed

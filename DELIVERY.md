@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.6
+moon add Duckweed/moon-opcua-client@0.7.7
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,7 +74,11 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.6`（即最新发布版），已于 2026-12-15 发布到 Mooncakes；它是文档校准版
+仓库当前版本为 `0.7.7`（即最新发布版），已于 2026-12-15 发布到 Mooncakes。`0.7.7` 把 BuiltInType 的最后
+两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、读回 `null`（`examples/live_read_builtin_types`
+现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、读回 `<Demo><v>7</v></Demo>`
+（新增 `examples/live_read_xml_element`，证据 `docs/evidence/2026-12-15-null-xmlelement/`）；库源码与公开 API
+与 `0.7.4` 相同。`0.7.6` 是文档校准版
 （README/README_EN 的实测数字与复用边界：测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构中
 NodeId 与 23–25 的本地实现说明；库源码与公开 API 与 `0.7.4` 相同。`0.7.5` 修掉 `CONTRIBUTION.md` 里把递归嵌套
 Variant 记成永久非目标的旧口径）。`0.7.4` 在 `0.7.3` 的能力上补齐
@@ -82,10 +86,9 @@ BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的�
 `Variant[]` 与递归嵌套 Variant（深度上限 8 层），`examples/live_read_builtin_types` 在同一受控服务器上多读
 `Demo.BuiltinVariantArray` 与 `Demo.BuiltinVariantNested` 两节点并逐条比对（证据
 `docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`）。`0.7.3` 在 `0.7.0` 的能力上新增
-BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言；`Null` 与
-`XmlElement` 两族仍 Partial）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
+BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
 撞上分页上限 8 的夹具问题（节点挪到独立对象 `DemoBuiltin`，NodeId 未改）。上面的安装命令对应该版本，
-可用 `moon view Duckweed/moon-opcua-client@0.7.6` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
+可用 `moon view Duckweed/moon-opcua-client@0.7.7` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
 （EventFilter 编码与真实事件通知链路）、四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；
 `0.6.1` 及更早的包不含这三项。
 
@@ -103,12 +106,12 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   body 重编码、重新武装 deadline，响应经 `entry_tag` 按新句柄归属命中；socket 握手
   关闭、半帧截断与连接超时边界用例，另有不依赖桩的 socket 级单测在真实 loopback 上覆盖
   接收超时、对端关闭与半帧截断。
-- 数据访问类型（终态范围）：OPC UA BuiltInType 0–25 标量（含 DataValue、Variant、DiagnosticInfo 作为
-  Variant 的值）；同质一维数组，含显式类型空数组；`element_type=24` 的异构 `Variant[]` 与递归嵌套
+- 数据访问类型（终态范围）：OPC UA BuiltInType 0–25 全部 26 个标量族，逐族都有真实链路证据（含 DataValue、Variant、
+  DiagnosticInfo 作为 Variant 的值）；同质一维数组，含显式类型空数组；`element_type=24` 的异构 `Variant[]` 与递归嵌套
   Variant（深度上限 8 层，超限显式拒绝）；
   行主序扁平值加维度的多维矩阵（维度乘积必须等于值个数，非法维度显式拒绝）；DataValue 对外
   暴露值、StatusCode、源/服务时间戳与皮秒；DiagnosticInfo 七字段全量解码，嵌套上限 8 层。
-  唯一保留的 Variant 缺口是 `Null` 与 `XmlElement` 两族的真实链路（受控服务器无法产出该值，见 CONFORMANCE 第 5 节）。
+  `Null` 走 asyncua、`XmlElement` 走 node-opcua，两族真实链路见 `docs/evidence/2026-12-15-null-xmlelement/`；0–25 不再有缺口。
 - Read 响应元数据与通知确认：Read 响应携带诊断信息数组且结果携带两组时间戳，真实链路上写
   带源时间戳的值再回读逐 tick 相等（`docs/evidence/2026-12-11-read-metadata-ack/`）；Publish
   按接收序号携带 Acknowledgement，服务器日志独立记录该确认（同一证据目录）。

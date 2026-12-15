@@ -127,6 +127,29 @@ const ackProbe = namespace.addVariable({
   },
 });
 
+// BuiltInType 16 (XmlElement). asyncua 1.1.8 has no XmlElement variant encoder
+// at all (scripts/preflight_asyncua_xmlelement.py records the TypeError), so
+// the only independent stack that can publish one is node-opcua. The value is
+// carried as a UTF-8 String on the wire, which is what the client decodes and
+// what examples/live_read_xml_element compares against.
+const xmlElementText = "<Demo><v>7</v></Demo>";
+const xmlElementProbe = namespace.addVariable({
+  nodeId: "ns=1;s=Demo.XmlElement",
+  browseName: "XmlElement",
+  componentOf: demo,
+  dataType: DataType.XmlElement,
+  accessLevel: "CurrentRead",
+  value: {
+    get: () =>
+      new Variant({
+        dataType: DataType.XmlElement,
+        // node-opcua keeps an XmlElement as the XML text itself; its encoder
+        // hands that string straight to encodeString.
+        value: xmlElementText,
+      }),
+  },
+});
+
 await server.start();
 
 const endpointUrl = server.getEndpointUrl();
@@ -140,6 +163,7 @@ for (const name of Object.keys(source)) {
   }
 }
 console.log(`  node ${ackProbe.nodeId.toString()} browseName=AckProbe`);
+console.log(`  node ${xmlElementProbe.nodeId.toString()} browseName=XmlElement`);
 
 function shutdown(signal) {
   console.log(`\nreceived ${signal}, shutting down node-opcua oracle`);

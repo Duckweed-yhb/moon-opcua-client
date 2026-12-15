@@ -217,8 +217,9 @@ jobs:
           done
           grep -q "OPC UA test server ready" /tmp/moon-opcua-server-builtin.log
           moon run examples/live_read_builtin_types --target native | tee /tmp/live-builtin.log
-          grep -q "BuiltInType rows: 24 PASS" /tmp/live-builtin.log
+          grep -q "BuiltInType rows: 25 PASS" /tmp/live-builtin.log
           expected_lines=(
+            'BuiltInType Null: decoded=null published=null PASS'
             'BuiltInType Boolean: decoded=true published=true PASS'
             'BuiltInType SByte: decoded=-42 published=-42 PASS'
             'BuiltInType Byte: decoded=200 published=200 PASS'

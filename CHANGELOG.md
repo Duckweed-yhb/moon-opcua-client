@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.7] - 2026-12-15
+
+### 新增
+
+- `examples/live_read_xml_element`：在 node-opcua 2.191.0 oracle 上读取 `ns=1;s=Demo.XmlElement`，
+  比对 `XmlElement`（BuiltInType 16）的 XML 文本（`decoded=<Demo><v>7</v></Demo>`）。
+  这是最后两族里唯一必须换对端的一族：asyncua 1.1.8 的 `variant_to_binary` 没有 XmlElement 分支。
+- `scripts/node-opcua/run_node_opcua_server.mjs` 增加只读变量 `ns=1;s=Demo.XmlElement`
+  （node-opcua 的 `Variant` 对 XmlElement 只接受字符串本体，传 `{ xml: ... }` 会在编码时抛 TypeError）。
+- `docs/evidence/2026-12-15-null-xmlelement/`：两族的真实链路日志与复现步骤。
+
+### 修改
+
+- `scripts/run_test_server.py` 的 `builtin_variables` 增加 `Null`（`ua.Variant(None, ua.VariantType.Null)`，
+  显式 `datatype = BaseDataType`），`examples/live_read_builtin_types` 增加对应行，行数 24 → 25；
+  CI 的 `expected_lines` 与 `BuiltInType rows` 断言同步到 25 行。
+- `CONFORMANCE.md` §5：BuiltInType 数据行改为「0–25 全部 26 族」，并把原「`Null` / `XmlElement` 两族 Partial」
+  一行改为 `XmlElement` 的 Supported 行（含 node-opcua 证据与 asyncua 限制）；文件头版本与里程碑叙述同步。
+- `README.md` / `README_EN.md` / `DELIVERY.md` / `docs/ROADMAP.md` / `CONTRIBUTION.md`：删掉「`Null` 与
+  `XmlElement` 仍为 Partial」的表述，改为 26 族逐族有真实链路；`docs/ROADMAP.md` 顺手去掉重复的
+  「Variant 标量与数组范围」行；CI 举例引用改为 run `49469377933` @ `294b775`。
+- 库源码与公开 API 与 `0.7.4` 相同；本版只加示例、夹具与文档。
+
 ## [0.7.6] - 2026-12-15
 
 ### 修正

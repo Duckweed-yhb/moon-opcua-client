@@ -140,6 +140,9 @@ fn run_connected(
   // same canonical text form, so equality here is an equality of the decoded
   // value with the published one.
   let families : Array[(String, String)] = [
+    // BuiltInType 0 is a Variant with no body: one 0x00 type byte, nothing after
+    // it in the stream, so decoding it also proves the reader stayed aligned.
+    ("Null", "null"),
     ("Boolean", "true"),
     ("SByte", "-42"),
     ("Byte", "200"),
