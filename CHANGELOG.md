@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.8.0] - 2026-12-16
+
+### 新增
+
+- **纯静默 Publish 与 KeepAlive 耗尽/取消闭环**（§4.6 两行由 Partial 推进到 Supported）：
+  - `scripts/run_test_server.py` 新增受控 asyncua 1.1.8 夹具开关 `OPCUA_SILENT_PUBLISH=1`：
+    收到 PublishRequest 后只记录日志、不发送 PublishResponse，并保持 TCP 连接打开；这是
+    真实 asyncua 栈上的故障注入夹具，不是 UA-TCP 桩。
+  - `examples/live_silent_publish` + `scripts/run_silent_publish_harness.py`：在真实时钟和
+    真实 socket 上依次验证 socket 接收超时 → armed Publish deadline 到期 → KeepAlive 空闲
+    窗口到期 → `ReconnectScheduled(100)` / `ReconnectScheduled(200)` 退避 →
+    `ReconnectExhausted(clientcore: keepalive idle timeout)` 终态 → 应用取消后的
+    `ReconnectCancelled(clientcore: keepalive idle timeout)` 终态，终态下不再接受请求。
+  - 证据目录 `docs/evidence/2026-12-16-silent-publish-liveness/`（服务端日志、客户端
+    stdout 与退出码、harness 汇总行、README 说明夹具不是 UA-TCP 桩且静默为注入行为）。
+  - 已串入 CI `live-interop` 新增 step `Pure-silent Publish deadline, exhaustion and cancel`
+    （既有 step 名称与断言未改）。
+- **20 项白盒测试**（`*_wbtest.mbt`，四后端测试数 native 206→226、其余三后端 202→222）：
+  - `services/subscription_wbtest.mbt`（9 项）：PublishRequest TypeId 826 编码、确认列表顺序、
+    timeout hint 字节、KeepAlive 空响应解码，以及截断 PublishTime / 截断布尔 / 截断
+    ExtensionObject 正文 / 缺失编码字节 / 超限 results 数组的精确错误文本断言。
+  - `clientcore/liveness_wbtest.mbt`（8 项）：纯静默空闲窗口边界、空 KeepAlive 刷新、通知刷新
+    与负序号拒绝、耗尽终态、取消终态、恢复重置与刷新、退避封顶、连续通知保持连接。
+  - `clientcore/notification_tracker_wbtest.mbt`（3 项）：Publish timeout hint 负数精确错误、
+    重新 arm/clear deadline、负通知序号拒绝且水位不动。
+- `docs/ACCEPTANCE.md`：按《MoonBit 黑客松大赛章程》原文逐条列出阶段三验收九条与申报材料
+  八项自查（现状/证据/缺口），并记录 2026-12-15 取证口径（154 提交、run `#85 @ a9de4ac`）。
+
+### 修改
+
+- `CONFORMANCE.md` §4.6「Publish deadline 与 KeepAlive 空闲窗口」「KeepAlive 超时联动重连规划」
+  改记 Supported 并链接 `docs/evidence/2026-12-16-silent-publish-liveness/`，写明受控夹具限制；
+  §9 新增 `.mbti` 生成接口文件的工程约定记录（不改变既有永久非目标）；文件头版本与叙述同步到
+  `0.8.0`；CI 实跑记录补 2026-12-15 取证的 run `#85 @ a9de4ac`，旧 run 标注为历史。
+- `README.md` / `README_EN.md`：安装与包信息锚点改到 `0.8.0`，测试数改 226/222，CI 现状表述
+  统一为 run `#85 @ a9de4ac`（2026-12-15 取证）；新增「为什么这些 `.mbti` 文件进仓」小节
+  （6 个生成文件、跨包 API 契约、本轮工具链 `moon 0.1.20261126 (ccd306a 2026-11-26)`）；
+  补充 `live_silent_publish` 示例与 harness 说明。
+- `DELIVERY.md` / `docs/ROADMAP.md`：版本锚点、测试数、复现命令与里程碑同步到 `0.8.0`；
+  ROADMAP 新增「纯静默 Publish 与 KeepAlive 耗尽/取消」已完成条目；数字对账统一采用
+  2026-12-15 取证值（154 提交、run `#85 @ a9de4ac`）。
+- 库源码与公开 API 与 `0.7.4` 相同；本版新增测试、示例、脚本、证据与文档。
+
 ## [0.7.9] - 2026-12-15
 
 ### 新增

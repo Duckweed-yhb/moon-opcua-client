@@ -1,0 +1,12 @@
+Subscription created: id=78
+Silent Publish: socket receive timed out: transport: receive timed out PASS
+Silent Publish: publish deadline fired PASS
+Liveness poll: ReconnectScheduled(100) PASS
+Liveness poll: ReconnectScheduled(200) PASS
+Liveness poll: ReconnectExhausted(clientcore: keepalive idle timeout) PASS
+Liveness exhausted terminal: requests admitted=false PASS
+Liveness cancel: application shutting down
+Liveness cancel poll: ReconnectCancelled(clientcore: keepalive idle timeout) PASS
+Liveness cancelled terminal: requests admitted=false PASS
+Silent publish liveness PASS
+exit_code=0

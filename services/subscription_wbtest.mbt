@@ -443,3 +443,186 @@ test "event monitored item encodes an EventFilter, a value item does not" {
   assert_true(event_frame.length() > value_frame.length())
   assert_true(event_frame.length() > 60)
 }
+
+///|
+test "PublishRequest encodes TypeId 826 with no acknowledgements" {
+  let header = RequestHeader::anonymous(0L, 41L, 300L).unwrap()
+  let request : PublishRequest = {
+    request_header: header,
+    acknowledgements: [],
+  }
+  let wire = encode_publish_request(request)
+  assert_eq(wire[0], 0x01)
+  assert_eq(wire[1], 0x00)
+  assert_eq(wire[2], 0x3A)
+  assert_eq(wire[3], 0x03)
+  assert_eq(wire[wire.length() - 4], 0)
+  assert_eq(wire[wire.length() - 3], 0)
+  assert_eq(wire[wire.length() - 2], 0)
+  assert_eq(wire[wire.length() - 1], 0)
+}
+
+///|
+test "PublishRequest encodes acknowledgement entries in order" {
+  let header = RequestHeader::anonymous(0L, 42L, 1_000L).unwrap()
+  let request : PublishRequest = {
+    request_header: header,
+    acknowledgements: [
+      { subscription_id: 42L, sequence_number: 5L, },
+      { subscription_id: 42L, sequence_number: 6L, },
+    ],
+  }
+  let wire = encode_publish_request(request)
+  let base = encode_publish_request({
+    request_header: header,
+    acknowledgements: [],
+  })
+  assert_eq(wire.length(), base.length() + 16)
+  assert_true(
+    find_bytes(wire, [42, 0, 0, 0, 5, 0, 0, 0, 42, 0, 0, 0, 6, 0, 0, 0])
+    is Some(_),
+  )
+}
+
+///|
+test "PublishRequest encodes the timeout hint used to arm the deadline" {
+  let short_header = RequestHeader::anonymous(0L, 43L, 300L).unwrap()
+  let long_header = RequestHeader::anonymous(0L, 43L, 10_000L).unwrap()
+  let short_wire = encode_publish_request({
+    request_header: short_header,
+    acknowledgements: [],
+  })
+  let long_wire = encode_publish_request({
+    request_header: long_header,
+    acknowledgements: [],
+  })
+  assert_true(find_bytes(short_wire, [0x2C, 0x01, 0x00, 0x00]) is Some(_))
+  assert_true(find_bytes(long_wire, [0x10, 0x27, 0x00, 0x00]) is Some(_))
+}
+
+///|
+test "PublishResponse decodes an empty KeepAlive response" {
+  let response : PublishResponse = {
+    response_header: publish_header(44L),
+    subscription_id: 42L,
+    available_sequence_numbers: [],
+    more_notifications: false,
+    notifications: [],
+    notification: { sequence_number: 7L, items: [], diagnostics: [], },
+    results: [],
+    diagnostics: [],
+  }
+  let wire = encode_publish_response(response)
+  let (decoded, end) = decode_publish_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded.notification.sequence_number, 7L)
+  assert_eq(decoded.notification.items.length(), 0)
+  assert_eq(decoded.notifications.length(), 0)
+  assert_eq(decoded.results.length(), 0)
+  assert_eq(decoded.more_notifications, false)
+  assert_eq(decoded.matches_subscription(42L), Ok(decoded))
+}
+
+///|
+test "PublishResponse rejects a truncated PublishTime with exact error" {
+  let wire : Array[Int32] = []
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 829L).unwrap()),
+  )
+  wire.append(encode_response_header(publish_header(45L)))
+  push_sub_u32(wire, 42L)
+  push_sub_u32(wire, 0L)
+  push_sub_bool(wire, false)
+  push_sub_u32(wire, 7L)
+  assert_eq(
+    decode_publish_response(wire, 0),
+    Err("services: truncated PublishNotification PublishTime"),
+  )
+}
+
+///|
+test "PublishResponse rejects a truncated notification boolean" {
+  let wire : Array[Int32] = []
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 829L).unwrap()),
+  )
+  wire.append(encode_response_header(publish_header(46L)))
+  push_sub_u32(wire, 42L)
+  push_sub_u32(wire, 0L)
+  assert_eq(
+    decode_publish_response(wire, 0),
+    Err("services: truncated subscription Boolean"),
+  )
+}
+
+///|
+test "PublishResponse rejects a truncated NotificationData body" {
+  let wire : Array[Int32] = []
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 829L).unwrap()),
+  )
+  wire.append(encode_response_header(publish_header(47L)))
+  push_sub_u32(wire, 42L)
+  push_sub_u32(wire, 0L)
+  push_sub_bool(wire, false)
+  push_sub_u32(wire, 8L)
+  for _ in 0..<8 {
+    wire.push(0)
+  }
+  push_sub_u32(wire, 1L)
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 811L).unwrap()),
+  )
+  wire.push(0x01)
+  push_sub_u32(wire, 999L)
+  assert_eq(
+    decode_publish_response(wire, 0),
+    Err("services: truncated ExtensionObject body"),
+  )
+}
+
+///|
+test "PublishResponse rejects a missing ExtensionObject encoding byte" {
+  let wire : Array[Int32] = []
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 829L).unwrap()),
+  )
+  wire.append(encode_response_header(publish_header(48L)))
+  push_sub_u32(wire, 42L)
+  push_sub_u32(wire, 0L)
+  push_sub_bool(wire, false)
+  push_sub_u32(wire, 8L)
+  for _ in 0..<8 {
+    wire.push(0)
+  }
+  push_sub_u32(wire, 1L)
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 811L).unwrap()),
+  )
+  assert_eq(
+    decode_publish_response(wire, 0),
+    Err("services: truncated ExtensionObject encoding byte"),
+  )
+}
+
+///|
+test "PublishResponse rejects an oversized results array" {
+  let wire : Array[Int32] = []
+  wire.append(
+    @uabinary.encode_node_id(@uabinary.numeric_node_id(0, 829L).unwrap()),
+  )
+  wire.append(encode_response_header(publish_header(49L)))
+  push_sub_u32(wire, 42L)
+  push_sub_u32(wire, 0L)
+  push_sub_bool(wire, false)
+  push_sub_u32(wire, 9L)
+  for _ in 0..<8 {
+    wire.push(0)
+  }
+  push_sub_u32(wire, 0L)
+  push_sub_u32(wire, 0x8000_0000L)
+  assert_eq(
+    decode_publish_response(wire, 0),
+    Err("services: oversized Publish results array"),
+  )
+}

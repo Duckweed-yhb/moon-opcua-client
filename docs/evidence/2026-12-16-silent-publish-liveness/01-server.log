@@ -1,0 +1,2 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+silent-publish fixture: consumed PublishRequest handle=6, no response

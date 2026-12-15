@@ -65,3 +65,37 @@ test "constructor rejects invalid subscription and timeout" {
     Ok(_) => abort("expected negative timeout to be rejected")
   }
 }
+
+///|
+test "arm_publish rejects a negative timeout hint with exact error" {
+  let tracker = NotificationTracker::new(7L, 1_000L).unwrap()
+  assert_eq(
+    tracker.arm_publish(10L, -1L),
+    Err("clientcore: publish timeout hint cannot be negative"),
+  )
+  assert_true(!tracker.publish_timed_out(10_000L))
+}
+
+///|
+test "re-arming and clearing the publish deadline governs timeout" {
+  let tracker = NotificationTracker::new(7L, 1_000L).unwrap()
+  tracker.arm_publish(0L, 300L).unwrap()
+  assert_true(!tracker.publish_timed_out(299L))
+  assert_true(tracker.publish_timed_out(300L))
+  tracker.arm_publish(300L, 200L).unwrap()
+  assert_true(!tracker.publish_timed_out(450L))
+  assert_true(tracker.publish_timed_out(500L))
+  tracker.clear_publish_deadline()
+  assert_true(!tracker.publish_timed_out(999L))
+}
+
+///|
+test "negative sequence is rejected without moving the high-water mark" {
+  let tracker = NotificationTracker::new(7L, 1_000L).unwrap()
+  ignore(tracker.record(2L, 0L))
+  assert_eq(
+    tracker.record(-1L, 5L),
+    Err("clientcore: notification sequence number cannot be negative"),
+  )
+  assert_eq(tracker.last_sequence(), Some(2L))
+}

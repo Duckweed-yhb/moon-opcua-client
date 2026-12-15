@@ -396,6 +396,32 @@ async def main() -> None:
 
     _install_paging(server)
 
+    # Pure-silent Publish fixture: with OPCUA_SILENT_PUBLISH=1 every
+    # PublishRequest is consumed without a PublishResponse while the TCP
+    # connection stays open. examples/live_silent_publish uses it to exercise
+    # the client-side Publish deadline, KeepAlive idle window and the
+    # exhaustion/cancellation terminal states over a live socket.
+    if os.environ.get("OPCUA_SILENT_PUBLISH") == "1":
+        previous_process = UaProcessor._process_message
+
+        async def process_message_silent_publish(
+            self, typeid, requesthdr, seqhdr, body
+        ):
+            if typeid == ua.NodeId(
+                ua.ObjectIds.PublishRequest_Encoding_DefaultBinary
+            ):
+                print(
+                    "silent-publish fixture: consumed PublishRequest "
+                    f"handle={requesthdr.RequestHandle}, no response",
+                    flush=True,
+                )
+                return True
+            return await previous_process(
+                self, typeid, requesthdr, seqhdr, body
+            )
+
+        UaProcessor._process_message = process_message_silent_publish
+
     # Event source: a BaseEventType generator on the Server object. It emits on a
     # fixed cadence, so a client that subscribes to the Server object's
     # EventNotifier with an EventFilter receives a real EventNotificationList.

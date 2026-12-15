@@ -281,6 +281,13 @@ jobs:
         shell: bash
         run: python scripts/run_liveness_harness.py
 
+      # 纯静默 Publish：受控 asyncua 夹具（OPCUA_SILENT_PUBLISH=1）收到 Publish
+      # 后不应答并保持 TCP 打开；真实时钟上验证 Publish deadline、KeepAlive
+      # 耗尽终态与取消终态。复用 127.0.0.1:4840，串行执行。
+      - name: Pure-silent Publish deadline, exhaustion and cancel
+        shell: bash
+        run: python scripts/run_silent_publish_harness.py
+
       # 分桶队列与 FailBack：同一订阅下两个监控项，桶满只丢本桶最旧；以及真实 socket
       # 超时后 FailBack 报明确失败。复用 127.0.0.1:4840，串行执行。
       - name: Bucketed notification queue and FailBack after a real timeout

@@ -34,21 +34,21 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.9
+moon add Duckweed/moon-opcua-client@0.8.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.7.9` 已于 2026-12-15 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.7.9` 核对。`0.7.9` 只加单元测试与文档：把 `0.7.8` 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、通知序号陈旧/跳跃的追踪判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、`Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改成 `resident_receive_loop` 常驻接收循环整批喂入，并验证单批超限整批拒绝。`0.7.7` 把 BuiltInType 的最后两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、客户端读回 `null`（`examples/live_read_builtin_types` 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、客户端读回 `<Demo><v>7</v></Demo>`（新示例 `examples/live_read_xml_element`）；至此 0–25 全部 26 族都有逐族互操作证据，证据目录 `docs/evidence/2026-12-15-null-xmlelement/`，库源码与公开 API 与 `0.7.4` 相同。`0.7.6` 校准文档里的实测数字与复用边界（测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构里 NodeId 与 23–25 的本地实现说明）；`0.7.5` 修的是 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
+`0.8.0` 已于 2026-12-16 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.8.0` 核对。`0.8.0` 补齐 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的纯静默与耗尽/取消链路：新增 `examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，受控 asyncua 1.1.8 以 `OPCUA_SILENT_PUBLISH=1` 收到 Publish 后不应答并保持 TCP 打开，客户端在真实时钟上验证 Publish deadline、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（证据 `docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；并新增 `docs/ACCEPTANCE.md` 验收自查、`.mbti` 入仓说明与数字对账。`0.7.9` 已于 2026-12-15 发布到 Mooncakes。`0.7.9` 只加单元测试与文档：把 `0.7.8` 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、通知序号陈旧/跳跃的追踪判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、`Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改成 `resident_receive_loop` 常驻接收循环整批喂入，并验证单批超限整批拒绝。`0.7.7` 把 BuiltInType 的最后两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、客户端读回 `null`（`examples/live_read_builtin_types` 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、客户端读回 `<Demo><v>7</v></Demo>`（新示例 `examples/live_read_xml_element`）；至此 0–25 全部 26 族都有逐族互操作证据，证据目录 `docs/evidence/2026-12-15-null-xmlelement/`，库源码与公开 API 与 `0.7.4` 相同。`0.7.6` 校准文档里的实测数字与复用边界（测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构里 NodeId 与 23–25 的本地实现说明）；`0.7.5` 修的是 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
 
 **`0.6.1` 及更早的包不含事件监控、四类标量探针与状态变更通知**（自 `0.7.0` 起随版发布）；**`0.7.3` 之前的包不含 BuiltInType 21 族逐族读取与确认区间实测**；**`0.7.4` 之前的包把 BuiltInType 23–25 与递归嵌套 Variant 排除在范围外**。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.7.9`、`moon view Duckweed/moon-opcua-client@0.7.9`
-- 自动测试：Native 206 项；JavaScript、Wasm、Wasm-GC 各 202 项
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.8.0`、`moon view Duckweed/moon-opcua-client@0.8.0`
+- 自动测试：Native 226 项；JavaScript、Wasm、Wasm-GC 各 222 项（2026-12-16 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
-- CI：main 与 tag 上连续多次五作业全绿，例如 [run 49469377933](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49469377933)（对应提交 `294b775`，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
+- CI：main 与 tag 上连续多次五作业全绿，最新实测为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
 **从 `0.3.0` 升级需注意两处破坏性变更**：`ResponseHeader` 新增 `string_table : Array[String]`，`CreateSessionResponse` 新增 `anonymous_policy_id : String?`，直接构造这两个结构的代码需补上字段。更早的 `0.2.0`（2026-12-07）不含分块重组、断线重连、订阅生命周期与响应 `RequestHandle` 关联，使用旧版时应以对应版本文档和 API 为准。
 
@@ -80,6 +80,8 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 复现旧通道上超时的请求按 Requeue 策略入有序队列，断线重连、重建会话后由宿主
 分配新句柄与新请求头、用原始 body 重编码、重新武装 deadline，响应按归属标签
 命中并取回原本超时的那条结果。
+
+`moon run examples/live_silent_publish --target native` 配合 `scripts/run_silent_publish_harness.py` 在受控 asyncua 1.1.8 的 `OPCUA_SILENT_PUBLISH=1` 夹具上验证纯静默 Publish：TCP 链路保持打开但服务器收到 Publish 后不应答，客户端按真实时钟触发 Publish deadline、KeepAlive 空闲窗口到期、退避重试、重试预算耗尽与取消终态（证据 `docs/evidence/2026-12-16-silent-publish-liveness/`）。
 
 `moon run examples/live_crosscheck --target native` 对第二套独立实现栈 node-opcua
 2.191.0（`scripts/node-opcua/`，服务器默认 `opc.tcp://127.0.0.1:4841`）跑同一套
@@ -122,8 +124,8 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 206 项、JavaScript/Wasm/Wasm-GC 各 202 项测试；
-- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分与入站多块重组八条真实链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）。
+- Native 226 项、JavaScript/Wasm/Wasm-GC 各 222 项测试（2026-12-16 本机实测）；
+- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组、分桶队列/FailBack 与纯静默 Publish 等真实链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）。
 
 ### 已知边界（调用方违约的前置条件）
 
@@ -197,6 +199,7 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 - `examples/live_subscription/`：订阅、监控项、DataChange 通知与删除订阅闭环；
 - `examples/live_subscription_lifecycle/`：订阅创建、监控项、DataChange 与删除生命周期编排；
 - `examples/live_liveness/`：KeepAlive 空闲超时触发退避重连、重建订阅与监控项并确认恢复；
+- `examples/live_silent_publish/`：纯静默 Publish 的 Publish deadline、KeepAlive 空闲窗口、重试耗尽与取消终态（受控 asyncua 夹具 `OPCUA_SILENT_PUBLISH=1`）；
 - `examples/live_requeue/`：超时请求入重排队列，断线重连后分配新句柄、重编码、重新武装 deadline 并按标签归属回放；
 - `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针；
 - `examples/live_crosscheck/`：对 node-opcua 第二套独立实现服务器的 Browse/Read/Write/回读/关闭闭环；
@@ -242,13 +245,11 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 206/206；JavaScript、Wasm、Wasm-GC 各为 202/202（本机 2026-12-15 实测，失败 0）。GitHub
+Native 当前为 226/226；JavaScript、Wasm、Wasm-GC 各为 222/222（本机 2026-12-16 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
-重放、订阅生命周期、坏码拒绝、KeepAlive 存活，以及请求/响应双向多块分块共八条链路。
-**该 job 已在 GitHub runner 实跑通过**：2026-12-15 核实 run
-[49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644)
-五个作业全 success（对应提交 `63d6c76`，含 `live OPC.UA …` 与 `release metadata`）；
+重放、订阅生命周期、坏码拒绝、KeepAlive 存活、纯静默 Publish 耗尽/取消，以及请求/响应双向多块分块等链路。
+**该 job 已在 GitHub runner 实跑通过**：2026-12-15 取证 run `#85 @ a9de4ac` 五个作业全 success（含 `live OPC UA …` 与 `release metadata`）；
 更早的本机等价复跑记录保留在 `docs/evidence/2026-12-08-live-interop-local/` 作对照。
 
 socket 边界用例由本地桩服务端编排：
@@ -265,6 +266,7 @@ python scripts/run_socket_edge_harness.py
 ```bash
 python scripts/run_reconnect_harness.py
 python scripts/run_liveness_harness.py
+python scripts/run_silent_publish_harness.py
 python scripts/run_requeue_harness.py
 python scripts/run_read_write_badcode_harness.py
 ```
@@ -279,9 +281,9 @@ python scripts/run_read_write_badcode_harness.py
 BadSubscriptionIdInvalid 且坏码保留在结果数组；harness 只校验坏码严重位
 `0x80000000` 置位，不硬编码精确码值。
 
-这两个 harness 终止受控服务器时 TCP 链路断开，探测失败于传输/对端关闭错误；
+`run_liveness_harness.py` 终止受控服务器时 TCP 链路断开；
 “连接保持打开但服务器静默不响应 Publish”的纯静默场景由
-`SubscriptionLiveness` 与 `PendingPublishRegistry` 的受控时钟单测覆盖。
+`examples/live_silent_publish` + `scripts/run_silent_publish_harness.py` 在受控 asyncua 夹具 `OPCUA_SILENT_PUBLISH=1` 上覆盖：Publish deadline 到期、KeepAlive 空闲窗口、退避重试、重试预算耗尽与取消终态全部在真实时钟与真实 socket 上断言（`docs/evidence/2026-12-16-silent-publish-liveness/`）；`SubscriptionLiveness` / `PendingPublishRegistry` / `NotificationTracker` 的受控时钟单测继续覆盖边界与非法输入。
 
 运行不依赖 socket 的握手示例：
 
@@ -292,7 +294,11 @@ moon run examples/handshake --target native
 该示例以脚本模拟服务端，适合协议回归；真实网络互操作请运行前文的
 `examples/live_read`，它会建立匿名 Session、读取固定 Double 节点并主动关闭会话。
 
-发布与验收复现清单见 [DELIVERY.md](DELIVERY.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+验收与材料自查见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)，发布与验收复现清单见 [DELIVERY.md](DELIVERY.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 为什么这些 `.mbti` 文件进仓
+
+仓库保留 6 个 `pkg.generated.mbti` 生成接口文件：`clientcore/pkg.generated.mbti`、`securechannel/pkg.generated.mbti`、`services/pkg.generated.mbti`、`uabinary/pkg.generated.mbti`、`uatcp/pkg.generated.mbti`、`examples/handshake/pkg.generated.mbti`。它们由 `moon check` / `moon info` 生成（文件头 `// Generated using moon info, DON'T EDIT IT` 本身不带 moonc 版本串；本轮生成工具链为 `moon 0.1.20261126 (ccd306a 2026-11-26)`），作为跨包 API 契约固定下来，评审与调用方可直接看出改动是否改变公开签名；如果删掉不入库，每次 `moon check` 都会重新生成，评审 diff 会被生成文件噪音淹没，也容易漏看意外的公开 API 变更。修改公开 API 时请改源文件后让 `moon check` 重新生成，不要手工编辑这些文件。
 
 ## 许可证
 

@@ -1,10 +1,11 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.7.9`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.8.0`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.8.0` 关闭 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的余下证据：新增受控 asyncua 1.1.8 的 `OPCUA_SILENT_PUBLISH=1` 夹具（服务器收到 Publish 后不应答并保持 TCP 打开）、`examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，在真实时钟与真实 socket 上验证 Publish deadline、KeepAlive 空闲窗口到期、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（`docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；新增 `docs/ACCEPTANCE.md` 验收自查、§9 `.mbti` 工程约定记录与数字对账（2026-12-15 取证 154 提交、run `#85 @ a9de4ac`）；库源码与公开 API 与 `0.7.4` 相同。
 `0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`——新增
 `securechannel/sequence_test.mbt`（入站严格序六种情形）、`clientcore/notification_tracker_test.mbt`
 （Accepted / Duplicate / Stale / SkippedAhead 四态）、`clientcore/notification_queue_test.mbt`
@@ -137,8 +138,8 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 |---|---|---|---|---|---|
 | 退避重连策略：最大次数、指数退避、上限因子、可取消 | Supported | `clientcore/reconnect.mbt` | 策略参数校验、退避增长与封顶、成功重置预算、耗尽、二次超时计入、取消终态 | `run_reconnect_harness.py`：受控服务器被杀掉再拉起后重连重建、稳态读 23.5 | 耗尽/取消路径仅纯时钟单测，无真实链路证据 |
 | 通知序列号追踪：去重、陈旧、跳跃区间 | Partial | `clientcore/notification_tracker.mbt` | 严格序与缺口、重复去重、陈旧判定、首条接受推进 | UA-TCP 桩（真实 PublishResponse 帧）：序号 5 接受、5 重复、4 判 `Stale(5)` 且水位不动、8 报 `SkippedAhead(2)`、9 恢复接受（`docs/evidence/2026-12-15-notification-sequence/`） | 三套参考实现造不出陈旧/跳跃的通知序号（asyncua 的 `results` 为空且不重传），证据来自桩；桩只到 `ChannelOpen`，不是互操作对端 |
-| Publish deadline 与 KeepAlive 空闲窗口 | Partial | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知；已串入 `live-interop` CI job 并**在 GitHub ubuntu runner 实跑通过**（run `48332788552` @ `d33f941`，step「KeepAlive timeout reconnect and subscription rebuild」success）；2026-12-08 本机等价复跑 PASS（12290 ms，日志 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 | 耗尽/取消路径真实链路、纯静默（链路打开但不应答 Publish）场景仍缺，二者仅受控时钟单测 |
-| KeepAlive 超时联动重连规划 | Partial | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算 | 同上本地 harness 与 CI 串接；runner 实跑见 run `48332788552`；2026-12-08 本机串行复跑链路见 `06-liveness.log` | 耗尽/取消路径真实链路与纯静默场景仍缺，二者仅受控时钟单测 |
+| Publish deadline 与 KeepAlive 空闲窗口 | Supported | `clientcore/notification_tracker.mbt`、`clientcore/liveness.mbt` | deadline 到期判定、空闲窗口内健康、超时后调度重试；`clientcore/liveness_wbtest.mbt` 新增纯静默空闲窗口边界、空 KeepAlive 刷新、通知刷新、耗尽终态、取消终态、恢复刷新、退避封顶、连续通知用例；`clientcore/notification_tracker_wbtest.mbt` 新增 Publish deadline 负数 timeout hint 精确错误、重新 arm/clear 与负序号拒绝；`services/subscription_wbtest.mbt` 新增 Publish 请求编码与 KeepAlive 响应/截断/超限精确错误用例 | `run_liveness_harness.py` 复现空闲超时→重建订阅→恢复通知（runner 实测 run `#85 @ a9de4ac`，2026-12-15 取证；2026-12-08 本机等价复跑保留为历史）；纯静默：`examples/live_silent_publish` + `scripts/run_silent_publish_harness.py` 在受控 asyncua 1.1.8 的 `OPCUA_SILENT_PUBLISH=1` 夹具上让 TCP 保持打开而服务器消耗 Publish 不应答，真实时钟断言 socket 接收超时→Publish deadline 到期→KeepAlive 空闲窗口→`ReconnectScheduled(100/200)`→`ReconnectExhausted(clientcore: keepalive idle timeout)`→`ReconnectCancelled(...)` 终态（`docs/evidence/2026-12-16-silent-publish-liveness/`，客户端/服务端/harness 三份日志） | 静默与耗尽/取消由受控夹具的故障注入开关触发（asyncua 常规行为不会静默 Publish），证明的是客户端侧真实时钟/真实 socket 路径；不声称服务器侧 Publish 语义互操作 |
+| KeepAlive 超时联动重连规划 | Supported | `clientcore/liveness.mbt`、`clientcore/reconnect.mbt` | 健康/调度重试/耗尽/取消四态、恢复重置预算；`clientcore/liveness_wbtest.mbt` 新增耗尽终态、取消终态、恢复重置与退避封顶等白盒用例 | 同上本地 harness 与 CI 串接；runner 实测 run `#85 @ a9de4ac`（2026-12-15 取证）；2026-12-08 本机串行复跑链路见 `06-liveness.log` 保留为历史；纯静默下耗尽/取消终态见 `docs/evidence/2026-12-16-silent-publish-liveness/` | 同上一行；受控夹具只注入 Publish 不应答 |
 | Publish 超时处置：Requeue 有序保留原始 body 与归属标签 | Supported | `clientcore/notification_queue.mbt`（注册表部分） | 负/重复/未知句柄拒绝、按序回放、标签归属命中、回放保序 | `run_requeue_harness.py`：旧句柄→新句柄、标签命中、deadline 重新武装、回放值 23.5 | — |
 | FailBack 丢弃与队列溢出转 FailBack | Partial | `clientcore/notification_queue.mbt` | FailBack 计数、队列超上限拒绝、溢出转 FailBack | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：Publish 已发出后 socket 接收超时 150 ms，`on_timeout` 在 `FailBack` 策略下返回 `FailedBack`，`failed_back_count()==1`，迟到的 keep-alive 响应被消费后通道继续可用（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`） | 队列超上限转 FailBack 仍仅单测；本轮真实链路覆盖的是超时后 FailBack |
 | 通知分桶队列（按监控项分桶、桶满丢最旧、单批超限整批拒绝） | Supported | `clientcore/notification_queue.mbt` | 单桶丢最旧不挤占他桶、整批拒绝、跨桶保序入队 | `examples/live_subscription` + `scripts/run_subscription_bucket_harness.py`：同一订阅两个监控项（handle 1/2），桶长 2 不 drain，实测 `dropped_oldest=1` 且另一桶条目仍在（`docs/evidence/2026-12-12-bucket-failback/01-live_subscription.log`）；通知队列改由 `resident_receive_loop` 从真实 Publish 批次整批喂入（3 次 Publish、`max_batch=2`），新增 handle 3 后 `max_notifications_per_publish=1` 的批次整批拒绝且 `pending_count` 未变（`docs/evidence/2026-12-15-bucket-resident-loop/01-live_subscription.log`）；已串入 CI `live-interop` | 分桶查找为线性（见第 7 节）；循环由示例宿主进程驱动，不是独立接收任务 |
@@ -255,6 +256,7 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 - 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
 - 为 JavaScript / Wasm / Wasm-GC 提供 socket I/O；这三个后端只验证纯协议核心。
 - **UA-TCP 桩证据的边界**：桩不是互操作对端，依赖桩的 §4.2 `A` 中止块、§4.3 入站严格序、§4.6 通知序号三行永久记 Partial，不再作为待补项。
+- **生成接口文件（`pkg.generated.mbti`）的处理**：仓库保留 6 个由 `moon check` / `moon info` 生成的 `pkg.generated.mbti`（`clientcore`、`securechannel`、`services`、`uabinary`、`uatcp`、`examples/handshake`），作为跨包 API 契约固定下来；文件头 `// Generated using moon info, DON'T EDIT IT` 本身不带 moonc 版本串，本轮生成工具链为 `moon 0.1.20261126 (ccd306a 2026-11-26)`。删掉不入库会让每次 `moon check` 重新生成、放大评审 diff 并掩盖意外的公开 API 变更；改动公开 API 请改源文件后重新生成，不手工编辑。这是工程约定记录，不改变上面的永久非目标。
 
 ## 附：互操作证据与环境探测
 
@@ -269,7 +271,8 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | 掉线重连与会话重建 | `scripts/run_reconnect_harness.py` + `examples/live_reconnect` | 服务器被杀掉再拉起，退避重连重建通道/会话，稳态读 23.5 |
 | 超时请求入队与重放归属 | `scripts/run_requeue_harness.py` + `examples/live_requeue` | 旧句柄→新句柄、归属标签命中、deadline 重新武装、回放值 23.5 |
 | 订阅创建 / 监控项 / DataChange / 删除生命周期 | `scripts/run_subscription_lifecycle_harness.py` + `examples/live_subscription_lifecycle` | 订阅 id、监控项 id、DataChange 23.5、删除 Good、删除后 2000 ms 预算内零通知 |
-| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知；harness 已串入 `live-interop` CI job 并在 GitHub ubuntu runner 实跑通过（run `48332788552`）；2026-12-08 本机等价复跑 PASS（12290 ms，原始输出见 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 |
+| KeepAlive 空闲超时→重建订阅→恢复通知 | `scripts/run_liveness_harness.py` + `examples/live_liveness` | 空闲窗口到期触发重连，重建订阅与监控项后收到恢复通知；harness 已串入 `live-interop` CI job 并在 GitHub ubuntu runner 实跑通过（2026-12-15 取证最新 run `#85 @ a9de4ac`；更早 run `48332788552` 为历史）；2026-12-08 本机等价复跑 PASS（12290 ms，原始输出见 `docs/evidence/2026-12-08-live-interop-local/06-liveness.log`）保留为历史 |
+| 纯静默 Publish 与 KeepAlive 耗尽/取消 | `scripts/run_silent_publish_harness.py` + `examples/live_silent_publish` | 受控 asyncua 1.1.8 `OPCUA_SILENT_PUBLISH=1` 收到 Publish 后不应答并保持 TCP 打开；真实时钟断言 socket 接收超时→Publish deadline 到期→KeepAlive 空闲窗口→退避重试→耗尽终态与取消终态（`docs/evidence/2026-12-16-silent-publish-liveness/`） |
 | 传输层边界 | `scripts/run_socket_edge_harness.py` + `examples/live_socket_edge` | 连接 deadline 超时、握手期对端关闭、半帧截断（本地桩，不协商安全策略、不回复 OPN） |
 | 第二实现 node-opcua 交叉验证 | `examples/live_crosscheck` + `scripts/node-opcua/run_node_opcua_server.mjs`（npm `node-opcua@2.191.0`） | Browse `Objects/Demo/Temperature`、Good、基线读取、Write 25.75、回读 25.75、CloseSession；客户端输出 `Cross-check PASS` |
 | 真实链路坏 StatusCode | `examples/live_badcode` + `scripts/run_read_write_badcode_harness.py` | 读不存在节点 `ns=2;s=Does.Not.Exist` → BadNodeIdUnknown `0x80340000`，之后会话复用仍 Good；写只读变量 `Demo.Pressure` → BadUserAccessDenied `0x801F0000`，逐节点结果保序；删未知 subscription id 999999 → BadSubscriptionIdInvalid `0x80280000`，坏码保留在结果数组 |
@@ -277,16 +280,18 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | 多块 SecureConversation 重组（响应方向） | `examples/live_inbound_chunk` + `scripts/run_inbound_chunking_harness.py` | HEL 本端声明的 `ReceiveBufferSize` 是对端出站块上限的来源（服务端据此拆响应）；Read `ns=2;s=Demo.LargeText` 2500 字节 String，双缓冲档对照：300 拆 10 块（9 `C` + 1 `F`），帧字节 300×9 + 102，序号 6–15；1024 拆 3 块（2 `C` + 1 `F`），帧字节 1024/1024/586，序号 4–6；客户端按序聚合、校验 RequestId 一致与序号连续，两档重组解码值均逐字节一致。本端出站协商阈值实测 65511 服务字节。2026-12-08 本机 PASS，日志 `docs/evidence/2026-12-08-chunking-local/02-live_inbound_chunk.log`。`A` 中止块：asyncua 与 node-opcua 2.191.0 两个主流独立实现本机探测均不主动发送，接收侧解析/清空能力仅单测覆盖，真实 A 块链路触发源仍缺；探测记录见 `docs/evidence/2026-12-08-chunking-local/03-nodeopcua-abort-probe.log` |
 
 CI：`protocol-matrix` 在 Ubuntu 与 Windows 跑格式、零警告检查、构建与四后端测试；
-`live-interop` 在 Ubuntu 串行跑 `live_read`、重连、重放、订阅生命周期、坏码、KeepAlive 存活六条链路，
-另加发送侧拆分与入站重组两条多块分块链路（复用 `127.0.0.1:4840`，串行执行避开端口冲突）。
-**该 job 已在 GitHub runner 实跑通过**：2026-12-09 核实 run `48332788552` @ `d33f941` 的
-`live OPC UA …` job 全部 17 个 step success，八条链路 step 逐条 success；此前
-run `48314408182` @ `15c9860`、run `48312027320` @ `bd109cf` 同样 success。
+`live-interop` 在 Ubuntu 串行跑 `live_read`、BuiltInType 逐族、重连、重放、订阅生命周期、坏码、
+KeepAlive 存活、纯静默 Publish 耗尽/取消、分桶队列/FailBack、出站拆分与入站重组多块分块以及
+UA-TCP 桩负向场景（复用 `127.0.0.1:4840`，串行执行避开端口冲突）。
+**该 job 已在 GitHub runner 实跑通过**：2026-12-15 取证 run `#85 @ a9de4ac` 五个作业全 success；
+2026-12-09 核实 run `48332788552` @ `d33f941` 的 `live OPC UA …` job 全部 17 个 step success，
+八条链路 step 逐条 success；更早 run `48314408182` @ `15c9860`、run `48312027320` @ `bd109cf` 同样 success（历史记录）。
 
-### GitHub runner 实跑记录（2026-12-09 核实）
+### GitHub runner 实跑记录（2026-12-15 更新；历史行保留）
 
 | run | 提交 | live-interop job | 说明 |
 |---|---|---|---|
+| `#85` | `a9de4ac`（`v0.7.9` 发布提交） | success（五作业全绿） | 2026-12-15 取证：`protocol matrix`（ubuntu/windows）、`release metadata`、`live OPC UA …`、`open62541 third-implementation cross-check` 均 success；0.8.0 发布提交后的新 run 待发布流程核实 |
 | `48775457973` | `74101e2`（`v0.5.0` 标签提交） | success（17/17 step） | 与上一行同一工作流，含 `release metadata` 作业，即 `scripts/check-release.ps1` 在该提交上实跑通过 |
 | `48774662326` | `47cb104`（0.5.0 功能提交） | success（17/17 step） | 五个作业均 success：`protocol matrix`（ubuntu/windows）、`release metadata`、`open62541 third-implementation cross-check`、`live OPC UA …`；2026-12-11 经 GitHub API 核实 conclusion=success |
 | `48332788552` | `d33f941` | success（17/17 step） | 八条链路 step 逐条 success：live_read、重连、重放、订阅生命周期、坏码、出站多块拆分、入站多块重组、KeepAlive 存活 |
@@ -299,8 +304,9 @@ run `48314408182` @ `15c9860`、run `48312027320` @ `bd109cf` 同样 success。
 `docs/evidence/2026-12-08-live-interop-local/`：`live_read` 1371 ms、重连 12896 ms、
 重放 11673 ms、订阅生命周期 5820 ms、坏码 4146 ms、KeepAlive 存活 12290 ms，合计约
 48196 ms，六条均 PASS。该记录是**本机等价复跑**，现已被上表的 runner 实跑覆盖，保留作对照。
-重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答
-Publish）空闲调度仍仅由受控时钟单测覆盖，未在真实链路上复现。
+重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答 Publish）已由 2026-12-16 的
+`examples/live_silent_publish` + `scripts/run_silent_publish_harness.py` 在受控 asyncua 夹具上以真实时钟复现
+（`docs/evidence/2026-12-16-silent-publish-liveness/`）。
 
 ### 第二实现状态
 

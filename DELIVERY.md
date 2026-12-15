@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.9
+moon add Duckweed/moon-opcua-client@0.8.0
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -31,6 +31,8 @@ moon run examples/live_subscription --target native
 python scripts/run_reconnect_harness.py
 # KeepAlive 空闲超时→重连重建订阅编排（自动起停受控服务器）：
 python scripts/run_liveness_harness.py
+# 纯静默 Publish 的 Publish deadline、KeepAlive 耗尽与取消编排（自动起停受控服务器）：
+python scripts/run_silent_publish_harness.py
 # 超时请求入队→重连后重放归属编排（自动起停受控服务器）：
 python scripts/run_requeue_harness.py
 # 订阅创建/监控项/DataChange/删除生命周期编排（自动起停受控服务器）：
@@ -45,13 +47,17 @@ cd scripts/node-opcua && npm install node-opcua@2.191.0 --no-audit --no-fund && 
 moon run examples/live_crosscheck --target native 127.0.0.1 4841
 ```
 
-Native 当前为 183/183，其余三个后端各为 179/179（2026-12-11 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
+Native 当前为 226/226，其余三个后端各为 222/222（2026-12-16 本机四后端复跑，失败 0）。`live_read` 已使用 asyncua 1.1.8
 受控服务器验证真实 TCP、SecureChannel、Session、分页 Browse/BrowseNext、
 节点读取、回写与再次读取校验、主动关闭；`live_subscription` 验证订阅创建、
 监控项、Publish DataChange 通知解码与删除订阅闭环；`run_reconnect_harness.py`
 验证服务器被杀掉再拉起后的退避重连与会话重建；`run_liveness_harness.py`
 验证 KeepAlive 空闲超时后按退避重连、重建通道/会话/订阅/监控项并收到恢复后的
-DataChange；`run_requeue_harness.py` 验证在途探测在断开链路上失败并入重排队列，
+DataChange；`run_silent_publish_harness.py` 用受控 asyncua 1.1.8 的
+`OPCUA_SILENT_PUBLISH=1` 夹具让服务器消耗 Publish 不应答并保持 TCP 打开，
+在真实时钟上验证 Publish deadline、KeepAlive 空闲窗口、退避重试、重试预算耗尽与取消终态
+（`docs/evidence/2026-12-16-silent-publish-liveness/`）；`run_requeue_harness.py`
+验证在途探测在断开链路上失败并入重排队列，
 重连重建后分配新句柄与请求头、用原始 body 重编码、重新武装 deadline，响应按
 归属标签命中并取回原本超时的读取结果；`run_read_write_badcode_harness.py`
 验证三类真实坏码（BadNodeIdUnknown 0x80340000、BadUserAccessDenied 0x801F0000、
@@ -74,7 +80,7 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.9`（即最新发布版），已于 2026-12-15 发布到 Mooncakes。`0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202；库源码与公开 API 与 `0.7.4` 相同。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放、通知序号陈旧/跳跃、`C` 后接 `A` 中止块与 `Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改由 `resident_receive_loop` 常驻接收循环整批喂入并验证单批超限整批拒绝（证据目录 `docs/evidence/2026-12-15-*`）；库源码与公开 API 与 `0.7.4` 相同。`0.7.7` 把 BuiltInType 的最后
+仓库当前版本为 `0.8.0`（即最新发布版），已于 2026-12-16 发布到 Mooncakes。`0.8.0` 补齐 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的纯静默与耗尽/取消链路：新增 `examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，受控 asyncua 1.1.8 以 `OPCUA_SILENT_PUBLISH=1` 收到 Publish 后不应答并保持 TCP 打开，客户端在真实时钟上验证 Publish deadline、退避、耗尽与取消终态（`docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；新增 `docs/ACCEPTANCE.md`、`.mbti` 入仓说明与数字对账；库源码与公开 API 与 `0.7.4` 相同。`0.7.9` 已于 2026-12-15 发布到 Mooncakes。`0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202；库源码与公开 API 与 `0.7.4` 相同。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放、通知序号陈旧/跳跃、`C` 后接 `A` 中止块与 `Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改由 `resident_receive_loop` 常驻接收循环整批喂入并验证单批超限整批拒绝（证据目录 `docs/evidence/2026-12-15-*`）；库源码与公开 API 与 `0.7.4` 相同。`0.7.7` 把 BuiltInType 的最后
 两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、读回 `null`（`examples/live_read_builtin_types`
 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、读回 `<Demo><v>7</v></Demo>`
 （新增 `examples/live_read_xml_element`，证据 `docs/evidence/2026-12-15-null-xmlelement/`）；库源码与公开 API
@@ -88,7 +94,7 @@ BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的�
 `docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`）。`0.7.3` 在 `0.7.0` 的能力上新增
 BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
 撞上分页上限 8 的夹具问题（节点挪到独立对象 `DemoBuiltin`，NodeId 未改）。上面的安装命令对应该版本，
-可用 `moon view Duckweed/moon-opcua-client@0.7.9` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
+可用 `moon view Duckweed/moon-opcua-client@0.8.0` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
 （EventFilter 编码与真实事件通知链路）、四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；
 `0.6.1` 及更早的包不含这三项。
 
@@ -99,7 +105,8 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   响应校验；连接阶段超时、退避重连与会话重建；Subscription 创建/监控项/
   DataChange 通知/删除最小闭环；通知序列号去重/陈旧/跳跃判定、Publish deadline
   与 KeepAlive 空闲追踪；KeepAlive 超时联动重连规划（超时记失败、退避重试、
-  预算耗尽/取消终态、恢复重置）；通知队列按监控项分桶与溢出策略；Publish 超时
+  预算耗尽/取消终态、恢复重置；纯静默与耗尽/取消已在受控 asyncua 夹具的真实时钟上复现，
+  `docs/evidence/2026-12-16-silent-publish-liveness/`）；通知队列按监控项分桶与溢出策略；Publish 超时
   处置策略（Requeue 按序保留待重发条目并带归属标签，重连后由宿主回放；
   FailBack 返回明确失败；队列超上限转为 FailBack 并报容量错误）；宿主侧重放
   闭环已接到真实重连路径：取出条目后分配新 RequestHandle、重建请求头、用旧
@@ -124,7 +131,9 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   响应诊断数组、分桶队列与 FailBack 已于 0.6.0 补齐真实链路，Event 与 StatusChange 通知已于 0.7.0
   补齐真实链路，确认回执的确认区间已于 2026-12-14 在 node-opcua 2.191.0 上补齐，入站序号乱序/重放、
   通知序号陈旧/跳跃、`A` 中止块与 `Bad_SequenceNumberInvalid` 丢弃分支已于 2026-12-15 由可编程 UA-TCP 桩补齐，
-  分桶队列已改由常驻接收循环喂入并覆盖单批超限整批拒绝（`docs/evidence/2026-12-15-*`）。
+  分桶队列已改由常驻接收循环喂入并覆盖单批超限整批拒绝（`docs/evidence/2026-12-15-*`）；
+  `0.8.0` 再由受控 asyncua 夹具补齐纯静默 Publish 与 KeepAlive 耗尽/取消链路
+  （`docs/evidence/2026-12-16-silent-publish-liveness/`）。
 - 永久非目标（Out of scope，见第 9 节，本项目永久不做、不列为后续里程碑）：**加密/签名通道、
   证书链校验、用户名口令与 X.509 身份令牌**；端点发现 GetEndpoints/FindServers；
   HistoryRead、MethodCall、TranslateBrowsePaths 等未列入终点的服务；
@@ -134,9 +143,10 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   验证：请求方向 400 字节 String 拆 20 块（19 `C` + 1 `F`）回读逐字节一致，响应方向 Read 2500 字节
   String，300 缓冲拆 10 块、1024 缓冲拆 3 块，重组值逐字节一致（见 `docs/evidence/2026-12-08-chunking-local/`）；
   出站分块阈值已绑定通道协商缓冲（默认取协商缓冲，0/缺失回落默认帧 65535，显式覆盖入口保留）；重组序号回绕与发送侧规则对齐（0xFFFFFFFF→1）；`A` 中止块由 UA-TCP 桩在真实帧上验证（先 `C` 后 `A`，40 字节部分缓冲在 `Aborted` 时归零且通道仍可用，`docs/evidence/2026-12-15-abort-chunk/`），asyncua 1.1.8 与 node-opcua 2.191.0 本机探测均不主动发送；
-  `live-interop` job 已在 CI 配置中串入坏码、存活与多块拆分链路，
-  并**已在 GitHub ubuntu runner 实跑通过**（2026-12-09 核实 run `48332788552` @ `d33f941`，
-  17 个 step 全 success，八条链路逐条 success；此前 run `48314408182`、`48312027320` 同样通过）；
+  `live-interop` job 已在 CI 配置中串入坏码、存活、纯静默 Publish 与多块拆分链路，
+  并**已在 GitHub ubuntu runner 实跑通过**（2026-12-15 取证最新 run `#85 @ a9de4ac` 五个作业全 success；
+  2026-12-09 核实 run `48332788552` @ `d33f941` 的 17 个 step 全 success，八条链路逐条 success，
+  更早 run `48314408182`、`48312027320` 同样通过，均为历史记录）；
   2026-12-08 本机等价复跑六条链路均 PASS，原始输出与耗时见
   `docs/evidence/2026-12-08-live-interop-local/`，保留为历史对照；open62541 第三套实现交叉验证
   **已在公开 CI 从源码构建并跑通**（run `48308550400` @ `e4fe801`），开发机无 C 工具链故本机未构建，

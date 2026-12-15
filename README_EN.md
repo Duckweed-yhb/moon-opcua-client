@@ -51,10 +51,12 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.9
+moon add Duckweed/moon-opcua-client@0.8.0
 ```
 
-`0.7.9` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.9`.
+`0.8.0` was published to Mooncakes on 2026-12-16; verify it with `moon view Duckweed/moon-opcua-client@0.8.0`.
+`0.8.0` closes the remaining pure-silent and exhaustion/cancellation evidence for §4.6 `Publish deadline and KeepAlive idle window` / `KeepAlive timeout driving the reconnect supervisor`: new `examples/live_silent_publish` plus `scripts/run_silent_publish_harness.py` drive the controlled asyncua 1.1.8 fixture with `OPCUA_SILENT_PUBLISH=1`, which consumes every PublishRequest without a response while keeping the TCP link open; on the real clock the client asserts the armed Publish deadline, KeepAlive idle-window expiry, `ReconnectScheduled` backoff retries, `ReconnectExhausted` and `ReconnectCancelled` terminal states (evidence `docs/evidence/2026-12-16-silent-publish-liveness/`). It adds 20 white-box tests (including Publish codec and exact-error invalid-input assertions), moving the four-backend counts from native 206 / others 202 to native 226 / others 222, plus `docs/ACCEPTANCE.md`, the `.mbti` rationale, and number reconciliation.
+`0.7.9` was published to Mooncakes on 2026-12-15.
 `0.7.9` only adds unit tests and documentation: the behaviours verified in 0.7.8 by the UA-TCP stub and
 the resident receive loop are now guarded by `moon test` (`securechannel/sequence_test.mbt`,
 `clientcore/notification_tracker_test.mbt`, `clientcore/notification_queue_test.mbt`,
@@ -99,10 +101,10 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.9` and `moon view Duckweed/moon-opcua-client@0.7.9`
-- Automated tests: 206 Native; 202 each on JavaScript, Wasm, and Wasm-GC
+- Package: `moon add Duckweed/moon-opcua-client@0.8.0` and `moon view Duckweed/moon-opcua-client@0.8.0`
+- Automated tests: 226 Native; 222 each on JavaScript, Wasm, and Wasm-GC (measured locally on 2026-12-16, zero failures)
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
-- CI: repeated green five-job runs on main and tags, for example [run 49469377933](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49469377933) for commit `294b775` (five jobs including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
+- CI: repeated green five-job runs on main and tags; the latest verified run is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful (including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
 **Two breaking changes when upgrading from `0.3.0`**: `ResponseHeader` gains
 `string_table : Array[String]` and `CreateSessionResponse` gains
@@ -144,6 +146,13 @@ old channel being moved into the ordered requeue queue, then after reconnect
 and Session rebuild the host assigns a fresh handle and request header,
 re-encodes the retained body, re-arms the deadline, and attributes the
 response back through the ownership tag to the original timed-out request.
+`moon run examples/live_silent_publish --target native`, driven by
+`scripts/run_silent_publish_harness.py`, exercises the pure-silent Publish case
+against the controlled asyncua 1.1.8 fixture `OPCUA_SILENT_PUBLISH=1`: the TCP
+link stays open while the server consumes Publish without answering, and the
+client asserts the armed Publish deadline, KeepAlive idle-window expiry,
+backoff retries, retry-budget exhaustion and cancel terminal states on the real
+clock (evidence `docs/evidence/2026-12-16-silent-publish-liveness/`).
 
 `moon run examples/live_crosscheck --target native` runs the same
 Browse → Read → Write → Read-back → CloseSession closed loop against a second,
@@ -172,7 +181,7 @@ bad code preserved in the result array.
 - CreateSubscription (TypeId 787/790), CreateMonitoredItems (751/754), all three Publish notification bodies — DataChange (811), EventNotificationList (916), StatusChangeNotification (820) — and DeleteSubscriptions (847/850) codecs; `PublishResponse::matches_subscription` verifies the subscription id, monitored-item results pair with the request, bad StatusCodes are preserved verbatim, and an unknown NotificationData type is rejected explicitly;
 - notification sequence tracker: duplicate numbers are dropped, lower-than-delivered numbers are stale, ahead-of-sequence jumps report the missed gap; Publish deadline and KeepAlive idle-window checks; a UA-TCP stub checks 5→accepted, 5→duplicate, 4→`Stale(5)` (high-water mark unchanged), 8→`SkippedAhead(2)`, 9→accepted on real PublishResponse frames (`docs/evidence/2026-12-15-notification-sequence/`);
 - acknowledgement ledger: `AcknowledgementLedger` keeps unconfirmed sequence numbers, carries them on the next Publish, resends them after a reconnect, and never hands a server-confirmed number to the caller again; when a server returns no per-acknowledgement result the entry stays pending instead of being reported as confirmed;
-- KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests;
+- KeepAlive timeout drives the reconnect supervisor: an idle gap records one failure and schedules a backoff retry; another expiry while waiting counts against the retry budget, exhaustion and cancellation are terminal, and a recovered link resets the budget and admits requests; the pure-silent, exhaustion and cancellation paths run on the real clock in `examples/live_silent_publish` + `scripts/run_silent_publish_harness.py` (`docs/evidence/2026-12-16-silent-publish-liveness/`);
 - bounded notification queue bucketed per monitored item: a full bucket discards only its own oldest item (matching `discardOldest=true`) and does not evict other buckets; a Publish batch above the per-Publish cap is rejected whole instead of silently dropping cross-item events;
 - Publish timeout disposition policy: `Requeue` moves the pending request with its original body and ownership tag into an ordered bounded requeue queue that the host replays in order after reconnect; `FailBack` drops it and returns an explicit failure to the caller. The registry rejects negative, duplicate, and unknown request handles; when the requeue queue is full the entry falls back and returns a capacity error. The core preserves order, body, and ownership tag only; new handle allocation, request-header rebuild, re-encoding, and deadline re-arming belong to the host; the `live_requeue` example wires that host-side replay onto the real reconnect path: after draining the queue it assigns a fresh RequestHandle, rebuilds the header, re-encodes the old body, re-arms the deadline, and attributes the response through `entry_tag` on the new handle;
 - The Session lifecycle records the expected `RequestHandle` for CreateSession, ActivateSession, and CloseSession, and fails explicitly on a mismatched or late response. The legacy `begin_create()` remains compatible; strict correlation uses `begin_create_with_handle(handle)`;
@@ -180,8 +189,8 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 206 Native tests and 202 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-15, zero failures);
-- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: run [49459529644](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49459529644) (commit `63d6c76`, verified 2026-12-15) reports all five jobs successful, including `live OPC.U.A. …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
+- 226 Native tests and 222 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-16, zero failures);
+- Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, pure-silent Publish deadline/exhaustion/cancel, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: the latest verified run is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful, including `live OPC UA …` and `release metadata`; earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
 
 ### Known boundary (caller precondition violation)
 
@@ -262,6 +271,7 @@ once; the reconnect planner records it as one failure and retries.
 - `examples/handshake/`: scripted socket-free handshake timeline;
 - `examples/live_handshake/`: live HEL/ACK/OPN diagnostics;
 - `examples/live_liveness/`: KeepAlive idle timeout triggering backoff reconnect, subscription and monitored-item rebuild, and resumed delivery;
+- `examples/live_silent_publish/`: pure-silent Publish deadline, KeepAlive idle-window exhaustion and cancel terminal states against the controlled asyncua fixture `OPCUA_SILENT_PUBLISH=1`;
 - `examples/live_requeue/`: timed-out request queued for replay; after reconnect a fresh handle/header are assigned, the body is re-encoded, the deadline re-armed, and the response attributed by tag;
 - `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe;
 - `examples/live_crosscheck/`: Browse/Read/Write/read-back/close closed loop against the node-opcua second independent implementation server;
@@ -284,11 +294,15 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 206/206; JS, Wasm and Wasm-GC each run 202/202.
+Native currently runs 226/226; JS, Wasm and Wasm-GC each run 222/222 (measured locally on 2026-12-16, zero failures).
 
-See [DELIVERY.md](DELIVERY.md) for reproduction steps and
+See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the acceptance and submission-material self-check, [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
 boundaries.
+
+## Why the generated `.mbti` files are committed
+
+Six `pkg.generated.mbti` files are kept in the repository: `clientcore/pkg.generated.mbti`, `securechannel/pkg.generated.mbti`, `services/pkg.generated.mbti`, `uabinary/pkg.generated.mbti`, `uatcp/pkg.generated.mbti`, and `examples/handshake/pkg.generated.mbti`. They are generated by `moon check` / `moon info` (the file header says `// Generated using moon info, DON'T EDIT IT` and itself has no moonc version string; this round's toolchain is `moon 0.1.20261126 (ccd306a 2026-11-26)`) and pin the cross-package API contract so reviewers and callers can see public signature changes directly. If they were untracked, every `moon check` would regenerate them and drown review diffs in generated noise while making accidental public API changes easy to miss. Change public API in source and let `moon check` regenerate; do not edit these files by hand.
 
 ### Original work vs reused dependency
 
