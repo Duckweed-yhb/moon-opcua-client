@@ -51,13 +51,14 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.7.5
+moon add Duckweed/moon-opcua-client@0.7.6
 ```
 
-`0.7.5` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.5`.
-`0.7.5` is a documentation-only revision of `0.7.4`: it corrects `CONTRIBUTION.md`, which still listed recursive
-nested Variants as a permanent non-goal, and documents the new evidence directory; library source and public API are
-identical to `0.7.4`.
+`0.7.6` was published to Mooncakes on 2026-12-15; verify it with `moon view Duckweed/moon-opcua-client@0.7.6`.
+`0.7.6` is a documentation revision: it calibrates the measured numbers and the reuse boundary in this file and in
+`README_EN.md` (tests 191/187, the `uabinary` codec layer at 1699 lines ≈ 17.5%, the package map noting the local
+NodeId and BuiltInType 23–25 work); library source and public API are identical to `0.7.4`. `0.7.5` corrected
+`CONTRIBUTION.md`, which still listed recursive nested Variants as a permanent non-goal.
 `0.7.4` completes BuiltInType 23/24/25 on top of `0.7.3`: DataValue, Variant, and DiagnosticInfo can appear as
 Variant values, `element_type=24` arrays hold heterogeneous elements (a true `Variant[]`), and an element may itself
 be a Variant array (recursive nesting, capped at 8 levels). `examples/live_read_builtin_types` now reads two extra
@@ -83,7 +84,7 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.7.5` and `moon view Duckweed/moon-opcua-client@0.7.5`
+- Package: `moon add Duckweed/moon-opcua-client@0.7.6` and `moon view Duckweed/moon-opcua-client@0.7.6`
 - Automated tests: 191 Native; 187 each on JavaScript, Wasm, and Wasm-GC
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19
 - CI: repeated green five-job runs on main and tags, for example [run 49091567944](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/49091567944) for commit `e41aca3` (including `live OPC U.A. …` and `release metadata`); runs after the 0.6.1 release are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
@@ -234,7 +235,7 @@ once; the reconnect planner records it as one failure and retries.
 
 - `uatcp/`: transport messages, framing, and chunk assembly;
 - `securechannel/`: channel headers, sequencing, and correlation;
-- `uabinary/`: focused MoonUA compatibility facade;
+- `uabinary/`: NodeId, Variant, DataValue and DiagnosticInfo codecs — all four NodeId encodings, BuiltInType 23/24/25 and recursive nested Variants are implemented locally, while BuiltInType 0–22 scalars and homogeneous arrays are delegated to MoonUA;
 - `services/`: channel, Session, Browse/BrowseNext, Read/Write, and subscription service models;
 - `clientcore/`: deterministic handshake and Session orchestration;
 - `transport/`: Native TCP transport;
@@ -265,7 +266,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 185/185; JS, Wasm and Wasm-GC each run 181/181.
+Native currently runs 191/191; JS, Wasm and Wasm-GC each run 187/187.
 
 See [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
@@ -273,9 +274,9 @@ boundaries.
 
 ### Original work vs reused dependency
 
-Measured by source lines in this tree (`_build` and `.mooncakes` excluded): UA-TCP framing 878, SecureChannel 438, service messages 3961, client orchestration 2477, native transport 248 — 8002 lines in total; the `uabinary` facade is 459 lines, about 5.4% of the MoonBit source.
+Measured by source lines in this tree (`_build` and `.mooncakes` excluded): UA-TCP framing 878, SecureChannel 438, service messages 3961, client orchestration 2477, native transport 248 — 8002 lines in total; the `uabinary` codec layer is 1699 lines (`variant.mbt` 1090, `diagnostic_info.mbt` 316, `node_id.mbt` 293), about 17.5% of the MoonBit source.
 
-Exactly one thing is reused: binary encoding of Variant, DataValue and StatusCode (`uabinary/variant.mbt` delegates to `@moonua.UaWriter` / `UaReader`, with local conversion and boundary checks on top). Everything else is local: all four NodeId encodings (`uabinary/node_id.mbt`, implemented here for the Part 6 byte lengths rather than reused), UA-TCP frame headers and chunk reassembly, SecureChannel sequencing and message security headers, every service request/response structure, and the session/connection state machines behind Browse, Read, Write and Subscription.
+Exactly one thing is reused: binary encoding of BuiltInType 0–22 scalars and homogeneous arrays plus StatusCode (`uabinary/variant.mbt` delegates to `@moonua.UaWriter` / `UaReader`, with local conversion and boundary checks on top). BuiltInType 23/24/25 as Variant values, heterogeneous `element_type=24` arrays, recursive nested Variants (8-level cap) and the DataValue container are encoded and decoded locally, because `moonua@0.3.0` has no `Variant` case in `VariantValue` and `VariantArray::from_values` rejects nested arrays. Everything else is local: all four NodeId encodings (`uabinary/node_id.mbt`, implemented here for the Part 6 byte lengths rather than reused), UA-TCP frame headers and chunk reassembly, SecureChannel sequencing and message security headers, every service request/response structure, and the session/connection state machines behind Browse, Read, Write and Subscription.
 
 The split is defensible: codecs are a replaceable pure-function layer whose reuse does not carry away protocol understanding, while framing, sequencing and service orchestration are the protocol behavior the project exists to demonstrate.
 

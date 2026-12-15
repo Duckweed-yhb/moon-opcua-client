@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.6] - 2026-12-15
+
+### 修正
+
+- `README.md` / `README_EN.md`：实测数字与复用边界改成本机实测值——自动测试从 184/180 改为 191/187，
+  `uabinary` 编解码层从「459 行、约 5.4%」改为「1699 行（`variant.mbt` 1090、`diagnostic_info.mbt` 316、
+  `node_id.mbt` 293）、约 17.5%」，并写明这一层里 NodeId、BuiltInType 23/24/25、异构 `Variant[]`、
+  递归嵌套 Variant 与 DataValue 容器是本地实现，只有 0–22 标量/同质数组与 StatusCode 委托 MoonUA。
+- `README.md` / `README_EN.md`：包结构里的 `uabinary/` 一行、生态复用段落、`live-interop` 的 CI 引用
+  （run `49459529644` @ `63d6c76`）与「当前协议范围」段落的里程碑补注（0.7.3 标量全族、0.7.4 Variant 23–25）
+  同步到当前事实。
+- 库源码与公开 API 与 `0.7.4` 相同，本版只校订文档。
+
 ## [0.7.5] - 2026-12-15
 
 ### 修正

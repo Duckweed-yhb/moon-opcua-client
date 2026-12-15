@@ -5,7 +5,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-opcua-client@0.7.5
+moon add Duckweed/moon-opcua-client@0.7.6
 ```
 
 Mooncakes 命名空间为 `Duckweed`；GitHub 仓库位于 `Duckweed-yhb/moon-opcua-client`。
@@ -74,9 +74,10 @@ run `48309399844` 五作业全 success，日志上传为 artifact `open62541-cro
 服务器、节点集与断言不匹配，仍属未执行的备用材料。
 详见 CONFORMANCE.md 附录「第二实现状态」与 `scripts/open62541/README.md`。
 
-仓库当前版本为 `0.7.5`（即最新发布版），已于 2026-12-15 发布到 Mooncakes；它是 `0.7.4` 的文档校订版
-（修掉 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径、补齐 `docs/evidence/2026-12-15-variant-array-nesting/`
-的说明，库源码与公开 API 不变）。`0.7.4` 在 `0.7.3` 的能力上补齐
+仓库当前版本为 `0.7.6`（即最新发布版），已于 2026-12-15 发布到 Mooncakes；它是文档校准版
+（README/README_EN 的实测数字与复用边界：测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构中
+NodeId 与 23–25 的本地实现说明；库源码与公开 API 与 `0.7.4` 相同。`0.7.5` 修掉 `CONTRIBUTION.md` 里把递归嵌套
+Variant 记成永久非目标的旧口径）。`0.7.4` 在 `0.7.3` 的能力上补齐
 BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的值）、`element_type=24` 的异构
 `Variant[]` 与递归嵌套 Variant（深度上限 8 层），`examples/live_read_builtin_types` 在同一受控服务器上多读
 `Demo.BuiltinVariantArray` 与 `Demo.BuiltinVariantNested` 两节点并逐条比对（证据
@@ -84,7 +85,7 @@ BuiltInType 23/24/25（DataValue、Variant、DiagnosticInfo 作为 Variant 的�
 BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言；`Null` 与
 `XmlElement` 两族仍 Partial）与发布结果确认区间实测（`examples/live_publish_results`），并修掉 live 读取
 撞上分页上限 8 的夹具问题（节点挪到独立对象 `DemoBuiltin`，NodeId 未改）。上面的安装命令对应该版本，
-可用 `moon view Duckweed/moon-opcua-client@0.7.5` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
+可用 `moon view Duckweed/moon-opcua-client@0.7.6` 核对索引与公开 API。`0.7.0` 相对 `0.6.1` 新增事件监控
 （EventFilter 编码与真实事件通知链路）、四类非数值标量真实链路探针与 StatusChangeNotification 真实链路；
 `0.6.1` 及更早的包不含这三项。
 
