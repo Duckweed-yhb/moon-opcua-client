@@ -330,10 +330,53 @@ pub fn decode_create_subscription_response(
 // ---------------------------------------------------------------------------
 
 ///|
-/// Encode TypeId 751 and CreateMonitoredItemsRequest.
+/// Encode TypeId 751 and CreateMonitoredItemsRequest without a DataChangeFilter.
+/// The signature is unchanged; callers that need a DataChangeFilter use
+/// `encode_create_monitored_items_request_with_data_change_filters`.
 pub fn encode_create_monitored_items_request(
   value : CreateMonitoredItemsRequest,
 ) -> Array[Int32] {
+  let filters : Array[DataChangeFilter?] = []
+  for _ in value.items {
+    filters.push(None)
+  }
+  match
+    encode_create_monitored_items_request_with_data_change_filters(
+      value, filters,
+    ) {
+    Ok(out) => out
+    Err(reason) => abort(reason)
+  }
+}
+
+///|
+/// Encode TypeId 751 and CreateMonitoredItemsRequest with one optional
+/// DataChangeFilter per monitored item (MonitoringFilter binary encoding id
+/// 724). The filters array must align positionally with the request items, and
+/// an item cannot carry both an EventFilter and a DataChangeFilter.
+pub fn encode_create_monitored_items_request_with_data_change_filters(
+  value : CreateMonitoredItemsRequest,
+  data_change_filters : Array[DataChangeFilter?],
+) -> Result[Array[Int32], String] {
+  if data_change_filters.length() != value.items.length() {
+    return Err(
+      "services: data change filter count " +
+      data_change_filters.length().to_string() +
+      " does not match monitored item count " +
+      value.items.length().to_string(),
+    )
+  }
+  for i in 0..<value.items.length() {
+    match (value.items[i].event_filter, data_change_filters[i]) {
+      (Some(_), Some(_)) =>
+        return Err(
+          "services: monitored item " +
+          i.to_string() +
+          " cannot carry both EventFilter and DataChangeFilter",
+        )
+      _ => ()
+    }
+  }
   let out = @uabinary.encode_node_id(
     @uabinary.numeric_node_id(0, 751L).unwrap(),
   )
@@ -349,7 +392,7 @@ pub fn encode_create_monitored_items_request(
     },
   )
   push_sub_u32(out, value.items.length().to_int64())
-  for item in value.items {
+  for i, item in value.items {
     // ItemToMonitor: the configured attribute (13 Value, 12 EventNotifier).
     out.append(@uabinary.encode_node_id(item.node_id))
     push_sub_u32(out, item.attribute_id)
@@ -363,11 +406,11 @@ pub fn encode_create_monitored_items_request(
     // MonitoringParameters.
     push_sub_u32(out, item.client_handle)
     push_sub_double(out, item.sampling_interval)
-    push_monitoring_filter(out, item.event_filter)
+    push_monitoring_filter(out, item.event_filter, data_change_filters[i])
     push_sub_u32(out, item.queue_size)
     push_sub_bool(out, item.discard_oldest)
   }
-  out
+  Ok(out)
 }
 
 ///|
@@ -1290,6 +1333,177 @@ fn decode_status_change_body(
 }
 
 ///|
+/// DataChangeTrigger selection for a DataChangeFilter (Part 4).
+#derive(Eq, Debug)
+pub(all) enum DataChangeTrigger {
+  Status
+  StatusValue
+  StatusValueTimestamp
+}
+
+///|
+/// DeadbandType selection for a DataChangeFilter (Part 4).
+#derive(Eq, Debug)
+pub(all) enum DeadbandType {
+  NoDeadband
+  Absolute
+  Percent
+}
+
+///|
+/// DataChangeFilter for a value monitored item: what change triggers a
+/// notification and which deadband suppresses small changes.
+#derive(Eq, Debug)
+pub(all) struct DataChangeFilter {
+  trigger : DataChangeTrigger
+  deadband_type : DeadbandType
+  deadband_value : Double
+}
+
+///|
+/// Validate a DataChangeFilter. The value must be finite and non-negative;
+/// Percent is restricted to 0..100 and NoDeadband requires zero.
+pub fn DataChangeFilter::new(
+  trigger : DataChangeTrigger,
+  deadband_type : DeadbandType,
+  deadband_value : Double,
+) -> Result[DataChangeFilter, String] {
+  if !deadband_value.is_finite() {
+    return Err("services: deadband value must be finite")
+  }
+  if deadband_value < 0.0 {
+    return Err("services: deadband value cannot be negative")
+  }
+  match deadband_type {
+    DeadbandType::NoDeadband =>
+      if deadband_value != 0.0 {
+        return Err(
+          "services: deadband value must be zero when deadband type is None",
+        )
+      }
+    DeadbandType::Absolute => ()
+    DeadbandType::Percent =>
+      if deadband_value > 100.0 {
+        return Err("services: percent deadband value must be in 0..100")
+      }
+  }
+  Ok({ trigger, deadband_type, deadband_value, })
+}
+
+///|
+fn data_change_trigger_code(trigger : DataChangeTrigger) -> Int64 {
+  match trigger {
+    DataChangeTrigger::Status => 0L
+    DataChangeTrigger::StatusValue => 1L
+    DataChangeTrigger::StatusValueTimestamp => 2L
+  }
+}
+
+///|
+fn data_change_trigger_from_code(
+  code : Int64,
+) -> Result[DataChangeTrigger, String] {
+  match code {
+    0L => Ok(DataChangeTrigger::Status)
+    1L => Ok(DataChangeTrigger::StatusValue)
+    2L => Ok(DataChangeTrigger::StatusValueTimestamp)
+    _ => Err("services: unknown DataChangeTrigger " + code.to_string())
+  }
+}
+
+///|
+fn deadband_type_code(deadband_type : DeadbandType) -> Int64 {
+  match deadband_type {
+    DeadbandType::NoDeadband => 0L
+    DeadbandType::Absolute => 1L
+    DeadbandType::Percent => 2L
+  }
+}
+
+///|
+fn deadband_type_from_code(code : Int64) -> Result[DeadbandType, String] {
+  match code {
+    0L => Ok(DeadbandType::NoDeadband)
+    1L => Ok(DeadbandType::Absolute)
+    2L => Ok(DeadbandType::Percent)
+    _ => Err("services: unknown DeadbandType " + code.to_string())
+  }
+}
+
+///|
+/// Encode a DataChangeFilter ExtensionObject (binary encoding id 724).
+pub fn encode_data_change_filter(value : DataChangeFilter) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 724L).unwrap(),
+  )
+  out.push(0x01)
+  push_sub_u32(out, 16L)
+  push_sub_u32(out, data_change_trigger_code(value.trigger))
+  push_sub_u32(out, deadband_type_code(value.deadband_type))
+  push_sub_double(out, value.deadband_value)
+  out
+}
+
+///|
+/// Decode a DataChangeFilter ExtensionObject and validate its fields.
+pub fn decode_data_change_filter(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(DataChangeFilter, Int32), String] {
+  let (type_id, after_type) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 724L).unwrap() {
+    return Err("services: expected DataChangeFilter encoding id 724")
+  }
+  if after_type >= data.length() {
+    return Err("services: truncated DataChangeFilter encoding byte")
+  }
+  let encoding = data[after_type]
+  let position = after_type + 1
+  if (encoding & 0x01) == 0 {
+    return Err("services: DataChangeFilter body is not binary encoded")
+  }
+  let (length, after_length) = match read_sub_u32(data, position) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if length != 16L {
+    return Err("services: DataChangeFilter body length must be 16")
+  }
+  if after_length + 16 > data.length() {
+    return Err("services: truncated DataChangeFilter body")
+  }
+  let (trigger_code, p1) = match read_sub_u32(data, after_length) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (deadband_code, p2) = match read_sub_u32(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (deadband_value, end) = match read_sub_double(data, p2) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let trigger = match data_change_trigger_from_code(trigger_code) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let deadband_type = match deadband_type_from_code(deadband_code) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let filter = match
+    DataChangeFilter::new(trigger, deadband_type, deadband_value) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  Ok((filter, end))
+}
+
+///|
 /// One field selection inside an EventFilter: which event type to evaluate,
 /// the browse path to the field, and the attribute to read from it.
 #derive(Eq, Debug)
@@ -1309,12 +1523,16 @@ pub(all) struct EventFilter {
 }
 
 ///|
-/// Encode the MonitoringParameters filter: a null ExtensionObject for a data
-/// change item, or an EventFilter (binary encoding id 727) for an event item.
-fn push_monitoring_filter(out : Array[Int32], filter : EventFilter?) -> Unit {
-  match filter {
-    None => push_empty_extension(out)
-    Some(value) => {
+/// Encode the MonitoringParameters filter: a null ExtensionObject for a plain
+/// data change item, an EventFilter (binary encoding id 727) for an event item,
+/// or a DataChangeFilter (binary encoding id 724) for a value item.
+fn push_monitoring_filter(
+  out : Array[Int32],
+  event_filter : EventFilter?,
+  data_change_filter : DataChangeFilter?,
+) -> Unit {
+  match (event_filter, data_change_filter) {
+    (Some(value), _) => {
       let body : Array[Int32] = []
       push_sub_u32(body, value.select_clauses.length().to_int64())
       for clause in value.select_clauses {
@@ -1345,5 +1563,7 @@ fn push_monitoring_filter(out : Array[Int32], filter : EventFilter?) -> Unit {
       push_sub_u32(out, body.length().to_int64())
       out.append(body)
     }
+    (None, Some(value)) => out.append(encode_data_change_filter(value))
+    (None, None) => push_empty_extension(out)
   }
 }

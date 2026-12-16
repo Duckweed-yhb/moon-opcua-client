@@ -56,3 +56,7 @@
   `Duckweed/moon-opcua-client@0.8.0 (97 downloads)`（下载数为时点值，随注册表统计变化）。
 - **工程约定**：仓库保留 6 个 `pkg.generated.mbti` 生成接口文件（见 `CONFORMANCE.md` §9 记录），
   由 `moon check` 生成，不手工编辑。
+- **0.9.0 发布说明（2026-12-17）**：本文件九条与复跑证据是 0.8.0 验收前（`bea145a`、156 提交、
+  测试 226/222）的快照；0.9.0 在此快照后新增 CreateMonitoredItems 的 DataChangeFilter
+  （16 项白盒测试，测试数 Native 242 / 其余三后端 238），README / README_EN / DELIVERY /
+  CONFORMANCE / CHANGELOG 同步到 `0.9.0`，tag `v0.9.0` 指向 0.9.0 发布提交且 `main` 与 tag 同点。

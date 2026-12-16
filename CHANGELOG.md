@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.9.0] - 2026-12-17
+
+### 新增
+
+- **CreateMonitoredItems 的 DataChangeFilter（MonitoringFilter 二进制编码 id 724，绝对/百分比死区）**：
+  - `services/subscription.mbt` 新增 `DataChangeTrigger`（Status / StatusValue / StatusValueTimestamp）、
+    `DeadbandType`（NoDeadband / Absolute / Percent）、`DataChangeFilter` 与
+    `DataChangeFilter::new`（校验有限、非负、Percent 0..100、NoDeadband 须为 0）、
+    `encode_data_change_filter` / `decode_data_change_filter`（ExtensionObject TypeId 724，
+    16 字节 body），以及
+    `encode_create_monitored_items_request_with_data_change_filters`（按监控项位置携带过滤器，
+    数量不匹配或与 EventFilter 同时出现显式拒绝）；既有
+    `encode_create_monitored_items_request` 与 `MonitoredItem` 签名保持不变。
+  - 16 项白盒测试（`services/subscription_wbtest.mbt`，含负值、越界百分比、NoDeadband 非零、
+    非有限值、错误 TypeId/编码字节/长度、截断正文、未知枚举值等精确错误断言），四后端测试数
+    native 226→242、其余三后端 222→238。
+  - `examples/live_deadband` + `scripts/run_deadband_harness.py`：在受控 asyncua 1.1.8
+    （`OPCUA_DEADBAND_TRACE=1` 仅添加服务端 `_is_deadband_exceeded` 判定日志，不是 UA-TCP 桩）
+    上验证 DataChangeFilter 绝对死区 2.0：死区内写入 25.0/25.8/26.5 被抑制、死区外写入
+    28.0/24.0 恢复投递，客户端 Publish 流与服务端判定日志逐条一致（`docs/evidence/2026-12-17-deadband-filter/`）。
+  - asyncua 1.1.8 只实现 Absolute 死区，Percent 仅告警；Percent/NoDeadband 由编解码与白盒覆盖，
+    CONFORMANCE §4.5 该行记 **Partial**。
+  - CI `live-interop` 新增 step `DataChangeFilter absolute deadband suppression and recovery`
+    （既有 step 名称与断言未改）。
+
+### 修改
+
+- `CONFORMANCE.md` 文件头版本与叙述同步到 `0.9.0`，§4.5 新增 CreateMonitoredItems DataChangeFilter
+  行并记 Partial 与夹具限制；`README.md` / `README_EN.md` / `DELIVERY.md` / `docs/ROADMAP.md`
+  的版本锚点、测试数（native 242 / 其余 238）、示例/harness 说明与发布版本同步。
+- `services/pkg.generated.mbti` 由 `moon check` 重新生成，导出新增类型与函数；公开 API 为纯新增，
+  不破坏既有调用。
+- `docs/ACCEPTANCE.md` 及 `docs/evidence/2026-12-17-acceptance-rerun/` 为验收前 0.8.0
+  （`bea145a`，156 提交）时点的复跑快照，本次发布不再改动。
+
 ## [0.8.0] - 2026-12-16
 
 ### 新增

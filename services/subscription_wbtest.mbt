@@ -626,3 +626,294 @@ test "PublishResponse rejects an oversized results array" {
     Err("services: oversized Publish results array"),
   )
 }
+
+///|
+fn deadband_test_item() -> MonitoredItem {
+  {
+    client_handle: 1L,
+    node_id: @uabinary.string_node_id(2, "Demo.Temperature").unwrap(),
+    sampling_interval: 250.0,
+    queue_size: 1,
+    discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
+  }
+}
+
+///|
+fn deadband_test_request() -> CreateMonitoredItemsRequest {
+  let header = RequestHeader::anonymous(0L, 51L, 5000L).unwrap()
+  CreateMonitoredItemsRequest::new(header, 42L, TimestampsToReturn::Neither, [
+    deadband_test_item(),
+  ]).unwrap()
+}
+
+///|
+test "DataChangeFilter absolute roundtrips with id 724 wire layout" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    2.0,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  assert_eq(wire.length(), 25)
+  assert_eq(wire[0], 0x01)
+  assert_eq(wire[1], 0x00)
+  assert_eq(wire[2], 0xD4)
+  assert_eq(wire[3], 0x02)
+  assert_eq(wire[4], 0x01)
+  assert_eq(wire[5], 16)
+  assert_eq(wire[6], 0)
+  assert_eq(wire[7], 0)
+  assert_eq(wire[8], 0)
+  assert_eq(wire[9], 1)
+  assert_eq(wire[13], 1)
+  let (decoded, end) = decode_data_change_filter(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded, filter)
+}
+
+///|
+test "DataChangeFilter percent roundtrips timestamp trigger" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValueTimestamp,
+    DeadbandType::Percent,
+    12.5,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  assert_eq(wire[9], 2)
+  assert_eq(wire[13], 2)
+  let (decoded, end) = decode_data_change_filter(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded, filter)
+}
+
+///|
+test "DataChangeFilter NoDeadband requires and roundtrips zero" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::Status,
+    DeadbandType::NoDeadband,
+    0.0,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  let (decoded, _) = decode_data_change_filter(wire, 0).unwrap()
+  assert_eq(decoded, filter)
+}
+
+///|
+test "CreateMonitoredItemsRequest carries DataChangeFilter while legacy encoder stays filterless" {
+  let request = deadband_test_request()
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    2.0,
+  ).unwrap()
+  let with_filter = encode_create_monitored_items_request_with_data_change_filters(
+    request,
+    [Some(filter)],
+  ).unwrap()
+  let legacy = encode_create_monitored_items_request(request)
+  let filter_id : Array[Int32] = [0x01, 0x00, 0xD4, 0x02]
+  let event_id : Array[Int32] = [0x01, 0x00, 0xD7, 0x02]
+  assert_true(find_bytes(with_filter, filter_id) is Some(_))
+  assert_true(find_bytes(legacy, filter_id) is None)
+  assert_true(find_bytes(with_filter, event_id) is None)
+  assert_true(with_filter.length() > legacy.length())
+}
+
+///|
+test "CreateMonitoredItemsRequest rejects a DataChangeFilter count mismatch" {
+  let request = deadband_test_request()
+  assert_eq(
+    encode_create_monitored_items_request_with_data_change_filters(request, []),
+    Err(
+      "services: data change filter count 0 does not match monitored item count 1",
+    ),
+  )
+}
+
+///|
+test "CreateMonitoredItemsRequest rejects EventFilter plus DataChangeFilter" {
+  let header = RequestHeader::anonymous(0L, 52L, 5000L).unwrap()
+  let item : MonitoredItem = {
+    client_handle: 2L,
+    node_id: @uabinary.numeric_node_id(0, 2253L).unwrap(),
+    sampling_interval: 0.0,
+    queue_size: 10,
+    discard_oldest: true,
+    attribute_id: 12L,
+    event_filter: Some({ select_clauses: [], }),
+  }
+  let request = CreateMonitoredItemsRequest::new(
+    header,
+    42L,
+    TimestampsToReturn::Neither,
+    [item],
+  ).unwrap()
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    1.0,
+  ).unwrap()
+  assert_eq(
+    encode_create_monitored_items_request_with_data_change_filters(request, [
+      Some(filter),
+    ]),
+    Err(
+      "services: monitored item 0 cannot carry both EventFilter and DataChangeFilter",
+    ),
+  )
+}
+
+///|
+test "DataChangeFilter constructor rejects negative deadband" {
+  assert_eq(
+    DataChangeFilter::new(
+      DataChangeTrigger::StatusValue,
+      DeadbandType::Absolute,
+      -0.5,
+    ),
+    Err("services: deadband value cannot be negative"),
+  )
+}
+
+///|
+test "DataChangeFilter constructor rejects percent above 100" {
+  assert_eq(
+    DataChangeFilter::new(
+      DataChangeTrigger::StatusValue,
+      DeadbandType::Percent,
+      100.5,
+    ),
+    Err("services: percent deadband value must be in 0..100"),
+  )
+}
+
+///|
+test "DataChangeFilter constructor rejects nonzero value for NoDeadband" {
+  assert_eq(
+    DataChangeFilter::new(
+      DataChangeTrigger::StatusValue,
+      DeadbandType::NoDeadband,
+      1.0,
+    ),
+    Err("services: deadband value must be zero when deadband type is None"),
+  )
+}
+
+///|
+test "DataChangeFilter constructor rejects non-finite deadband" {
+  assert_eq(
+    DataChangeFilter::new(
+      DataChangeTrigger::StatusValue,
+      DeadbandType::Absolute,
+      1.0 / 0.0,
+    ),
+    Err("services: deadband value must be finite"),
+  )
+}
+
+///|
+test "decode_data_change_filter rejects the wrong encoding id" {
+  let wrong = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 829L).unwrap(),
+  )
+  assert_eq(
+    decode_data_change_filter(wrong, 0),
+    Err("services: expected DataChangeFilter encoding id 724"),
+  )
+}
+
+///|
+test "decode_data_change_filter rejects a non-binary encoding byte" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    1.0,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  wire[4] = 0x00
+  assert_eq(
+    decode_data_change_filter(wire, 0),
+    Err("services: DataChangeFilter body is not binary encoded"),
+  )
+}
+
+///|
+test "decode_data_change_filter rejects a wrong body length" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    1.0,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  wire[5] = 15
+  assert_eq(
+    decode_data_change_filter(wire, 0),
+    Err("services: DataChangeFilter body length must be 16"),
+  )
+}
+
+///|
+test "decode_data_change_filter rejects a truncated body" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    1.0,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  let truncated : Array[Int32] = []
+  for i in 0..<(wire.length() - 4) {
+    truncated.push(wire[i])
+  }
+  assert_eq(
+    decode_data_change_filter(truncated, 0),
+    Err("services: truncated DataChangeFilter body"),
+  )
+}
+
+///|
+test "decode_data_change_filter rejects unknown trigger and deadband codes" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Absolute,
+    1.0,
+  ).unwrap()
+  let bad_trigger = encode_data_change_filter(filter)
+  bad_trigger[9] = 9
+  assert_eq(
+    decode_data_change_filter(bad_trigger, 0),
+    Err("services: unknown DataChangeTrigger 9"),
+  )
+  let bad_deadband = encode_data_change_filter(filter)
+  bad_deadband[13] = 9
+  assert_eq(
+    decode_data_change_filter(bad_deadband, 0),
+    Err("services: unknown DeadbandType 9"),
+  )
+}
+
+///|
+test "decode_data_change_filter rejects invalid decoded percent value" {
+  let filter = DataChangeFilter::new(
+    DataChangeTrigger::StatusValue,
+    DeadbandType::Percent,
+    100.0,
+  ).unwrap()
+  let wire = encode_data_change_filter(filter)
+  // Replace the encoded double with 101.0 (IEEE-754 bytes, little endian).
+  let overflow = encode_data_change_filter(
+    DataChangeFilter::new(
+      DataChangeTrigger::StatusValue,
+      DeadbandType::Absolute,
+      101.0,
+    ).unwrap(),
+  )
+  for i in 0..<8 {
+    wire[17 + i] = overflow[17 + i]
+  }
+  assert_eq(
+    decode_data_change_filter(wire, 0),
+    Err("services: percent deadband value must be in 0..100"),
+  )
+}

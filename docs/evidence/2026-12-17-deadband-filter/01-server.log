@@ -1,0 +1,7 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+deadband fixture: trigger=1 type=1 deadband=2.0 old=None new=23.5 passed=True
+deadband fixture: trigger=1 type=1 deadband=2.0 old=23.5 new=25.0 passed=False
+deadband fixture: trigger=1 type=1 deadband=2.0 old=25.0 new=25.8 passed=False
+deadband fixture: trigger=1 type=1 deadband=2.0 old=25.8 new=28.0 passed=True
+deadband fixture: trigger=1 type=1 deadband=2.0 old=28.0 new=26.5 passed=False
+deadband fixture: trigger=1 type=1 deadband=2.0 old=26.5 new=24.0 passed=True

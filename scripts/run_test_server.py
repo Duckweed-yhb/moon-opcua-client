@@ -422,6 +422,32 @@ async def main() -> None:
 
         UaProcessor._process_message = process_message_silent_publish
 
+    # DataChangeFilter trace fixture: with OPCUA_DEADBAND_TRACE=1 the asyncua
+    # absolute deadband evaluation logs each old/new value pair and its decision
+    # so evidence can correlate server suppression with client notifications.
+    # asyncua 1.1.8 implements Absolute deadband; Percent only logs a warning.
+    if os.environ.get("OPCUA_DEADBAND_TRACE") == "1":
+        from asyncua.server.monitored_item_service import MonitoredItemService
+
+        original_deadband_exceeded = MonitoredItemService._is_deadband_exceeded
+
+        def traced_deadband_exceeded(self, values, flt):
+            passed = original_deadband_exceeded(self, values, flt)
+            current = values.get_current_datavalue()
+            old = values.get_old_datavalue()
+            new_value = current.Value.Value if current is not None else None
+            old_value = old.Value.Value if old is not None else None
+            print(
+                "deadband fixture: "
+                f"trigger={int(flt.Trigger)} type={flt.DeadbandType} "
+                f"deadband={flt.DeadbandValue} old={old_value} new={new_value} "
+                f"passed={bool(passed)}",
+                flush=True,
+            )
+            return passed
+
+        MonitoredItemService._is_deadband_exceeded = traced_deadband_exceeded
+
     # Event source: a BaseEventType generator on the Server object. It emits on a
     # fixed cadence, so a client that subscribes to the Server object's
     # EventNotifier with an EventFilter receives a real EventNotificationList.

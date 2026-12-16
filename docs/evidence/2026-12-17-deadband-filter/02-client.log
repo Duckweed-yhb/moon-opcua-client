@@ -1,0 +1,10 @@
+Subscription created: id=78 publishing_interval=200 keepalive=1
+DataChangeFilter item created: id=112 deadband=2.0 absolute PASS
+Initial DataChange: value=23.5 PASS
+Deadband suppression: value 25.0 suppressed PASS
+Deadband suppression: value 25.8 suppressed PASS
+Deadband recovery: value 28.0 PASS
+Deadband suppression: value 26.5 suppressed PASS
+Deadband recovery: value 24.0 PASS
+Deadband liveness PASS
+exit_code=0
