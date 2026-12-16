@@ -1,0 +1,25 @@
+Date: 2026-12-17
+Repository: E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-12\moon-opcua-client
+Source: GitHub Actions API (no token recorded in this file)
+
+Release commit: a2d88a7534039b1da0bd8caaec11b2be28a47bd1 (tag v0.8.0 -> this commit)
+  run #86 id=49502298057 status=completed conclusion=success stage=push
+  jobs (5/5 success):
+    protocol matrix (ubuntu-latest) | completed | success
+    protocol matrix (windows-2022) | completed | success
+    release metadata | completed | success
+    open62541 third-implementation cross-check (ubuntu-latest) | completed | success
+    live OPC UA read/write, reconnect, replay, bad-code, liveness and subscription lifecycle (ubuntu-latest) | completed | success
+
+Current HEAD: bea145a604defb1f433a15825340ee05346783b0 (docs-only calibration commit)
+  run #87 id=49503539448 status=completed conclusion=success stage=push
+  jobs (5/5 success):
+    protocol matrix (ubuntu-latest) | completed | success
+    protocol matrix (windows-2022) | completed | success
+    release metadata | completed | success
+    open62541 third-implementation cross-check (ubuntu-latest) | completed | success
+    live OPC UA read/write, reconnect, replay, bad-code, liveness and subscription lifecycle (ubuntu-latest) | completed | success
+
+Note: GitHub API displays the long live job name truncated to 100 characters; the
+full name above is from .github/workflows/ci.yml. No tokens or credentials are
+stored in this evidence directory.

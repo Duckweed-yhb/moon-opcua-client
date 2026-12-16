@@ -1,0 +1,38 @@
+Date: 2026-12-17
+Repository: E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-12\moon-opcua-client
+
+$ moon fmt --check
+exit 0
+Finished. moon: no work to do
+
+$ moon check --target native --deny-warn
+exit 0
+
+$ moon check --target js --deny-warn
+exit 0
+
+$ moon check --target wasm --deny-warn
+exit 0
+
+$ moon check --target wasm-gc --deny-warn
+exit 0
+
+$ moon test --target native
+exit 0
+Total tests: 226, passed: 226, failed: 0.
+
+$ moon test --target js
+exit 0
+Total tests: 222, passed: 222, failed: 0.
+
+$ moon test --target wasm
+exit 0
+Total tests: 222, passed: 222, failed: 0.
+
+$ moon test --target wasm-gc
+exit 0
+Total tests: 222, passed: 222, failed: 0.
+
+$ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '.\scripts\check-release.ps1'; exit $LASTEXITCODE"
+exit 0
+release consistency OK: Duckweed/moon-opcua-client@0.8.0 [README.md, README_EN.md, DELIVERY.md, CONFORMANCE.md]

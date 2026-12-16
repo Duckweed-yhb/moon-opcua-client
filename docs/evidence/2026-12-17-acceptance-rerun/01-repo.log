@@ -1,0 +1,27 @@
+Date: 2026-12-17
+Repository: E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-12\moon-opcua-client
+
+$ git rev-list --count HEAD
+156
+[exit 0]
+
+$ git rev-parse HEAD
+bea145a604defb1f433a15825340ee05346783b0
+[exit 0]
+
+$ git rev-parse v0.8.0^{}
+a2d88a7534039b1da0bd8caaec11b2be28a47bd1
+[exit 0]
+
+$ git show-ref --tags v0.8.0
+bcdabe8eb8ebaacf1d00ccf531a53b882b32a097 refs/tags/v0.8.0
+[exit 0]
+
+$ git status --short
+[exit 0, empty output]
+
+$ git log -3 --oneline
+bea145a 0.8.0 发版后文档校准：验收自查实录 0.8.0 发布、CI run #86 与文档内 moon search 输出
+a2d88a7 发布 0.8.0：纯静默 Publish 与 KeepAlive 耗尽/取消闭环，补验收自查与数字对账
+a9de4ac 发布 0.7.9：把桩/常驻循环验证过的行为补进 moon test，§8 标题改「已全部完成」
+[exit 0]
