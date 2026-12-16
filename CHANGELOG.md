@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.10.1] - 2026-12-18
+
+### 修复
+
+- **`BrowsePaginator` 把「连续两页返回同一 ContinuationPoint 字节」判为协议错误**（CI run #90 @ `eccb92d`
+  `live OPC UA read/write...` 作业 step `Read a node from a live OPC UA server` 首条错误
+  `live read failed: clientcore: continuation point repeated from previous page`）：CP 是服务器侧的不透明
+  句柄、不是页码，asyncua 的受控分页会在剩余数据未取完时复用同一句柄。0.10.1 不再把重复 CP 当错误，
+  走查仍由 `max_pages` / `max_references` 两道上限兜底；保留 CP 超 65535 字节、空 CP 仍返回结果、
+  无待续 CP 时 `accept_next` 的精确错误。
+- **`examples/live_browse_next` 把引用数写死为 20**（同一 run 的 `open62541 third-implementation cross-check`
+  作业 step `BrowseNext multi-page paging against open62541` 首条错误
+  `live browse-next failed: browse-next: expected 20 full references, got 21`）：open62541 对 `Paging`
+  对象的完整前向 Browse 返回 21 个引用 = 20 个子节点 + 1 个 `HasTypeDefinition`。示例改为 21 引用、
+  5 页（maxReferencesPerNode=5），键控集合仍与单页全量结果比对；同时删掉示例里重复的 CP 去重断言。
+- 白盒测试「重复 CP 被拒绝」改为「同一 CP 跨页被接受」，测试数不变（native 251 / js 247 / wasm 247 /
+  wasm-gc 247）；`clientcore/pkg.generated.mbti` 随结构体去掉 `seen_points` 字段重新生成。
+
+### 修改
+
+- `CONFORMANCE.md` 文件头与 §4.5 BrowseNext 行按实测改为 21 引用 / 5 页，并写明重复 CP 合法；
+  `README.md` / `README_EN.md` / `DELIVERY.md` / `docs/ROADMAP.md` / `docs/ACCEPTANCE.md` 版本锚点同步到
+  `0.10.1`；`scripts/verify_acceptance.ps1` 常量更新为 161 提交、`0.10.1`、tag `v0.10.1`。
+- 0.10.0 在注册表上仍可安装，但其 CI run #90 为失败；0.10.1 是同一功能的修正版。
+
 ## [0.10.0] - 2026-12-18
 
 ### 新增

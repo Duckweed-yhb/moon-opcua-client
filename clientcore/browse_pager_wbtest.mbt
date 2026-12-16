@@ -338,19 +338,20 @@ test "oversized continuation point is rejected by the paginator" {
 }
 
 ///|
-test "repeated continuation point from previous page is rejected" {
+test "same continuation point on consecutive pages is accepted" {
   let limits = PagedBrowseLimits::new(8, 100).unwrap()
   let paginator = BrowsePaginator::new(limits)
   paginator
   .begin_browse(browse_response([fixture_reference("A")], Some([7])))
   .unwrap()
-  assert_eq(
-    paginator.accept_next(
-      browse_next_response([fixture_reference("B")], Some([7]), 0L),
-    ),
-    Err("clientcore: continuation point repeated from previous page"),
-  )
-  assert_eq(paginator.reference_count(), 1)
+  paginator
+  .accept_next(browse_next_response([fixture_reference("B")], Some([7]), 0L))
+  .unwrap()
+  assert_eq(paginator.pages_used(), 2)
+  assert_eq(paginator.reference_count(), 2)
+  assert_eq(paginator.has_more(), true)
+  assert_eq(continuation_points_equal([7], [7]), true)
+  assert_eq(continuation_points_equal([7], [8]), false)
 }
 
 ///|

@@ -12,6 +12,8 @@ import {
 // Values
 pub const DEFAULT_CHUNK_FRAME_SIZE : Int64 = 65_535
 
+pub fn continuation_points_equal(Array[Int32], Array[Int32]) -> Bool
+
 // Errors
 
 // Types and methods
@@ -55,7 +57,6 @@ pub struct BrowsePaginator {
   limits : PagedBrowseLimits
   pages : Array[Int32]
   pending : Array[Array[Int32]]
-  seen_points : Array[Array[Int32]]
   references : Array[@services.ReferenceDescription]
   released : Array[Bool]
   failed : Array[String?]

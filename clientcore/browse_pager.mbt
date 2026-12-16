@@ -41,7 +41,6 @@ pub struct BrowsePaginator {
   limits : PagedBrowseLimits
   pages : Array[Int32]
   pending : Array[Array[Int32]]
-  seen_points : Array[Array[Int32]]
   references : Array[@services.ReferenceDescription]
   released : Array[Bool]
   failed : Array[String?]
@@ -66,13 +65,21 @@ fn same_continuation_point(a : Array[Int32], b : Array[Int32]) -> Bool {
 }
 
 ///|
+/// Whether two continuation-point tokens are byte-identical. Servers may
+/// legitimately return the same token on consecutive pages (the token is an
+/// opaque handle, not a page number), so callers must not treat repetition as
+/// a protocol error; the walk is bounded by `max_pages` and `max_references`.
+pub fn continuation_points_equal(a : Array[Int32], b : Array[Int32]) -> Bool {
+  same_continuation_point(a, b)
+}
+
+///|
 /// Start a planner with the supplied limits.
 pub fn BrowsePaginator::new(limits : PagedBrowseLimits) -> BrowsePaginator {
   {
     limits,
     pages: [0],
     pending: [],
-    seen_points: [],
     references: [],
     released: [false],
     failed: [None],
@@ -80,9 +87,11 @@ pub fn BrowsePaginator::new(limits : PagedBrowseLimits) -> BrowsePaginator {
 }
 
 ///|
-/// Validate and record a non-empty continuation point. Rejects oversized tokens,
-/// empty tokens that accompany results, and tokens already seen on an earlier
-/// page so a faulty server cannot drive the walk into a repeat loop.
+/// Validate and record a non-empty continuation point. Rejects oversized tokens
+/// and empty tokens that accompany results. A token identical to an earlier
+/// page is legal (servers may reuse one handle while references remain); the
+/// walk cannot run away because `max_pages` and `max_references` are enforced
+/// by `accept_next`.
 fn BrowsePaginator::note_continuation(
   self : BrowsePaginator,
   point : Array[Int32],
@@ -99,14 +108,6 @@ fn BrowsePaginator::note_continuation(
   if point.length() > max_continuation_point_bytes {
     return self.fail("clientcore: continuation point exceeds 65535 bytes")
   }
-  for seen in self.seen_points {
-    if same_continuation_point(seen, point) {
-      return self.fail(
-        "clientcore: continuation point repeated from previous page",
-      )
-    }
-  }
-  self.seen_points.push(point.copy())
   Ok(())
 }
 
