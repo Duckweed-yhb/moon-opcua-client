@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.3] - 2026-12-18
+
+- 响应报名初审第四次驳回（驳回理由：申报范围把 Variant 嵌套上限固定为 8 层，而 Part 6 §5.1.9 要求解码器至少支持 100 层）。规范原文：「ExtensionObjects and Variants allow unlimited nesting … Decoders shall support at least 100 nesting levels. Decoders shall report an error if the number of nesting levels exceeds what it supports.」
+- `uabinary/variant.mbt`：`MAX_VARIANT_NESTING` 由 8 改为 100，错误文案随常量生成（第 101 层返回 `uabinary: Variant nesting exceeds 100 levels`）；解码与校验两条路径共用同一上限；`pkg.generated.mbti` 重新生成。
+- 测试（`uabinary/variant_wbtest.mbt`）：原「9 层链被拒」改为三条——100 层链解码成功并逐层走回断言层数 100、校验通过；101 层链解码返回 `exceeds 100 levels`；101 层值校验返回同一错误。四后端测试数 native 251→253、其余三后端 247→249。
+- 口径：该上限的验证方式是本地构造字节与白盒单测，**不是对端服务器**（asyncua 1.1.8 / node-opcua 2.191.0 / open62541 v1.3.19 均不提供 100 层嵌套节点），真实链路证据仍只覆盖两层嵌套；CONFORMANCE §5/§7、CONTRIBUTION 第 9 条、README 中英、DELIVERY、ROADMAP 同步为 100 层并写明验证方式。DiagnosticInfo 自身的 InnerDiagnosticInfo 链上限仍为 8（独立限额，Part 6 未对其提出 100 层要求），文档已把两者区分。
+- 历史条目中的「深度上限 8 层」是 0.7.4–0.10.2 当时的真实值，保留不改。
 ## [0.10.2] - 2026-12-18
 
 - 修复 CI #93 open62541 third-implementation cross-check 作业的 step BrowseNext multi-page paging against open62541：示例本身已改成 21 引用 / 5 页（0.10.1 的修正生效，日志实测 Paging full browse: references=21 PASS、page 1..4 references=5、page 5 references=1、Paging pages: 5、Paging references: 21、Paging continuation points distinct: 4 PASS、BrowseNext multi-page PASS），但 workflow 的 grep 断言表仍写死旧值 Paging full browse: references=20 PASS / Paging references: 20，首条报错即 ::error title=open62541 paging assertion missing::Paging full browse: references=20 PASS。

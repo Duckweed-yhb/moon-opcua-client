@@ -10,7 +10,7 @@ pub const MAX_DIAGNOSTIC_INFO_DEPTH : Int32 = 8
 
 pub const MAX_DIAGNOSTIC_INFO_ENTRIES : Int32 = 4096
 
-pub const MAX_VARIANT_NESTING : Int32 = 8
+pub const MAX_VARIANT_NESTING : Int32 = 100
 
 pub fn array_variant(Array[Variant]) -> Result[Variant, String]
 

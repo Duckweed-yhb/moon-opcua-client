@@ -26,7 +26,7 @@ boundary, not a temporary limitation:
 | Transport and encoding | `opc.tcp`, UA-TCP, UA Binary |
 | Security and identity | `SecurityPolicy None`, `MessageSecurityMode None`, Anonymous only |
 | Service set | OpenSecureChannel; Create/Activate/CloseSession; Browse/BrowseNext; Read/Write; CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| Data-access values | All 26 OPC UA BuiltInType families of 0–25, each with live evidence (including 23 DataValue, 24 Variant and 25 DiagnosticInfo as Variant values); homogeneous one-dimensional arrays (including explicitly typed empty arrays); heterogeneous arrays of `element_type=24` and recursive nested Variants (8-level cap); validated multidimensional matrices |
+| Data-access values | All 26 OPC UA BuiltInType families of 0–25, each with live evidence (including 23 DataValue, 24 Variant and 25 DiagnosticInfo as Variant values); homogeneous one-dimensional arrays (including explicitly typed empty arrays); heterogeneous arrays of `element_type=24` and recursive nested Variants (100-level cap per Part 6 §5.1.9); validated multidimensional matrices |
 | Live networking target | Native |
 | Pure protocol-core targets | JavaScript, Wasm, Wasm-GC (no socket I/O) |
 
@@ -51,10 +51,10 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.10.2
+moon add Duckweed/moon-opcua-client@0.10.3
 ```
 
-`0.10.2` was published to Mooncakes on 2026-12-18; verify it with `moon view Duckweed/moon-opcua-client@0.10.2`.
+`0.10.3` was published to Mooncakes on 2026-12-18; verify it with `moon view Duckweed/moon-opcua-client@0.10.3`. `0.10.3` answers the fourth registration review rejection: the recursive Variant nesting cap is raised from 8 levels to the Part 6 §5.1.9 floor of 100 levels (`MAX_VARIANT_NESTING = 100`; the 101st level returns `uabinary: Variant nesting exceeds 100 levels`), with three white-box tests over locally constructed bytes (a 100-level chain decodes, a 101-level chain is rejected by the decoder, a 101-level value is rejected by validation; test counts native 253, other backends 249). The cap is verified by local unit tests only; the live evidence still covers two levels. `0.10.2` was published to Mooncakes on 2026-12-18.
 `0.10.2` fixes two regressions from 0.10.0 and keeps the real-server paging evidence: the minimal open62541 oracle exposes a `Paging` object with 21 references (20 children plus one `HasTypeDefinition`); `examples/live_browse_next` walks it with requestedMaxReferencesPerNode=5 over 5 pages and asserts page count, accumulated references, non-empty continuation points on non-final pages, an empty final continuation point, and keyed set equality (NodeId + ReferenceType) with a single full Browse. `BrowsePaginator` keeps exact-error safe failures for continuation points over 65535 bytes, an empty point with results, and accept_next without a pending point; a byte-identical point on consecutive pages is legal (the token is an opaque server handle, not a page number) and the walk stays bounded by the page and reference caps. 9 white-box tests; counts are native 251 and others 247. `0.9.0` was published to Mooncakes on 2026-12-17.
 `0.9.0` adds DataChangeFilter (MonitoringFilter binary encoding id 724, absolute/percent deadband): `services/subscription.mbt` adds `DataChangeTrigger`, `DeadbandType`, `DataChangeFilter` (with validation), `encode_data_change_filter` / `decode_data_change_filter`, and `encode_create_monitored_items_request_with_data_change_filters` (the existing `encode_create_monitored_items_request` and `MonitoredItem` signature are unchanged); 16 new white-box tests (including exact-error assertions for negative values, out-of-range percent, non-finite values and malformed encodings) move the four-backend counts from native 226 / others 222 to native 242 / others 238; new `examples/live_deadband` + `scripts/run_deadband_harness.py` verify suppression inside and recovery outside an absolute deadband of 2.0 on the controlled asyncua 1.1.8 fixture (`docs/evidence/2026-12-17-deadband-filter/`); percent deadband is not implemented by asyncua 1.1.8 and is covered by codec/white-box tests only, so the CONFORMANCE §4.5 row stays Partial. `0.8.0` was published to Mooncakes on 2026-12-16.
 `0.8.0` closes the remaining pure-silent and exhaustion/cancellation evidence for §4.6 `Publish deadline and KeepAlive idle window` / `KeepAlive timeout driving the reconnect supervisor`: new `examples/live_silent_publish` plus `scripts/run_silent_publish_harness.py` drive the controlled asyncua 1.1.8 fixture with `OPCUA_SILENT_PUBLISH=1`, which consumes every PublishRequest without a response while keeping the TCP link open; on the real clock the client asserts the armed Publish deadline, KeepAlive idle-window expiry, `ReconnectScheduled` backoff retries, `ReconnectExhausted` and `ReconnectCancelled` terminal states (evidence `docs/evidence/2026-12-16-silent-publish-liveness/`). It adds 20 white-box tests (including Publish codec and exact-error invalid-input assertions), moving the four-backend counts from native 206 / others 202 to native 226 / others 222, plus `docs/ACCEPTANCE.md`, the `.mbti` rationale, and number reconciliation.
@@ -76,12 +76,12 @@ line in CI), and `XmlElement` (16) is published by the node-opcua 2.191.0 oracle
 interoperability evidence (`docs/evidence/2026-12-15-null-xmlelement/`); library source and public API are identical
 to `0.7.4`.
 `0.7.6` is a documentation revision: it calibrates the measured numbers and the reuse boundary in this file and in
-`README_EN.md` (tests 191/187, the `uabinary` codec layer at 1699 lines ≈ 17.5%, the package map noting the local
+`README_EN.md` (tests 191/187, the `uabinary` codec layer at 1701 lines ≈ 17.5%, the package map noting the local
 NodeId and BuiltInType 23–25 work); library source and public API are identical to `0.7.4`. `0.7.5` corrected
 `CONTRIBUTION.md`, which still listed recursive nested Variants as a permanent non-goal.
 `0.7.4` completes BuiltInType 23/24/25 on top of `0.7.3`: DataValue, Variant, and DiagnosticInfo can appear as
 Variant values, `element_type=24` arrays hold heterogeneous elements (a true `Variant[]`), and an element may itself
-be a Variant array (recursive nesting, capped at 8 levels). `examples/live_read_builtin_types` now reads two extra
+be a Variant array (recursive nesting; 8 levels at 0.7.4, raised to the Part 6 §5.1.9 floor of 100 levels in 0.10.3). `examples/live_read_builtin_types` now reads two extra
 nodes from the same controlled server and compares them line by line
 (`Demo.BuiltinVariantArray` = `array[7,"hi",true]`, `Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`),
 asserted in CI.
@@ -103,8 +103,8 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.10.2` and `moon view Duckweed/moon-opcua-client@0.10.2`
-- Automated tests: 251 Native; 247 each on JavaScript, Wasm, and Wasm-GC (measured locally on 2026-12-18, zero failures)
+- Package: `moon add Duckweed/moon-opcua-client@0.10.3` and `moon view Duckweed/moon-opcua-client@0.10.3`
+- Automated tests: 253 Native; 249 each on JavaScript, Wasm, and Wasm-GC (measured locally on 2026-12-18, zero failures)
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
 - CI: repeated green five-job runs on main and tags; the number-reconciliation baseline is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful (including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`), and the 0.8.0 release commit's run `#86 @ a2d88a7` is also green across all five jobs (see `docs/ACCEPTANCE.md`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
@@ -182,7 +182,7 @@ bad code preserved in the result array.
 - bounded UA-TCP framing and Secure Conversation chunk reassembly;
 - HEL/ACK/ERR plus OPN/MSG/CLO message handling;
 - independent SequenceNumber and RequestId correlation;
-- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant codecs for BuiltInType 0–22 scalars and homogeneous arrays, with local codecs for BuiltInType 23/24/25 (DataValue / Variant / DiagnosticInfo as Variant values), heterogeneous `Variant[]` (`element_type=24`), recursive nested Variants (8-level cap) and the DataValue container, plus validated multidimensional matrices; DataValue exposes the value, StatusCode, source/server timestamps and picosecond fractions; DiagnosticInfo decodes all seven fields with an 8-level nesting cap;
+- local NodeId codecs covering Numeric / String / Guid / ByteString identifiers and compact encodings; MoonUA-backed Variant codecs for BuiltInType 0–22 scalars and homogeneous arrays, with local codecs for BuiltInType 23/24/25 (DataValue / Variant / DiagnosticInfo as Variant values), heterogeneous `Variant[]` (`element_type=24`), recursive nested Variants (100-level cap, meeting the Part 6 §5.1.9 requirement that decoders support at least 100 nesting levels; the 101st level is rejected explicitly; this bound is verified by locally constructed bytes in white-box tests, the live evidence covers two levels) and the DataValue container, plus validated multidimensional matrices; DataValue exposes the value, StatusCode, source/server timestamps and picosecond fractions; DiagnosticInfo decodes all seven fields with an 8-level cap on its own InnerDiagnosticInfo chain (a separate limit; Part 6 sets no 100-level requirement for DiagnosticInfo);
 - OpenSecureChannel and anonymous Create/Activate/Close Session flows;
 - Browse requests, BrowseResponse/ReferenceDescription decoding, indexed continuation points, BrowseNextRequest encoding, and typed Read request/response handling;
 - BrowseNextResponse (TypeId 536) decoding with result, reference, and continuation-point byte caps; a transport-independent paging planner that keeps the original result index per cursor, supports continue and explicit release, enforces max pages and max references, and fails safely on invalid or expired cursors without dropping collected references;
@@ -201,7 +201,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 251 Native tests and 247 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-18, zero failures);
+- 253 Native tests and 249 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-18, zero failures);
 - Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, pure-silent Publish deadline/exhaustion/cancel, DataChangeFilter absolute deadband suppression/recovery, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: the number-reconciliation baseline is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful, and the 0.8.0 release commit's run `#86 @ a2d88a7` is also green across all five jobs, including `live OPC UA …` and `release metadata` (see `docs/ACCEPTANCE.md`); earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
 
 ### Known boundary (caller precondition violation)
@@ -308,7 +308,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 251/251; JS, Wasm and Wasm-GC each run 247/247 (measured locally on 2026-12-18, zero failures).
+Native currently runs 253/253; JS, Wasm and Wasm-GC each run 249/249 (measured locally on 2026-12-18, zero failures).
 
 See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the acceptance and submission-material self-check, [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license
@@ -320,9 +320,9 @@ Six `pkg.generated.mbti` files are kept in the repository: `clientcore/pkg.gener
 
 ### Original work vs reused dependency
 
-Measured by source lines in this tree (`_build` and `.mooncakes` excluded): UA-TCP framing 878, SecureChannel 438, service messages 3961, client orchestration 2477, native transport 248 — 8002 lines in total; the `uabinary` codec layer is 1699 lines (`variant.mbt` 1090, `diagnostic_info.mbt` 316, `node_id.mbt` 293), about 17.5% of the MoonBit source.
+Measured by source lines in this tree (`_build` and `.mooncakes` excluded): UA-TCP framing 878, SecureChannel 438, service messages 3961, client orchestration 2477, native transport 248 — 8002 lines in total; the `uabinary` codec layer is 1701 lines (`variant.mbt` 1092, `diagnostic_info.mbt` 316, `node_id.mbt` 293), about 17.5% of the MoonBit source.
 
-Exactly one thing is reused: binary encoding of BuiltInType 0–22 scalars and homogeneous arrays plus StatusCode (`uabinary/variant.mbt` delegates to `@moonua.UaWriter` / `UaReader`, with local conversion and boundary checks on top). BuiltInType 23/24/25 as Variant values, heterogeneous `element_type=24` arrays, recursive nested Variants (8-level cap) and the DataValue container are encoded and decoded locally, because `moonua@0.3.0` has no `Variant` case in `VariantValue` and `VariantArray::from_values` rejects nested arrays. Everything else is local: all four NodeId encodings (`uabinary/node_id.mbt`, implemented here for the Part 6 byte lengths rather than reused), UA-TCP frame headers and chunk reassembly, SecureChannel sequencing and message security headers, every service request/response structure, and the session/connection state machines behind Browse, Read, Write and Subscription.
+Exactly one thing is reused: binary encoding of BuiltInType 0–22 scalars and homogeneous arrays plus StatusCode (`uabinary/variant.mbt` delegates to `@moonua.UaWriter` / `UaReader`, with local conversion and boundary checks on top). BuiltInType 23/24/25 as Variant values, heterogeneous `element_type=24` arrays, recursive nested Variants (100-level cap, meeting the Part 6 §5.1.9 requirement that decoders support at least 100 nesting levels; the 101st level is rejected explicitly; this bound is verified by locally constructed bytes in white-box tests, the live evidence covers two levels) and the DataValue container are encoded and decoded locally, because `moonua@0.3.0` has no `Variant` case in `VariantValue` and `VariantArray::from_values` rejects nested arrays. Everything else is local: all four NodeId encodings (`uabinary/node_id.mbt`, implemented here for the Part 6 byte lengths rather than reused), UA-TCP frame headers and chunk reassembly, SecureChannel sequencing and message security headers, every service request/response structure, and the session/connection state machines behind Browse, Read, Write and Subscription.
 
 The split is defensible: codecs are a replaceable pure-function layer whose reuse does not carry away protocol understanding, while framing, sequencing and service orchestration are the protocol behavior the project exists to demonstrate.
 

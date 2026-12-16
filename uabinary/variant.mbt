@@ -84,10 +84,12 @@ pub(all) struct VariantNested {
 }
 
 ///|
-/// Maximum nesting depth for Variant-in-Variant and for DiagnosticInfo inside
-/// a Variant. Part 6 sets no depth limit of its own, so this is a local
-/// resource bound; deeper values are rejected explicitly instead of recursing.
-pub const MAX_VARIANT_NESTING : Int32 = 8
+/// Maximum nesting depth for Variant-in-Variant (a Variant whose value is
+/// another Variant, directly or through a `Variant[]` element). Part 6
+/// §5.1.9 requires decoders to support at least 100 nesting levels and to
+/// report an error beyond what they support; this bound meets that floor.
+/// Deeper values are rejected explicitly instead of recursing.
+pub const MAX_VARIANT_NESTING : Int32 = 100
 
 ///|
 /// Construct a Boolean scalar Variant across package boundaries.

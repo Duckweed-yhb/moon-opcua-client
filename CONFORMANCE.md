@@ -1,11 +1,11 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.10.2`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.10.3`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
-`0.10.2` 修正 `0.10.0` 的两处回归并保留 BrowseNext 实测口径：open62541 最小 oracle 的 `Paging` 对象实际返回 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页（非末页 CP 非空、末页 CP 为空、累计 21 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致）；连续页返回同一 CP 字节按规范视为合法（CP 是服务器的不透明句柄，不是页码），`BrowsePaginator` 不再把重复 CP 判为协议错误，改由 `max_pages` / `max_references` 两道上限兜底，同时保留 CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 时 `accept_next` 的精确错误；9 项白盒测试，四后端测试数 native 251、js/wasm/wasm-gc 各 247。asyncua 分页为工具强制、过期游标仍仅单测与桩层覆盖，故 §4.5 BrowseNext 行仍记 Partial。
+`0.10.3` 把 Variant 递归嵌套上限从 8 层提高到 Part 6 §5.1.9 的 100 层下限（`MAX_VARIANT_NESTING = 100`，第 101 层显式拒绝），三条构造字节白盒测试覆盖 100 层成功与 101 层拒绝，该上限由本地单测验证、真实链路仍为两层嵌套（第 5、7 节）。`0.10.2` 修正 `0.10.0` 的两处回归并保留 BrowseNext 实测口径：open62541 最小 oracle 的 `Paging` 对象实际返回 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页（非末页 CP 非空、末页 CP 为空、累计 21 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致）；连续页返回同一 CP 字节按规范视为合法（CP 是服务器的不透明句柄，不是页码），`BrowsePaginator` 不再把重复 CP 判为协议错误，改由 `max_pages` / `max_references` 两道上限兜底，同时保留 CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 时 `accept_next` 的精确错误；9 项白盒测试，四后端测试数 native 251、js/wasm/wasm-gc 各 247。asyncua 分页为工具强制、过期游标仍仅单测与桩层覆盖，故 §4.5 BrowseNext 行仍记 Partial。
 `0.9.0` 在 §4.5 CreateMonitoredItems 范围内新增 DataChangeFilter（MonitoringFilter 二进制编码 id 724，绝对/百分比死区）：`services/subscription.mbt` 新增 `DataChangeTrigger`、`DeadbandType`、`DataChangeFilter`（校验有限、非负、Percent 0..100、NoDeadband 须为 0）、`encode_data_change_filter` / `decode_data_change_filter` 与 `encode_create_monitored_items_request_with_data_change_filters`（既有 `encode_create_monitored_items_request` 与 `MonitoredItem` 签名不变）；新增 16 项白盒测试（含负值、越界百分比、非有限值、非法编码精确错误断言），四后端测试数 native 226→242、其余三后端 222→238；`examples/live_deadband` + `scripts/run_deadband_harness.py` 在受控 asyncua 1.1.8（`OPCUA_DEADBAND_TRACE=1`，仅添加服务端判定日志，不是 UA-TCP 桩）上验证绝对死区 2.0 的抑制与恢复（`docs/evidence/2026-12-17-deadband-filter/`）；asyncua 1.1.8 未实现百分比死区，Percent/NoDeadband 仅编解码与白盒覆盖，故 §4.5 该行记 Partial。
 `0.8.0` 关闭 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的余下证据：新增受控 asyncua 1.1.8 的 `OPCUA_SILENT_PUBLISH=1` 夹具（服务器收到 Publish 后不应答并保持 TCP 打开）、`examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，在真实时钟与真实 socket 上验证 Publish deadline、KeepAlive 空闲窗口到期、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（`docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；新增 `docs/ACCEPTANCE.md` 验收自查、§9 `.mbti` 工程约定记录与数字对账（2026-12-15 取证 154 提交、run `#85 @ a9de4ac`）；库源码与公开 API 与 `0.7.4` 相同。
 `0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`——新增
@@ -29,7 +29,7 @@ Variant、多维矩阵，Read 响应元数据，
 `0.7.5` 修掉 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径并补齐
 `docs/evidence/2026-12-15-variant-array-nesting/` 的说明；`0.7.5`、`0.7.6` 库源码与公开 API 均与 `0.7.4` 相同。
 `0.7.4` 相对 `0.7.3` 把 BuiltInType 23（DataValue）、24（Variant）、25（DiagnosticInfo）作为 Variant 值纳入实现，
-支持 `Variant[]` 异构数组与递归嵌套 Variant（深度上限 8），并在真实 asyncua 服务器上逐条比对；
+支持 `Variant[]` 异构数组与递归嵌套 Variant（发布时上限 8 层，`0.10.3` 起按 Part 6 §5.1.9 提高到 100 层），并在真实 asyncua 服务器上逐条比对；
 `0.7.3` 新增 BuiltInType 标量 21 族的逐族读取与值比对、发布结果确认区间的实测，并修掉
 live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文档与安装版本锚点，库源码与公开 API
 与 `0.7.0` 一致；`main` 与该版本一致。
@@ -76,7 +76,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 身份模式 | 仅 Anonymous IdentityToken（终态即如此；用户名口令与 X.509 令牌为永久非目标） |
 | 服务集合 | **封闭列表**：OpenSecureChannel、CreateSession、ActivateSession、CloseSession、Browse、BrowseNext、Read、Write、CreateSubscription、CreateMonitoredItems、Publish、DeleteSubscriptions。未列入的服务均为永久非目标 |
 | 通知载荷 | DataChangeNotification、EventNotificationList、StatusChangeNotification 三种 NotificationData 均已解码，且三种都有真实链路证据（第 4.5 节）；Publish 按接收序号携带 Acknowledgement，确认回执的确认区间已在 node-opcua 2.191.0 上验证（Good 推进、BadSequenceNumberUnknown 不推进，第 4.5 节） |
-| 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、OPC UA BuiltInType 0–25 Variant 标量（含 23 DataValue、24 Variant、25 DiagnosticInfo 作为 Variant 的值）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 8）、带维度校验的多维矩阵、DataValue（值 + StatusCode + 源/服务时间戳与皮秒）、DiagnosticInfo |
+| 数据范围 | 见第 5 节：NodeId（Numeric/String/Guid/ByteString）、OPC UA BuiltInType 0–25 Variant 标量（含 23 DataValue、24 Variant、25 DiagnosticInfo 作为 Variant 的值）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 100 层，满足 Part 6 §5.1.9 的 100 层下限）、带维度校验的多维矩阵、DataValue（值 + StatusCode + 源/服务时间戳与皮秒）、DiagnosticInfo |
 | 可靠性 | 连接阶段超时映射、传输无关退避重连规划、Publish 超时处置（Requeue/FailBack）、KeepAlive 空闲监督、通知序列号追踪、有界通知队列 |
 | 资源限制与失败行为 | 见第 7 节，逐项给出实际值与来源；范围内的失败一律显式拒绝并返回错误，不静默截断 |
 | 互操作 | 三套独立实现交叉验证：asyncua 1.1.8（`SecurityPolicy None`，`opc.tcp://127.0.0.1:4840`）、node-opcua 2.191.0（`opc.tcp://127.0.0.1:4841`）、open62541 v1.3.19（`opc.tcp://127.0.0.1:4842`，公开 CI 从源码构建）；MoonBit 客户端对三套栈均跑通 Browse → Read → Write → 回读 → CloseSession |
@@ -152,16 +152,16 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 类型 | 状态 | 范围与限制 | 实现文件 |
 |---|---|---|---|
 | NodeId | Supported | 标识符覆盖 Numeric / String / Guid / ByteString；线序支持 TwoByte / FourByte / Numeric / String 紧凑编码；Guid/ByteString 用于解码服务端会话令牌并在请求头中原样回送，客户端不主动构造这两类 NodeId | `uabinary/node_id.mbt` |
-| Variant：BuiltInType 0–25 全部 26 个标量族（`Null`、Boolean、SByte、Byte、Int16、UInt16、Int32、UInt32、Int64、UInt64、Float、Double、String、DateTime、Guid、ByteString、`XmlElement`、NodeId、ExpandedNodeId、StatusCode、QualifiedName、LocalizedText、ExtensionObject、DataValue、Variant、DiagnosticInfo）、同质一维数组、以 Variant 为元素类型的异构数组、递归嵌套 Variant 与多维矩阵 | Supported | 同质一维数组（含显式类型空数组）；`element_type=24` 的数组允许元素各自不同类型（异构），元素本身可以再是 Variant 数组，嵌套深度上限 8 层、超限显式拒绝；行主序扁平值加维度的多维矩阵；拒绝非法维度、越界标量与非 24 元素型的混合类型数组 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；真实链路：`examples/live_read_builtin_types` 在一次 ReadResponse 内读回 25 族共 25 个节点（含 `Null`）并逐条比对发布值，其中 `VariantArray` 读回三元素异构 `Variant[]`（`array[7,"hi",true]`）、`VariantNested` 读回两层嵌套 `Variant[]`（`array[array[7,8] element_type=24] element_type=24`，`docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`），`Null` 行为 `decoded=null published=null`（`docs/evidence/2026-12-15-null-xmlelement/01-live-builtin-types.log`）；标量 21 族证据见 `docs/evidence/2026-12-14-builtin-type-coverage/01-live_read_builtin_types.log`，`live_read` 另读 Float[3]、Float[2,2] 与 NodeId/StatusCode/LocalizedText/QualifiedName 四族（`docs/evidence/2026-12-13-scalar-coverage/01-live_read.log` 与 `docs/evidence/2026-12-14-scalar-coverage/01-live_read.log`） |
+| Variant：BuiltInType 0–25 全部 26 个标量族（`Null`、Boolean、SByte、Byte、Int16、UInt16、Int32、UInt32、Int64、UInt64、Float、Double、String、DateTime、Guid、ByteString、`XmlElement`、NodeId、ExpandedNodeId、StatusCode、QualifiedName、LocalizedText、ExtensionObject、DataValue、Variant、DiagnosticInfo）、同质一维数组、以 Variant 为元素类型的异构数组、递归嵌套 Variant 与多维矩阵 | Supported | 同质一维数组（含显式类型空数组）；`element_type=24` 的数组允许元素各自不同类型（异构），元素本身可以再是 Variant 数组，嵌套深度上限 100 层（Part 6 §5.1.9 要求解码器至少支持 100 层）、第 101 层显式拒绝；行主序扁平值加维度的多维矩阵；拒绝非法维度、越界标量与非 24 元素型的混合类型数组 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；真实链路：`examples/live_read_builtin_types` 在一次 ReadResponse 内读回 25 族共 25 个节点（含 `Null`）并逐条比对发布值，其中 `VariantArray` 读回三元素异构 `Variant[]`（`array[7,"hi",true]`）、`VariantNested` 读回两层嵌套 `Variant[]`（`array[array[7,8] element_type=24] element_type=24`，`docs/evidence/2026-12-15-variant-array-nesting/live-builtin-types.log`），`Null` 行为 `decoded=null published=null`（`docs/evidence/2026-12-15-null-xmlelement/01-live-builtin-types.log`）；标量 21 族证据见 `docs/evidence/2026-12-14-builtin-type-coverage/01-live_read_builtin_types.log`，`live_read` 另读 Float[3]、Float[2,2] 与 NodeId/StatusCode/LocalizedText/QualifiedName 四族（`docs/evidence/2026-12-13-scalar-coverage/01-live_read.log` 与 `docs/evidence/2026-12-14-scalar-coverage/01-live_read.log`） |
 | `XmlElement`（BuiltInType 16） | Supported | 编解码按 Part 6 当 UTF-8 String 处理，空值解码为 `XmlElement(None)`；asyncua 1.1.8 没有该族的变体编码器（`variant_to_binary` 抛 TypeError，见 `scripts/preflight_asyncua_xmlelement.py`），故真实链路取 node-opcua 2.191.0：其 `Variant` 对 XmlElement 只接受字符串本体，传 `{ xml: ... }` 会在编码时崩 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；真实链路：`examples/live_read_xml_element` 读 `ns=1;s=Demo.XmlElement`，`decoded=<Demo><v>7</v></Demo> published=<Demo><v>7</v></Demo> PASS`（`docs/evidence/2026-12-15-null-xmlelement/02-live-xml-element.log`） |
 | DataValue | Supported | 对外暴露值、StatusCode、源/服务时间戳（UA DateTime ticks）与源/服务皮秒；皮秒缺失时对应时间戳必须缺失，越界皮秒显式拒绝 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt`；`live_read` 真实回读写入的源时间戳与服务时间戳（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） |
-| DiagnosticInfo | Supported | 七个字段全量解码并对外暴露：SymbolicId、NamespaceUri、LocalizedText、Locale、AdditionalInfo、InnerStatusCode、InnerDiagnosticInfo；嵌套深度上限 8，超限显式拒绝；单响应条目上限 4096 | `uabinary/diagnostic_info.mbt`、`uabinary/diagnostic_info_wbtest.mbt`、`services/read_wbtest.mbt` |
+| DiagnosticInfo | Supported | 七个字段全量解码并对外暴露：SymbolicId、NamespaceUri、LocalizedText、Locale、AdditionalInfo、InnerStatusCode、InnerDiagnosticInfo；嵌套深度上限 8（DiagnosticInfo 自身的 InnerDiagnosticInfo 链，Part 6 未对其提出 100 层要求，与 Variant 嵌套上限是两个独立限额），超限显式拒绝；单响应条目上限 4096 | `uabinary/diagnostic_info.mbt`、`uabinary/diagnostic_info_wbtest.mbt`、`services/read_wbtest.mbt` |
 | ExpandedNodeId | Supported | 嵌入 NodeId + 可选 NamespaceUri 与 ServerIndex；用于 Browse 引用描述与 Variant 类型 18 解码，客户端不主动构造。带 NamespaceUri 时按 Part 6 把命名空间索引正常化为 0（受控 asyncua 会同时写 URI 与索引 2，两行断言都在证据里） | `uabinary/node_id.mbt`、`uabinary/node_id_wbtest.mbt`；真实链路：`live_read` 浏览引用描述，`live_read_builtin_types` 的 `ExpandedNodeId` 与 `ExpandedNodeIdIndexOnly` 两行（`docs/evidence/2026-12-14-builtin-type-coverage/01-live_read_builtin_types.log`） |
 
 **矩阵与嵌套 Variant 的区分**：本文件的「多维矩阵」指扁平值序列加一份独立的维度数组（`Dimensions`），
 维度乘积必须等于值个数，乘积不符或维度非法一律显式拒绝；「递归嵌套 Variant」指 `element_type=24` 的
-数组元素本身又是 Variant（可再是 Variant 数组），已实现并纳入终态，深度上限 8 层、超限返回
-`uabinary: Variant nesting exceeds 8 levels`。二者都是终态内的能力：矩阵靠维度数组表达形状，
+数组元素本身又是 Variant（可再是 Variant 数组），已实现并纳入终态，深度上限 100 层（Part 6 §5.1.9：解码器至少支持 100 层，超出须报错），第 101 层返回
+`uabinary: Variant nesting exceeds 100 levels`。二者都是终态内的能力：矩阵靠维度数组表达形状，
 嵌套靠类型 24 逐层自描述，解码时不混淆。
 
 编解码复用边界：Variant 的 0–22 标量与同质数组、以及 StatusCode 的二进制编解码委托给
@@ -194,7 +194,7 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | KeepAlive 空闲窗口 | 示例默认 3,000 ms | `clientcore/notification_tracker.mbt`、`examples/*/main.mbt` |
 | 确认台账窗口 | 待确认序号上限由 `AcknowledgementLedger::new(subscription_id, max_pending)` 配置；示例取 16，超限显式报 `acknowledgement window is full` | `clientcore/acknowledgement.mbt`、`examples/live_subscription/main.mbt` |
 | DiagnosticInfo 解码限额 | 单个响应最多 4096 条（Read、Publish、Write、Browse、BrowseNext、ActivateSession、CreateMonitoredItems、DeleteSubscriptions 共用 `uabinary.decode_diagnostic_info_array`）；嵌套深度上限 8 层 | `uabinary/diagnostic_info.mbt`、`services/*` |
-| Variant 嵌套深度 | 递归嵌套 Variant（`element_type=24` 数组元素为 Variant）解码与校验上限 8 层，第 9 层返回 `uabinary: Variant nesting exceeds 8 levels`；`MAX_VARIANT_NESTING` 为公开常量 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt` |
+| Variant 嵌套深度 | 递归嵌套 Variant（`element_type=24` 数组元素为 Variant，或 Variant 值本身是 Variant）解码与校验上限 100 层，满足 Part 6 §5.1.9「Decoders shall support at least 100 nesting levels」；第 101 层返回 `uabinary: Variant nesting exceeds 100 levels`；`MAX_VARIANT_NESTING` 为公开常量。100 层链解码成功、101 层链解码拒绝、101 层值校验拒绝三条白盒测试以程序构造字节覆盖；**该上限的验证方式是本地构造字节与单测，不是对端服务器**（asyncua / node-opcua / open62541 均不提供 100 层嵌套节点），真实链路证据只覆盖两层嵌套 | `uabinary/variant.mbt`、`uabinary/variant_wbtest.mbt` |
 | 单通道在途请求 | 同一时刻只允许一个在途 service 请求；失败后未重置通道实例时，再次发请求会报 `clientcore: one service request is already outstanding`；重连路径在重建通道前调用 `channel.reset()` 清除，非重连复用路径不自动清除 | `clientcore/handshake.mbt`、README「通道 outstanding 标志观察」 |
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |

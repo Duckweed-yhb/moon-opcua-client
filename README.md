@@ -20,7 +20,7 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 | 传输与编码 | `opc.tcp`、UA-TCP、UA Binary |
 | 安全与身份 | 仅 `SecurityPolicy None`、`MessageSecurityMode None`、Anonymous |
 | 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext；Read/Write；CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions |
-| 数据访问类型 | OPC UA BuiltInType 0–25 全部 26 个标量族，逐族都有真实链路证据（含 23 DataValue、24 Variant、25 DiagnosticInfo 作为 Variant 的值）；同质一维数组（含显式类型空数组）；以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 8）；带维度校验的多维矩阵 |
+| 数据访问类型 | OPC UA BuiltInType 0–25 全部 26 个标量族，逐族都有真实链路证据（含 23 DataValue、24 Variant、25 DiagnosticInfo 作为 Variant 的值）；同质一维数组（含显式类型空数组）；以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 100 层，满足 Part 6 §5.1.9）；带维度校验的多维矩阵 |
 | 真实网络目标 | Native |
 | 纯协议核心目标 | JavaScript、Wasm、Wasm-GC（不提供 socket I/O） |
 
@@ -34,19 +34,19 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.10.2
+moon add Duckweed/moon-opcua-client@0.10.3
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.10.2` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.2` 核对。`0.10.2` 修正 0.10.0 的 BrowseNext 实测回归（CP 复用被判成协议错误、引用数写死为 20）并保留真实服务器分页：open62541 最小 oracle 在 `ns=2;s=Paging` 下提供 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页，断言页数、累计引用数、非末页 ContinuationPoint 非空、末页 CP 为空、分页集合与单页全量（NodeId+ReferenceType 键控）一致；`BrowsePaginator` 保留 CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 等安全失败精确错误，连续页返回同一 CP 字节按规范视为合法、由页数与引用数上限兜底；新增 9 项白盒测试（四后端测试数 native 251、其余 247）。`0.9.0` 已于 2026-12-17 发布到 Mooncakes。`0.9.0` 新增 DataChangeFilter（MonitoringFilter 编码 id 724，绝对/百分比死区）：`services/subscription.mbt` 新增 `DataChangeTrigger`、`DeadbandType`、`DataChangeFilter`（含参数校验）、`encode_data_change_filter` / `decode_data_change_filter` 与 `encode_create_monitored_items_request_with_data_change_filters`（既有 `encode_create_monitored_items_request` 与 `MonitoredItem` 签名不变）；新增 16 项白盒测试（含负值、越界百分比、非有限值、非法编码等精确错误断言），四后端测试数 native 226→242、其余三后端 222→238；新增 `examples/live_deadband` + `scripts/run_deadband_harness.py`，在受控 asyncua 1.1.8 夹具上验证死区内写入被抑制、死区外恢复投递（`docs/evidence/2026-12-17-deadband-filter/`）；百分比死区因 asyncua 1.1.8 未实现而仅由编解码/白盒覆盖，CONFORMANCE §4.5 该能力记 Partial。`0.8.0` 已于 2026-12-16 发布到 Mooncakes。`0.8.0` 补齐 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的纯静默与耗尽/取消链路：新增 `examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，受控 asyncua 1.1.8 以 `OPCUA_SILENT_PUBLISH=1` 收到 Publish 后不应答并保持 TCP 打开，客户端在真实时钟上验证 Publish deadline、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（证据 `docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；并新增 `docs/ACCEPTANCE.md` 验收自查、`.mbti` 入仓说明与数字对账。`0.7.9` 已于 2026-12-15 发布到 Mooncakes。`0.7.9` 只加单元测试与文档：把 `0.7.8` 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、通知序号陈旧/跳跃的追踪判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、`Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改成 `resident_receive_loop` 常驻接收循环整批喂入，并验证单批超限整批拒绝。`0.7.7` 把 BuiltInType 的最后两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、客户端读回 `null`（`examples/live_read_builtin_types` 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、客户端读回 `<Demo><v>7</v></Demo>`（新示例 `examples/live_read_xml_element`）；至此 0–25 全部 26 族都有逐族互操作证据，证据目录 `docs/evidence/2026-12-15-null-xmlelement/`，库源码与公开 API 与 `0.7.4` 相同。`0.7.6` 校准文档里的实测数字与复用边界（测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构里 NodeId 与 23–25 的本地实现说明）；`0.7.5` 修的是 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
+`0.10.3` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.3` 核对。`0.10.3` 响应报名初审第四次驳回：Variant 递归嵌套上限从 8 层提高到 Part 6 §5.1.9 要求的「解码器至少支持 100 层」（`MAX_VARIANT_NESTING = 100`，第 101 层返回 `uabinary: Variant nesting exceeds 100 levels`），新增 100 层链解码成功、101 层链解码拒绝、101 层值校验拒绝三条构造字节白盒测试（四后端测试数 native 253、其余 249）；该上限的验证方式是本地单测，真实链路证据仍为两层嵌套。`0.10.2` 已于 2026-12-18 发布到 Mooncakes。`0.10.2` 修正 0.10.0 的 BrowseNext 实测回归（CP 复用被判成协议错误、引用数写死为 20）并保留真实服务器分页：open62541 最小 oracle 在 `ns=2;s=Paging` 下提供 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页，断言页数、累计引用数、非末页 ContinuationPoint 非空、末页 CP 为空、分页集合与单页全量（NodeId+ReferenceType 键控）一致；`BrowsePaginator` 保留 CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 等安全失败精确错误，连续页返回同一 CP 字节按规范视为合法、由页数与引用数上限兜底；新增 9 项白盒测试（四后端测试数 native 251、其余 247）。`0.9.0` 已于 2026-12-17 发布到 Mooncakes。`0.9.0` 新增 DataChangeFilter（MonitoringFilter 编码 id 724，绝对/百分比死区）：`services/subscription.mbt` 新增 `DataChangeTrigger`、`DeadbandType`、`DataChangeFilter`（含参数校验）、`encode_data_change_filter` / `decode_data_change_filter` 与 `encode_create_monitored_items_request_with_data_change_filters`（既有 `encode_create_monitored_items_request` 与 `MonitoredItem` 签名不变）；新增 16 项白盒测试（含负值、越界百分比、非有限值、非法编码等精确错误断言），四后端测试数 native 226→242、其余三后端 222→238；新增 `examples/live_deadband` + `scripts/run_deadband_harness.py`，在受控 asyncua 1.1.8 夹具上验证死区内写入被抑制、死区外恢复投递（`docs/evidence/2026-12-17-deadband-filter/`）；百分比死区因 asyncua 1.1.8 未实现而仅由编解码/白盒覆盖，CONFORMANCE §4.5 该能力记 Partial。`0.8.0` 已于 2026-12-16 发布到 Mooncakes。`0.8.0` 补齐 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的纯静默与耗尽/取消链路：新增 `examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，受控 asyncua 1.1.8 以 `OPCUA_SILENT_PUBLISH=1` 收到 Publish 后不应答并保持 TCP 打开，客户端在真实时钟上验证 Publish deadline、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（证据 `docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；并新增 `docs/ACCEPTANCE.md` 验收自查、`.mbti` 入仓说明与数字对账。`0.7.9` 已于 2026-12-15 发布到 Mooncakes。`0.7.9` 只加单元测试与文档：把 `0.7.8` 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`（`securechannel/sequence_test.mbt`、`clientcore/notification_tracker_test.mbt`、`clientcore/notification_queue_test.mbt`、`uatcp/chunk_assembler_test.mbt`），四后端测试数 native 191→206、其余三后端 187→202。`0.7.8` 补齐 §8 第 4 项余下四项证据：可编程 UA-TCP 桩（`scripts/ua_tcp_stub.py`，Python 标准库）与 `examples/live_stub_guard` 在真实帧上验证入站 SequenceNumber 乱序/重放被拒且不推进基线、通知序号陈旧/跳跃的追踪判定、`C` 后接 `A` 中止块释放缓冲且通道仍可用、`Bad_SequenceNumberInvalid`（0x80880000）丢弃分支；`examples/live_subscription` 的通知队列改成 `resident_receive_loop` 常驻接收循环整批喂入，并验证单批超限整批拒绝。`0.7.7` 把 BuiltInType 的最后两族补上真实链路：`Null`（0）由 asyncua 1.1.8 受控服务器发出、客户端读回 `null`（`examples/live_read_builtin_types` 现为 25 行，CI 逐行断言），`XmlElement`（16）由 node-opcua 2.191.0 oracle 发出、客户端读回 `<Demo><v>7</v></Demo>`（新示例 `examples/live_read_xml_element`）；至此 0–25 全部 26 族都有逐族互操作证据，证据目录 `docs/evidence/2026-12-15-null-xmlelement/`，库源码与公开 API 与 `0.7.4` 相同。`0.7.6` 校准文档里的实测数字与复用边界（测试数 191/187、`uabinary` 编解码层 1699 行约占 17.5%、包结构里 NodeId 与 23–25 的本地实现说明）；`0.7.5` 修的是 `CONTRIBUTION.md` 里把递归嵌套 Variant 记成永久非目标的旧口径。`0.7.4` 在 `0.7.3` 的能力上补齐 BuiltInType 23/24/25：DataValue、Variant、DiagnosticInfo 可直接作为 Variant 的值，`element_type=24` 的数组允许元素各自不同类型（异构 `Variant[]`），元素也可以再是 Variant 数组（递归嵌套，深度上限 8 层）；`examples/live_read_builtin_types` 在同一受控服务器上多读两个节点并逐条比对（`Demo.BuiltinVariantArray` = `array[7,"hi",true]`、`Demo.BuiltinVariantNested` = `array[array[7,8] element_type=24]`），CI 逐行断言。`0.7.3` 在 `0.7.0` 的能力上新增两项真实链路：21 个 BuiltInType 标量族的逐族读取与值比对（`examples/live_read_builtin_types`，CI 逐行断言），以及发布结果确认回执的确认区间（`examples/live_publish_results`：Good 把 `acknowledged_through` 推进到 1、`Bad_SequenceNumberUnknown 0x807A0000` 不推进）；同时修掉了 live 读取撞上分页上限 8 的问题（夹具把节点挪到独立对象 `DemoBuiltin` 下，NodeId 未改）。`0.7.0` 在 `0.6.1` 的基础上新增事件监控（EventFilter 编码与 EventNotificationList 真实链路）、四类非数值标量（NodeId / StatusCode / LocalizedText / QualifiedName）真实链路探针，以及 StatusChangeNotification 真实链路。`0.6.1` 已含 `0.5.0` 的数据范围（BuiltInType 0–22 标量、同质一维数组含显式类型空数组、带维度校验的多维矩阵）与 Read 元数据、OpenSecureChannel Renew、六个服务响应的诊断数组解码、分桶队列与 FailBack 的真实链路断言。
 
 **`0.6.1` 及更早的包不含事件监控、四类标量探针与状态变更通知**（自 `0.7.0` 起随版发布）；**`0.7.3` 之前的包不含 BuiltInType 21 族逐族读取与确认区间实测**；**`0.7.4` 之前的包把 BuiltInType 23–25 与递归嵌套 Variant 排除在范围外**。
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.2`、`moon view Duckweed/moon-opcua-client@0.10.2`
-- 自动测试：Native 251 项；JavaScript、Wasm、Wasm-GC 各 247 项（2026-12-18 本机实测，失败 0）
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.3`、`moon view Duckweed/moon-opcua-client@0.10.3`
+- 自动测试：Native 253 项；JavaScript、Wasm、Wasm-GC 各 249 项（2026-12-18 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
@@ -99,7 +99,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
 - 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
-- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–25 标量（含 DataValue / Variant / DiagnosticInfo 作为 Variant 值）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 8 层），以及带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（嵌套上限 8 层）；
+- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–25 标量（含 DataValue / Variant / DiagnosticInfo 作为 Variant 值）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 100 层，满足 Part 6 §5.1.9「解码器至少支持 100 层」，第 101 层显式拒绝；该上限由本地构造字节的白盒测试验证，真实链路只覆盖两层嵌套），以及带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（DiagnosticInfo 自身嵌套上限 8 层，是独立限额）；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 由 `renew_none` 与 `renew_channel` / `accept_renew_response` 实现，沿用通道 id 发 OPN(Renew)、校验入站序号与 RequestId、替换令牌，并在受控服务器上跑出真实链路 `channel=6 token 13 -> 14`，续期后继续浏览、读写与订阅（`docs/evidence/2026-12-12-renew-local/`）；
 - `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块由 UA-TCP 桩在真实帧上验证：先 `C` 后 `A`，部分缓冲释放且通道仍可用，两个主流实现均不主动发送（`docs/evidence/2026-12-15-abort-chunk/`））；
@@ -125,7 +125,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 251 项、JavaScript/Wasm/Wasm-GC 各 247 项测试（2026-12-18 本机实测）；
+- Native 253 项、JavaScript/Wasm/Wasm-GC 各 249 项测试（2026-12-18 本机实测）；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组、分桶队列/FailBack、纯静默 Publish 与 DataChangeFilter 绝对死区等链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）。
 
 ### 已知边界（调用方违约的前置条件）
@@ -174,7 +174,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 发送已于 0.5.0 落地，Renew、六个服务的诊断数组、分桶队列与 FailBack 已于 0.6.0 落地并有真实链路证据；
 事件监控与状态变更通知（EventFilter 编码、Event/StatusChange 真实链路）已于 0.7.0 发布；
 BuiltInType 标量全族逐族比对已于 0.7.3 发布，BuiltInType 23/24/25、异构 `Variant[]` 与递归嵌套 Variant
-（深度上限 8 层）已于 0.7.4 发布并在真实服务器上逐条比对。
+（0.7.4 发布时上限 8 层，0.10.3 起按 Part 6 §5.1.9 提高到 100 层）已于 0.7.4 发布并在真实服务器上逐条比对。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
@@ -227,9 +227,9 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 
 ### 自研与复用的边界（评审口径）
 
-按本机源码行数计（`_build` 与 `.mooncakes` 不计）：UA-TCP 分帧 878 行、SecureChannel 438 行、服务消息 3961 行、客户端编排 2477 行、native 传输 248 行，合计 8002 行；`uabinary` 编解码层 1699 行（`variant.mbt` 1090、`diagnostic_info.mbt` 316、`node_id.mbt` 293），约占 17.5%。
+按本机源码行数计（`_build` 与 `.mooncakes` 不计）：UA-TCP 分帧 878 行、SecureChannel 438 行、服务消息 3961 行、客户端编排 2477 行、native 传输 248 行，合计 8002 行；`uabinary` 编解码层 1701 行（`variant.mbt` 1092、`diagnostic_info.mbt` 316、`node_id.mbt` 293），约占 17.5%。
 
-复用的只有一件事：BuiltInType 0–22 标量与同质数组、StatusCode 的二进制编解码（`uabinary/variant.mbt` 调 `@moonua.UaWriter` / `UaReader`，本地只做本项目的值类型 ↔ MoonUA 值类型的转换与边界检查）。BuiltInType 23/24/25 作为 Variant 值、`element_type=24` 的异构数组、递归嵌套 Variant（深度上限 8 层）与 DataValue 容器由本地编解码——`moonua@0.3.0` 的 `VariantValue` 没有 Variant 分支、`VariantArray::from_values` 拒绝嵌套数组，这几类无法委托。其余全部在本地：NodeId 的四种编码形式（`uabinary/node_id.mbt`，为对齐 Part 6 字节长度要求自行实现，不复用上游）、UA-TCP 帧头与分块重组、SecureChannel 序号与消息安全头、全部服务请求/响应结构，以及 Browse/Read/Write/Subscription 的会话与连接状态机。
+复用的只有一件事：BuiltInType 0–22 标量与同质数组、StatusCode 的二进制编解码（`uabinary/variant.mbt` 调 `@moonua.UaWriter` / `UaReader`，本地只做本项目的值类型 ↔ MoonUA 值类型的转换与边界检查）。BuiltInType 23/24/25 作为 Variant 值、`element_type=24` 的异构数组、递归嵌套 Variant（深度上限 100 层）与 DataValue 容器由本地编解码——`moonua@0.3.0` 的 `VariantValue` 没有 Variant 分支、`VariantArray::from_values` 拒绝嵌套数组，这几类无法委托。其余全部在本地：NodeId 的四种编码形式（`uabinary/node_id.mbt`，为对齐 Part 6 字节长度要求自行实现，不复用上游）、UA-TCP 帧头与分块重组、SecureChannel 序号与消息安全头、全部服务请求/响应结构，以及 Browse/Read/Write/Subscription 的会话与连接状态机。
 
 这样切分的理由是可核验的：编解码是可替换的纯函数层，复用不会带走协议行为；分帧、序号、服务编排才是客户端协议职责的本体。评审可直接按上表的行数比例、源码位置和 `uabinary/node_id.mbt` 的本地实现判断本项目不是 MoonUA 的简单包装。
 
@@ -248,7 +248,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 251/251；JavaScript、Wasm、Wasm-GC 各为 247/247（本机 2026-12-18 实测，失败 0）。GitHub
+Native 当前为 253/253；JavaScript、Wasm、Wasm-GC 各为 249/249（本机 2026-12-18 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活、纯静默 Publish 耗尽/取消，以及请求/响应双向多块分块等链路。

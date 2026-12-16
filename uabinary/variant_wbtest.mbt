@@ -183,10 +183,45 @@ test "Variant[] nested two levels deep roundtrips" {
 }
 
 ///|
-test "Variant nesting deeper than the bound is rejected" {
-  // Nine chained Variant masks, then an Int32 payload.
+test "Variant nesting at the Part 6 floor of 100 levels decodes" {
+  // 100 chained Variant masks (depth 0..99), then an Int32 payload.
   let data : Array[Int32] = []
-  for _ in 0..<9 {
+  for _ in 0..<100 {
+    data.push(24)
+  }
+  data.push(6)
+  data.push(1)
+  data.push(0)
+  data.push(0)
+  data.push(0)
+  let (decoded, consumed) = decode_variant(data, 0).unwrap()
+  assert_eq(consumed, data.length())
+  // Walk back down: 100 wrappers, innermost Int32(1).
+  let mut cursor = decoded
+  let mut levels = 0
+  while true {
+    match cursor {
+      Nested(item) => {
+        cursor = item.value
+        levels = levels + 1
+      }
+      Int32(value) => {
+        assert_eq(value, 1)
+        break
+      }
+      _ => abort("unexpected Variant at depth " + levels.to_string())
+    }
+  }
+  assert_eq(levels, 100)
+  assert_eq(validate_variant(decoded), Ok(()))
+}
+
+///|
+test "Variant nesting deeper than the bound is rejected" {
+  // 101 chained Variant masks, then an Int32 payload: the 101st container
+  // entry is at depth 100 and hits the bound.
+  let data : Array[Int32] = []
+  for _ in 0..<101 {
     data.push(24)
   }
   data.push(6)
@@ -196,7 +231,19 @@ test "Variant nesting deeper than the bound is rejected" {
   data.push(0)
   assert_eq(
     decode_variant(data, 0),
-    Err("uabinary: Variant nesting exceeds 8 levels"),
+    Err("uabinary: Variant nesting exceeds 100 levels"),
+  )
+}
+
+///|
+test "Variant value nested 101 levels fails validation with the same bound" {
+  let mut value : Variant = Variant::Int32(1)
+  for _ in 0..<101 {
+    value = Variant::Nested({ value, })
+  }
+  assert_eq(
+    validate_variant(value),
+    Err("uabinary: Variant nesting exceeds 100 levels"),
   )
 }
 
