@@ -428,9 +428,10 @@ jobs:
             exit 1
           fi
           for assertion in \
-            "Paging full browse: references=20 PASS" \
-            "Paging pages: " \
-            "Paging references: 20" \
+            "Paging full browse: references=21 PASS" \
+            "Paging pages: 5" \
+            "Paging references: 21" \
+            "Paging continuation points distinct: 4 PASS" \
             "Paging keyed set match: PASS" \
             "BrowseNext multi-page PASS"; do
             if ! grep -qF "$assertion" /tmp/live-browse-next.log; then

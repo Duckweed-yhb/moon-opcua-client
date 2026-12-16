@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.2] - 2026-12-18
+
+- 修复 CI #93 open62541 third-implementation cross-check 作业的 step BrowseNext multi-page paging against open62541：示例本身已改成 21 引用 / 5 页（0.10.1 的修正生效，日志实测 Paging full browse: references=21 PASS、page 1..4 references=5、page 5 references=1、Paging pages: 5、Paging references: 21、Paging continuation points distinct: 4 PASS、BrowseNext multi-page PASS），但 workflow 的 grep 断言表仍写死旧值 Paging full browse: references=20 PASS / Paging references: 20，首条报错即 ::error title=open62541 paging assertion missing::Paging full browse: references=20 PASS。
+- .github/workflows/ci.yml 断言表改为 eferences=21 / Paging pages: 5 / Paging references: 21，并新增 Paging continuation points distinct: 4 PASS；未放宽任何断言，.mbt 未改动，四后端测试数仍 native 251 / js 247 / wasm 247 / wasm-gc 247。
+- 文档与发布自检同步：moon.mod、README.md / README_EN.md / DELIVERY.md / CONFORMANCE.md 锚点、docs/ROADMAP.md、docs/ACCEPTANCE.md（164 提交 / 0.10.2）、scripts/verify_acceptance.ps1 常量。
 ## [0.10.1] - 2026-12-18
 
 ### 修复
