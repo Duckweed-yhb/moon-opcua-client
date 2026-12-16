@@ -1,6 +1,6 @@
-# verify_acceptance.ps1 rerun evidence (2026-12-18)
+# verify_acceptance.ps1 rerun evidence (2026-12-16)
 
-Date: 2026-12-18
+Date: 2026-12-16
 
 Repository root: `E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-12\moon-opcua-client`
 

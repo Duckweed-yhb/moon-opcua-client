@@ -1,6 +1,6 @@
 # Acceptance rerun before final review
 
-Date: 2026-12-17
+Date: 2026-12-16
 
 Repository root: `E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-12\moon-opcua-client`
 
@@ -38,7 +38,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEnc
   `scripts/check-release.ps1` — every command exit 0.
 - `03-registry.log`: actual `moon search Duckweed/moon-opcua-client --limit 1`
   output line (`Duckweed/moon-opcua-client@0.8.0 (97 downloads)` as measured on
-  2026-12-17).
+  2026-12-16).
 - `04-ci.log`: GitHub Actions API results for run `#86` at release commit
   `a2d88a7` and run `#87` at current HEAD `bea145a`; all five jobs successful in
   both runs (see file for exact job names and conclusions).

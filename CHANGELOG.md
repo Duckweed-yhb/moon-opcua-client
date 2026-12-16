@@ -1,18 +1,25 @@
 # Changelog
 
-## [0.10.3] - 2026-12-18
+## [0.10.4] - 2026-12-16
+
+- 纯文档修订，无代码变更，公开 API 与 `0.10.3` 相同。
+- 修正版本日期：`[0.8.0]`–`[0.10.3]` 的日期此前写成 2026-12-16/17/18，与 tag 提交时间及 GitHub Release 时间不符（`0.8.0` 实际为 2026-12-15，`0.9.0`–`0.10.3` 实际为 2026-12-16），现按实际日期回写。
+- 修正证据目录名（以首次提交时间为准）：`docs/evidence/2026-12-17-acceptance-rerun`、`2026-12-17-deadband-filter`、`2026-12-18-acceptance-script`、`2026-12-18-browse-next` 改为 `2026-12-16-*`；`2026-12-16-silent-publish-liveness` 改为 `2026-12-15-silent-publish-liveness`。README、README_EN、DELIVERY、ROADMAP、ACCEPTANCE 及各目录内 README 的引用同步。
+- README / README_EN / DELIVERY / ROADMAP / ACCEPTANCE 中「2026-12-18 发布 / 本机实测」改为 2026-12-16。
+
+## [0.10.3] - 2026-12-16
 
 - 响应报名初审第四次驳回（驳回理由：申报范围把 Variant 嵌套上限固定为 8 层，而 Part 6 §5.1.9 要求解码器至少支持 100 层）。规范原文：「ExtensionObjects and Variants allow unlimited nesting … Decoders shall support at least 100 nesting levels. Decoders shall report an error if the number of nesting levels exceeds what it supports.」
 - `uabinary/variant.mbt`：`MAX_VARIANT_NESTING` 由 8 改为 100，错误文案随常量生成（第 101 层返回 `uabinary: Variant nesting exceeds 100 levels`）；解码与校验两条路径共用同一上限；`pkg.generated.mbti` 重新生成。
 - 测试（`uabinary/variant_wbtest.mbt`）：原「9 层链被拒」改为三条——100 层链解码成功并逐层走回断言层数 100、校验通过；101 层链解码返回 `exceeds 100 levels`；101 层值校验返回同一错误。四后端测试数 native 251→253、其余三后端 247→249。
 - 口径：该上限的验证方式是本地构造字节与白盒单测，**不是对端服务器**（asyncua 1.1.8 / node-opcua 2.191.0 / open62541 v1.3.19 均不提供 100 层嵌套节点），真实链路证据仍只覆盖两层嵌套；CONFORMANCE §5/§7、CONTRIBUTION 第 9 条、README 中英、DELIVERY、ROADMAP 同步为 100 层并写明验证方式。DiagnosticInfo 自身的 InnerDiagnosticInfo 链上限仍为 8（独立限额，Part 6 未对其提出 100 层要求），文档已把两者区分。
 - 历史条目中的「深度上限 8 层」是 0.7.4–0.10.2 当时的真实值，保留不改。
-## [0.10.2] - 2026-12-18
+## [0.10.2] - 2026-12-16
 
 - 修复 CI #93 open62541 third-implementation cross-check 作业的 step BrowseNext multi-page paging against open62541：示例本身已改成 21 引用 / 5 页（0.10.1 的修正生效，日志实测 Paging full browse: references=21 PASS、page 1..4 references=5、page 5 references=1、Paging pages: 5、Paging references: 21、Paging continuation points distinct: 4 PASS、BrowseNext multi-page PASS），但 workflow 的 grep 断言表仍写死旧值 Paging full browse: references=20 PASS / Paging references: 20，首条报错即 ::error title=open62541 paging assertion missing::Paging full browse: references=20 PASS。
 - .github/workflows/ci.yml 断言表改为 eferences=21 / Paging pages: 5 / Paging references: 21，并新增 Paging continuation points distinct: 4 PASS；未放宽任何断言，.mbt 未改动，四后端测试数仍 native 251 / js 247 / wasm 247 / wasm-gc 247。
 - 文档与发布自检同步：moon.mod、README.md / README_EN.md / DELIVERY.md / CONFORMANCE.md 锚点、docs/ROADMAP.md、docs/ACCEPTANCE.md（164 提交 / 0.10.2）、scripts/verify_acceptance.ps1 常量。
-## [0.10.1] - 2026-12-18
+## [0.10.1] - 2026-12-16
 
 ### 修复
 
@@ -37,7 +44,7 @@
   `0.10.1`；`scripts/verify_acceptance.ps1` 常量更新为 161 提交、`0.10.1`、tag `v0.10.1`。
 - 0.10.0 在注册表上仍可安装，但其 CI run #90 为失败；0.10.1 是同一功能的修正版。
 
-## [0.10.0] - 2026-12-18
+## [0.10.0] - 2026-12-16
 
 ### 新增
 
@@ -52,7 +59,7 @@
     native 242→251、其余三后端 238→247。
   - CI `open62541-crosscheck` job 新增 step `BrowseNext multi-page paging against open62541`，
     日志上传 artifact `open62541-crosscheck-log`。
-- 证据目录 `docs/evidence/2026-12-18-browse-next/`；受控夹具/CI 日志不是 UA-TCP 桩证据，
+- 证据目录 `docs/evidence/2026-12-16-browse-next/`；受控夹具/CI 日志不是 UA-TCP 桩证据，
   asyncua 分页为工具强制、过期游标仍仅单测与桩层覆盖，故 BrowseNext 行记 Partial。
 
 ### 修改
@@ -65,7 +72,7 @@
   `HEAD 领先 tag 仅 docs/scripts` 两种形态。
 - `docs/ACCEPTANCE.md` 更新到 0.10.0。
 
-## [0.9.0] - 2026-12-17
+## [0.9.0] - 2026-12-16
 
 ### 新增
 
@@ -84,7 +91,7 @@
   - `examples/live_deadband` + `scripts/run_deadband_harness.py`：在受控 asyncua 1.1.8
     （`OPCUA_DEADBAND_TRACE=1` 仅添加服务端 `_is_deadband_exceeded` 判定日志，不是 UA-TCP 桩）
     上验证 DataChangeFilter 绝对死区 2.0：死区内写入 25.0/25.8/26.5 被抑制、死区外写入
-    28.0/24.0 恢复投递，客户端 Publish 流与服务端判定日志逐条一致（`docs/evidence/2026-12-17-deadband-filter/`）。
+    28.0/24.0 恢复投递，客户端 Publish 流与服务端判定日志逐条一致（`docs/evidence/2026-12-16-deadband-filter/`）。
   - asyncua 1.1.8 只实现 Absolute 死区，Percent 仅告警；Percent/NoDeadband 由编解码与白盒覆盖，
     CONFORMANCE §4.5 该行记 **Partial**。
   - CI `live-interop` 新增 step `DataChangeFilter absolute deadband suppression and recovery`
@@ -97,10 +104,10 @@
   的版本锚点、测试数（native 242 / 其余 238）、示例/harness 说明与发布版本同步。
 - `services/pkg.generated.mbti` 由 `moon check` 重新生成，导出新增类型与函数；公开 API 为纯新增，
   不破坏既有调用。
-- `docs/ACCEPTANCE.md` 及 `docs/evidence/2026-12-17-acceptance-rerun/` 为验收前 0.8.0
+- `docs/ACCEPTANCE.md` 及 `docs/evidence/2026-12-16-acceptance-rerun/` 为验收前 0.8.0
   （`bea145a`，156 提交）时点的复跑快照，本次发布不再改动。
 
-## [0.8.0] - 2026-12-16
+## [0.8.0] - 2026-12-15
 
 ### 新增
 
@@ -113,7 +120,7 @@
     窗口到期 → `ReconnectScheduled(100)` / `ReconnectScheduled(200)` 退避 →
     `ReconnectExhausted(clientcore: keepalive idle timeout)` 终态 → 应用取消后的
     `ReconnectCancelled(clientcore: keepalive idle timeout)` 终态，终态下不再接受请求。
-  - 证据目录 `docs/evidence/2026-12-16-silent-publish-liveness/`（服务端日志、客户端
+  - 证据目录 `docs/evidence/2026-12-15-silent-publish-liveness/`（服务端日志、客户端
     stdout 与退出码、harness 汇总行、README 说明夹具不是 UA-TCP 桩且静默为注入行为）。
   - 已串入 CI `live-interop` 新增 step `Pure-silent Publish deadline, exhaustion and cancel`
     （既有 step 名称与断言未改）。
@@ -131,7 +138,7 @@
 ### 修改
 
 - `CONFORMANCE.md` §4.6「Publish deadline 与 KeepAlive 空闲窗口」「KeepAlive 超时联动重连规划」
-  改记 Supported 并链接 `docs/evidence/2026-12-16-silent-publish-liveness/`，写明受控夹具限制；
+  改记 Supported 并链接 `docs/evidence/2026-12-15-silent-publish-liveness/`，写明受控夹具限制；
   §9 新增 `.mbti` 生成接口文件的工程约定记录（不改变既有永久非目标）；文件头版本与叙述同步到
   `0.8.0`；CI 实跑记录补 2026-12-15 取证的 run `#85 @ a9de4ac`，旧 run 标注为历史。
 - `README.md` / `README_EN.md`：安装与包信息锚点改到 `0.8.0`，测试数改 226/222，CI 现状表述

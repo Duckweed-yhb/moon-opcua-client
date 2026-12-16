@@ -1,6 +1,6 @@
-# BrowseNext multi-page paging evidence (2026-12-18)
+# BrowseNext multi-page paging evidence (2026-12-16)
 
-Date: 2026-12-18
+Date: 2026-12-16
 
 ## Oracle fixture
 

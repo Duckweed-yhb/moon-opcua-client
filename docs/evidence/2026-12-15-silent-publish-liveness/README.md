@@ -1,6 +1,6 @@
 # Pure-silent Publish deadline and KeepAlive exhaustion/cancel
 
-Date: 2026-12-16
+Date: 2026-12-15
 
 Scenario: the controlled asyncua 1.1.8 server runs with
 `OPCUA_SILENT_PUBLISH=1` (`scripts/run_test_server.py`). It answers
