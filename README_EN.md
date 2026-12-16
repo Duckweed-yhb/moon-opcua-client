@@ -51,10 +51,11 @@ records implementation order. Both documents use the same endpoint.
 ## Installation
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.9.0
+moon add Duckweed/moon-opcua-client@0.10.0
 ```
 
-`0.9.0` was published to Mooncakes on 2026-12-17; verify it with `moon view Duckweed/moon-opcua-client@0.9.0`.
+`0.10.0` was published to Mooncakes on 2026-12-18; verify it with `moon view Duckweed/moon-opcua-client@0.10.0`.
+`0.10.0` completes BrowseNext multi-page paging: the minimal open62541 oracle exposes a `Paging` object with 20 references (4 groups x 5 variables); `examples/live_browse_next` walks it with requestedMaxReferencesPerNode=5 over at least 4 pages and asserts page count, accumulated references, non-empty distinct continuation points on non-final pages, an empty final continuation point, and keyed set equality (NodeId + ReferenceType) with a single full Browse. `BrowsePaginator` adds exact-error safe failures for continuation points over 65535 bytes, an empty point with results, a repeated point from the previous page, and accept_next without a pending point; 9 new white-box tests move the four-backend counts from native 242 / others 238 to native 251 / others 247. `0.9.0` was published to Mooncakes on 2026-12-17.
 `0.9.0` adds DataChangeFilter (MonitoringFilter binary encoding id 724, absolute/percent deadband): `services/subscription.mbt` adds `DataChangeTrigger`, `DeadbandType`, `DataChangeFilter` (with validation), `encode_data_change_filter` / `decode_data_change_filter`, and `encode_create_monitored_items_request_with_data_change_filters` (the existing `encode_create_monitored_items_request` and `MonitoredItem` signature are unchanged); 16 new white-box tests (including exact-error assertions for negative values, out-of-range percent, non-finite values and malformed encodings) move the four-backend counts from native 226 / others 222 to native 242 / others 238; new `examples/live_deadband` + `scripts/run_deadband_harness.py` verify suppression inside and recovery outside an absolute deadband of 2.0 on the controlled asyncua 1.1.8 fixture (`docs/evidence/2026-12-17-deadband-filter/`); percent deadband is not implemented by asyncua 1.1.8 and is covered by codec/white-box tests only, so the CONFORMANCE §4.5 row stays Partial. `0.8.0` was published to Mooncakes on 2026-12-16.
 `0.8.0` closes the remaining pure-silent and exhaustion/cancellation evidence for §4.6 `Publish deadline and KeepAlive idle window` / `KeepAlive timeout driving the reconnect supervisor`: new `examples/live_silent_publish` plus `scripts/run_silent_publish_harness.py` drive the controlled asyncua 1.1.8 fixture with `OPCUA_SILENT_PUBLISH=1`, which consumes every PublishRequest without a response while keeping the TCP link open; on the real clock the client asserts the armed Publish deadline, KeepAlive idle-window expiry, `ReconnectScheduled` backoff retries, `ReconnectExhausted` and `ReconnectCancelled` terminal states (evidence `docs/evidence/2026-12-16-silent-publish-liveness/`). It adds 20 white-box tests (including Publish codec and exact-error invalid-input assertions), moving the four-backend counts from native 206 / others 202 to native 226 / others 222, plus `docs/ACCEPTANCE.md`, the `.mbti` rationale, and number reconciliation.
 `0.7.9` was published to Mooncakes on 2026-12-15.
@@ -102,8 +103,8 @@ acknowledgment range**; **releases before `0.7.4` exclude BuiltInType 23–25 an
 
 ### Quick review entry points
 
-- Package: `moon add Duckweed/moon-opcua-client@0.9.0` and `moon view Duckweed/moon-opcua-client@0.9.0`
-- Automated tests: 242 Native; 238 each on JavaScript, Wasm, and Wasm-GC (measured locally on 2026-12-17, zero failures)
+- Package: `moon add Duckweed/moon-opcua-client@0.10.0` and `moon view Duckweed/moon-opcua-client@0.10.0`
+- Automated tests: 251 Native; 247 each on JavaScript, Wasm, and Wasm-GC (measured locally on 2026-12-18, zero failures)
 - Live peers: asyncua 1.1.8, node-opcua 2.191.0, open62541 v1.3.19; all 26 BuiltInType families of 0–25 have per-family live evidence (`Null` via asyncua, `XmlElement` via node-opcua)
 - CI: repeated green five-job runs on main and tags; the number-reconciliation baseline is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful (including `live OPC UA …`, `open62541 third-implementation cross-check` and `release metadata`), and the 0.8.0 release commit's run `#86 @ a2d88a7` is also green across all five jobs (see `docs/ACCEPTANCE.md`); earlier runs are on the [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions) page
 
@@ -200,7 +201,7 @@ bad code preserved in the result array.
 - 10 s socket receive/send timeouts mapped to distinct errors, mid-frame peer-close detection, and rejection of headers below the minimum frame size or with an unknown message type;
 - Windows/Linux Native TCP complete-frame transport;
 - deterministic protocol examples and real-server handshake/read examples;
-- 242 Native tests and 238 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-17, zero failures);
+- 251 Native tests and 247 tests on each JS, Wasm, and Wasm-GC backend (measured locally on 2026-12-18, zero failures);
 - Ubuntu/Windows CI; the `live-interop` job runs the serial real-server chains on Ubuntu: read/write, reconnect, requeue, subscription lifecycle, bad-code, KeepAlive liveness, pure-silent Publish deadline/exhaustion/cancel, DataChangeFilter absolute deadband suppression/recovery, bucket/FailBack, and outbound/inbound multi-chunk SecureConversation. **It has run green on a GitHub runner**: the number-reconciliation baseline is `#85 @ a9de4ac` (verified 2026-12-15) with all five jobs successful, and the 0.8.0 release commit's run `#86 @ a2d88a7` is also green across all five jobs, including `live OPC UA …` and `release metadata` (see `docs/ACCEPTANCE.md`); earlier green runs are recorded in CONFORMANCE.md §8. A separate `Negative-path UA-TCP stub scenarios` step drives the programmable stub (`scripts/ua_tcp_stub.py`) through inbound sequence skip/replay, notification sequence stale/skipped, the `A` abort chunk and the `Bad_SequenceNumberInvalid` drop branch, grepping 15 markers.
 
 ### Known boundary (caller precondition violation)
@@ -284,6 +285,7 @@ once; the reconnect planner records it as one failure and retries.
 - `examples/live_liveness/`: KeepAlive idle timeout triggering backoff reconnect, subscription and monitored-item rebuild, and resumed delivery;
 - `examples/live_silent_publish/`: pure-silent Publish deadline, KeepAlive idle-window exhaustion and cancel terminal states against the controlled asyncua fixture `OPCUA_SILENT_PUBLISH=1`;
 - `examples/live_deadband/`: DataChangeFilter absolute deadband 2.0 suppression and recovery timing against the controlled asyncua fixture `OPCUA_DEADBAND_TRACE=1`;
+- `examples/live_browse_next/`: BrowseNext multi-page walk over the open62541 oracle's 20-reference `Paging` object (maxReferencesPerNode=5, at least 4 pages) with paged-vs-full keyed set comparison;
 - `examples/live_requeue/`: timed-out request queued for replay; after reconnect a fresh handle/header are assigned, the body is re-encoded, the deadline re-armed, and the response attributed by tag;
 - `examples/live_socket_edge/`: connect-deadline, mid-handshake close, and half-frame truncation socket probe;
 - `examples/live_crosscheck/`: Browse/Read/Write/read-back/close closed loop against the node-opcua second independent implementation server;
@@ -306,7 +308,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native currently runs 242/242; JS, Wasm and Wasm-GC each run 238/238 (measured locally on 2026-12-17, zero failures).
+Native currently runs 251/251; JS, Wasm and Wasm-GC each run 247/247 (measured locally on 2026-12-18, zero failures).
 
 See [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) for the acceptance and submission-material self-check, [DELIVERY.md](DELIVERY.md) for reproduction steps and
 [PROVENANCE.md](PROVENANCE.md) for dependency, adaptation, and license

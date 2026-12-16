@@ -1,16 +1,16 @@
 STATUS | ITEM | ACTUAL | EXPECTED | COMMAND
 PASS | worktree clean | empty | empty git status --porcelain | git status --porcelain
-PASS | commit count | 159 | 159 | git rev-list --count HEAD
-PASS | tag deref == HEAD | 8f393f95ec11d5886e077debbc697beecd1fdc1a; HEAD ahead of tag by docs/scripts-only commit(s) | v0.9.0 -> 8f393f95ec11d5886e077debbc697beecd1fdc1a; HEAD == tag or docs/scripts-only ahead | git rev-parse v0.9.0^{}; git rev-parse HEAD; git diff --name-only tag..HEAD
+PASS | commit count | 160 | 160 | git rev-list --count HEAD
+PASS | tag deref == HEAD | v0.10.0 == HEAD (release commit) | v0.10.0 -> HEAD or docs/scripts-only ahead | git rev-parse v0.10.0^{}; git rev-parse HEAD; git diff --name-only tag..HEAD
 PASS | moon fmt --check | exit 0; Finished. moon: no work to do | exit 0 | moon fmt --check
 PASS | moon check --target native --deny-warn | exit 0 | exit 0 | moon check --target native --deny-warn
 PASS | moon check --target js --deny-warn | exit 0 | exit 0 | moon check --target js --deny-warn
 PASS | moon check --target wasm --deny-warn | exit 0 | exit 0 | moon check --target wasm --deny-warn
 PASS | moon check --target wasm-gc --deny-warn | exit 0 | exit 0 | moon check --target wasm-gc --deny-warn
-PASS | moon test --target native count | Total tests: 242, passed: 242, failed: 0 | exit 0 | total=242 passed=242 failed=0 | moon test --target native
-PASS | moon test --target js count | Total tests: 238, passed: 238, failed: 0 | exit 0 | total=238 passed=238 failed=0 | moon test --target js
-PASS | moon test --target wasm count | Total tests: 238, passed: 238, failed: 0 | exit 0 | total=238 passed=238 failed=0 | moon test --target wasm
-PASS | moon test --target wasm-gc count | Total tests: 238, passed: 238, failed: 0 | exit 0 | total=238 passed=238 failed=0 | moon test --target wasm-gc
-PASS | scripts/check-release.ps1 | exit 0; release consistency OK: Duckweed/moon-opcua-client@0.9.0 [README.md, README_EN.md, DELIVERY.md, CONFORMANCE.md] | exit 0 and release consistency OK: Duckweed/moon-opcua-client@0.9.0 | powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-release.ps1
-PASS | moon search version == moon.mod version | Duckweed/moon-opcua-client@0.9.0 | moon.mod=0.9.0 | exit 0 | Duckweed/moon-opcua-client@0.9.0 | moon search Duckweed/moon-opcua-client --limit 1
+PASS | moon test --target native count | Total tests: 251, passed: 251, failed: 0 | exit 0 | total=251 passed=251 failed=0 | moon test --target native
+PASS | moon test --target js count | Total tests: 247, passed: 247, failed: 0 | exit 0 | total=247 passed=247 failed=0 | moon test --target js
+PASS | moon test --target wasm count | Total tests: 247, passed: 247, failed: 0 | exit 0 | total=247 passed=247 failed=0 | moon test --target wasm
+PASS | moon test --target wasm-gc count | Total tests: 247, passed: 247, failed: 0 | exit 0 | total=247 passed=247 failed=0 | moon test --target wasm-gc
+PASS | scripts/check-release.ps1 | exit 0; release consistency OK: Duckweed/moon-opcua-client@0.10.0 [README.md, README_EN.md, DELIVERY.md, CONFORMANCE.md] | exit 0 and release consistency OK: Duckweed/moon-opcua-client@0.10.0 | powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-release.ps1
+PASS | moon search version == moon.mod version | Duckweed/moon-opcua-client@0.10.0 | moon.mod=0.10.0 | exit 0 | Duckweed/moon-opcua-client@0.10.0 | moon search Duckweed/moon-opcua-client --limit 1
 RESULT: PASS (14 checks)

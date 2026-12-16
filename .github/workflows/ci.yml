@@ -401,6 +401,44 @@ jobs:
             fi
           done
 
+      - name: BrowseNext multi-page paging against open62541
+        shell: bash
+        run: |
+          set +e -uo pipefail
+          /tmp/open62541-oracle/oracle > /tmp/open62541-paging.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if grep -q "open62541 oracle ready" /tmp/open62541-paging.log; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/open62541-paging.log
+              exit 1
+            fi
+            sleep 1
+          done
+          grep -q "paging=ns=.*;s=Paging refs=20" /tmp/open62541-paging.log
+          moon run examples/live_browse_next --target native 127.0.0.1 4842 \
+            | tee /tmp/live-browse-next.log
+          run_status=${PIPESTATUS[0]}
+          if [ "$run_status" -ne 0 ]; then
+            echo "::error title=open62541 paging failed::$(tail -n 3 /tmp/live-browse-next.log | tr '\n' ' ')"
+            cat /tmp/open62541-paging.log
+            exit 1
+          fi
+          for assertion in \
+            "Paging full browse: references=20 PASS" \
+            "Paging pages: " \
+            "Paging references: 20" \
+            "Paging keyed set match: PASS" \
+            "BrowseNext multi-page PASS"; do
+            if ! grep -qF "$assertion" /tmp/live-browse-next.log; then
+              echo "::error title=open62541 paging assertion missing::$assertion"
+              exit 1
+            fi
+          done
+
       - name: Upload cross-check logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -409,4 +447,6 @@ jobs:
           path: |
             /tmp/open62541-oracle.log
             /tmp/open62541-crosscheck.log
+            /tmp/open62541-paging.log
+            /tmp/live-browse-next.log
           if-no-files-found: warn

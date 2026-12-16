@@ -1,10 +1,11 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.9.0`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.10.0`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.10.0` 把 BrowseNext 推进到真实服务器多页实测：open62541 最小 oracle 新增 `Paging` 对象（ns=2;s=Paging，4 组 × 5 变量 = 20 个引用），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 4 页（每页 CP 非空且互不相同、末页 CP 为空、累计 20 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致）；`BrowsePaginator` 新增 CP 超 65535 字节、空 CP 仍返回结果、CP 与上一页重复、无待续 CP 时 accept_next 等安全失败精确错误，9 项白盒测试使四后端测试数 native 242→251、其余 238→247；asyncua 分页夹具为工具强制，故 §4.5 BrowseNext 行记 Partial，过期游标仍仅单测与桩层覆盖。
 `0.9.0` 在 §4.5 CreateMonitoredItems 范围内新增 DataChangeFilter（MonitoringFilter 二进制编码 id 724，绝对/百分比死区）：`services/subscription.mbt` 新增 `DataChangeTrigger`、`DeadbandType`、`DataChangeFilter`（校验有限、非负、Percent 0..100、NoDeadband 须为 0）、`encode_data_change_filter` / `decode_data_change_filter` 与 `encode_create_monitored_items_request_with_data_change_filters`（既有 `encode_create_monitored_items_request` 与 `MonitoredItem` 签名不变）；新增 16 项白盒测试（含负值、越界百分比、非有限值、非法编码精确错误断言），四后端测试数 native 226→242、其余三后端 222→238；`examples/live_deadband` + `scripts/run_deadband_harness.py` 在受控 asyncua 1.1.8（`OPCUA_DEADBAND_TRACE=1`，仅添加服务端判定日志，不是 UA-TCP 桩）上验证绝对死区 2.0 的抑制与恢复（`docs/evidence/2026-12-17-deadband-filter/`）；asyncua 1.1.8 未实现百分比死区，Percent/NoDeadband 仅编解码与白盒覆盖，故 §4.5 该行记 Partial。
 `0.8.0` 关闭 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的余下证据：新增受控 asyncua 1.1.8 的 `OPCUA_SILENT_PUBLISH=1` 夹具（服务器收到 Publish 后不应答并保持 TCP 打开）、`examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，在真实时钟与真实 socket 上验证 Publish deadline、KeepAlive 空闲窗口到期、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（`docs/evidence/2026-12-16-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；新增 `docs/ACCEPTANCE.md` 验收自查、§9 `.mbti` 工程约定记录与数字对账（2026-12-15 取证 154 提交、run `#85 @ a9de4ac`）；库源码与公开 API 与 `0.7.4` 相同。
 `0.7.9` 只加单元测试与文档：把 0.7.8 由 UA-TCP 桩与常驻接收循环验证过的行为补进 `moon test`——新增
@@ -124,7 +125,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
 |---|---|---|---|---|---|
 | Browse（TypeId 527/530） | Supported | `services/browse.mbt` | 前向浏览、引用身份与显示元数据、续传点索引、错误服务/畸形 Boolean 拒绝 | `live_read` 真实浏览 Objects/Demo 分支 | — |
-| BrowseNext（TypeId 533/536）分页 | Supported | `services/browse.mbt`、`clientcore/browse_pager.mbt` | 续传点校验、结果/引用/CP 字节上限、分页页数与累计引用上限、无效/过期游标安全失败 | `live_read` 经受控服务器分页层走完 Browse→BrowseNext | 过期/非法游标路径仅单测与桩层覆盖，未在真实断链上复现 |
+| BrowseNext（TypeId 533/536）分页 | Partial | `services/browse.mbt`、`clientcore/browse_pager.mbt` | 续传点校验、结果/引用/CP 字节上限、分页页数与累计引用上限、无效/过期游标安全失败；CP 超 65535 字节、空 CP 仍返回结果、CP 与上一页重复、无待续 CP 时 `accept_next` 均精确错误；CP 截断字节拒绝 | open62541 最小 oracle（真实第三实现）`Paging` 对象 20 个引用（4 组×5 变量），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 4 页：非末页 CP 非空且互不相同、末页 CP 为空、累计 20 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致（`docs/evidence/2026-12-18-browse-next/`；CI `open62541` job 新增 `BrowseNext multi-page paging against open62541` step，日志 artifact `open62541-crosscheck-log`） | asyncua 1.1.8 的 PagedViewService 是受控工具强制分页（工具强制而非协议实现）；open62541 为真实服务器分页；**过期游标仍仅单测与桩层覆盖**，未在真实服务器复现，故本行记 Partial |
 | Read（TypeId 631/634） | Supported | `services/read.mbt` | Value 属性 13、四种时间戳选择、结果按序号配对、缺结果拒绝、源/服务时间戳与皮秒暴露、诊断数组解码（上限 4096 条） | `live_read` 读取 23.5 并回读校验；写带源时间戳的值后以 `Both` 回读，源时间戳逐 tick 相等、服务时间戳落在本次运行窗口（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） | 其余服务响应的诊断数组于 2026-12-12 补齐解码 |
 | Write（TypeId 673/676） | Supported | `services/write.mbt` | Value 属性 13、结果保序配对、缺结果拒绝、坏状态码保留 | `live_read` 回写 25.75 并回读 25.75；`live_badcode` 写只读变量返回 BadUserAccessDenied（0x801F0000），逐节点结果保序保留 | — |
 | CreateSubscription（TypeId 787/790） | Supported | `services/subscription.mbt` | 限额校验、请求/响应往返 | `live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue` | — |

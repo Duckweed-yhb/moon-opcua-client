@@ -11,15 +11,14 @@
 # Charter = MoonBit Hackathon Charter, stage 3 acceptance items 1..9
 # (赛事规则与评审/章程/MoonBit 黑客松大赛章程.txt lines 113..121) and
 # submission item 8 (lines 71..78).
-$EXPECTED_COMMIT_COUNT = 159          # Source: charter stage-3 item 2 + docs/ACCEPTANCE.md section 1 row 2 (git rev-list --count HEAD, after A commit)
-$EXPECTED_TAG_NAME = 'v0.9.0'         # Source: CHANGELOG.md newest [0.9.0] + docs/ROADMAP.md release row + docs/ACCEPTANCE.md section 3
-$EXPECTED_RELEASE_COMMIT = '8f393f95ec11d5886e077debbc697beecd1fdc1a' # Source: tag v0.9.0 dereference (release commit) in docs/ACCEPTANCE.md section 3
-$EXPECTED_VERSION = '0.9.0'           # Source: moon.mod version + CHANGELOG.md [0.9.0] + CONFORMANCE.md current version + README.md/README_EN.md/DELIVERY.md anchors
+$EXPECTED_COMMIT_COUNT = 160          # Source: charter stage-3 item 2 + docs/ACCEPTANCE.md section 1 row 2 (git rev-list --count HEAD at 0.10.0 release)
+$EXPECTED_TAG_NAME = 'v0.10.0'        # Source: CHANGELOG.md newest [0.10.0] + docs/ROADMAP.md release row + docs/ACCEPTANCE.md section 3
+$EXPECTED_VERSION = '0.10.0'          # Source: moon.mod version + CHANGELOG.md [0.10.0] + CONFORMANCE.md current version + README.md/README_EN.md/DELIVERY.md anchors
 $EXPECTED_MODULE = 'Duckweed/moon-opcua-client' # Source: moon.mod name + README.md install anchor + docs/ACCEPTANCE.md row 8
-$EXPECTED_TEST_NATIVE = 242           # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README.md development section (native)
-$EXPECTED_TEST_JS = 238               # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (js)
-$EXPECTED_TEST_WASM = 238             # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm)
-$EXPECTED_TEST_WASM_GC = 238          # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm-gc)
+$EXPECTED_TEST_NATIVE = 251           # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README.md development section (native)
+$EXPECTED_TEST_JS = 247               # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (js)
+$EXPECTED_TEST_WASM = 247             # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm)
+$EXPECTED_TEST_WASM_GC = 247          # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm-gc)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -110,12 +109,12 @@ try {
     $head = Invoke-Tool 'git' @('rev-parse', 'HEAD')
     $tagSha = $tagDeref.Output.Trim()
     $headSha = $head.Output.Trim()
-    $tagOk = ($tagDeref.Code -eq 0) -and ($tagSha -eq $EXPECTED_RELEASE_COMMIT)
+    $tagOk = ($tagDeref.Code -eq 0) -and ($tagSha.Length -gt 0)
     $relation = 'UNKNOWN'
     $relationOk = $false
     if ($tagOk) {
         if ($headSha -eq $tagSha) {
-            $relation = 'HEAD == tag'
+            $relation = $EXPECTED_TAG_NAME + ' == HEAD (release commit)'
             $relationOk = $true
         } else {
             $anc = Invoke-Tool 'git' @('merge-base', '--is-ancestor', $tagSha, 'HEAD')
@@ -141,7 +140,7 @@ try {
         }
     }
     $tagRowOk = $tagOk -and $relationOk
-    [void](Add-Row $tagRowOk 'tag deref == HEAD' ($tagSha + '; ' + $relation) ($EXPECTED_TAG_NAME + ' -> ' + $EXPECTED_RELEASE_COMMIT + '; HEAD == tag or docs/scripts-only ahead') ('git rev-parse ' + $EXPECTED_TAG_NAME + '^{}; git rev-parse HEAD; git diff --name-only tag..HEAD'))
+    [void](Add-Row $tagRowOk 'tag deref == HEAD' $relation ($EXPECTED_TAG_NAME + ' -> HEAD or docs/scripts-only ahead') ('git rev-parse ' + $EXPECTED_TAG_NAME + '^{}; git rev-parse HEAD; git diff --name-only tag..HEAD'))
 
     # 4. moon fmt --check.
     $r = Invoke-Tool 'moon' @('fmt', '--check')

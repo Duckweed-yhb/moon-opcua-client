@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.10.0] - 2026-12-18
+
+### 新增
+
+- **BrowseNext 真实服务器多页实测**（`CONFORMANCE.md` §4.5 BrowseNext 行改记 Partial）：
+  - `scripts/open62541/demo_server.c` 在 open62541 最小 oracle 中新增 `Paging` 对象
+    （`ns=2;s=Paging`，4 组 × 5 变量 = 20 个引用），真实服务器原生分页。
+  - 新增 `examples/live_browse_next`：以 requestedMaxReferencesPerNode=5 走完至少 4 页，
+    断言页数、累计引用数 20、非末页 ContinuationPoint 非空且互不相同、末页 CP 为空、
+    分页集合与单页全量（maxReferences=0）按 NodeId+ReferenceType 键控完全一致。
+  - `clientcore/browse_pager.mbt` 新增 CP 超 65535 字节、空 CP 仍返回结果、CP 与上一页重复、
+    无待续 CP 时 `accept_next` 的安全失败精确错误；新增 9 项白盒测试，四后端测试数
+    native 242→251、其余三后端 238→247。
+  - CI `open62541-crosscheck` job 新增 step `BrowseNext multi-page paging against open62541`，
+    日志上传 artifact `open62541-crosscheck-log`。
+- 证据目录 `docs/evidence/2026-12-18-browse-next/`；受控夹具/CI 日志不是 UA-TCP 桩证据，
+  asyncua 分页为工具强制、过期游标仍仅单测与桩层覆盖，故 BrowseNext 行记 Partial。
+
+### 修改
+
+- `CONFORMANCE.md` 文件头版本与叙述同步到 `0.10.0`；§4.5 BrowseNext 行记 Partial 并写明缺口；
+  `README.md` / `README_EN.md` / `DELIVERY.md` / `docs/ROADMAP.md` 版本锚点、测试数、
+  `examples/live_browse_next` 说明同步。
+- `scripts/verify_acceptance.ps1` 常量表更新为 160 提交、0.10.0、tag `v0.10.0`、
+  native 251 / js 247 / wasm 247 / wasm-gc 247；tag 检查支持 `HEAD == tag` 与
+  `HEAD 领先 tag 仅 docs/scripts` 两种形态。
+- `docs/ACCEPTANCE.md` 更新到 0.10.0。
+
 ## [0.9.0] - 2026-12-17
 
 ### 新增

@@ -267,3 +267,196 @@ test "initial Browse rejects a failed result status" {
     Err("clientcore: Browse result failed with StatusCode 2150891520"),
   )
 }
+
+///|
+test "three pages walk until the continuation point clears" {
+  let limits = PagedBrowseLimits::new(8, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], Some([1])))
+  .unwrap()
+  let header = @services.RequestHeader::anonymous(0L, 1L, 1000L).unwrap()
+  ignore(paginator.next_continuation(header).unwrap())
+  paginator
+  .accept_next(browse_next_response([fixture_reference("B")], Some([2]), 0L))
+  .unwrap()
+  assert_true(paginator.has_more())
+  let request = paginator.next_continuation(header).unwrap()
+  assert_eq(request.continuation_points, [[2]])
+  paginator
+  .accept_next(browse_next_response([fixture_reference("C")], None, 0L))
+  .unwrap()
+  assert_false(paginator.has_more())
+  assert_eq(paginator.pages_used(), 3)
+  assert_eq(paginator.reference_count(), 3)
+  assert_eq(paginator.references().map(r => r.browse_name.name), ["A", "B", "C"])
+}
+
+///|
+test "empty continuation point with results is rejected with exact error" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  assert_eq(
+    paginator.begin_browse(browse_response([fixture_reference("A")], Some([]))),
+    Err("clientcore: continuation point is empty yet results were returned"),
+  )
+  assert_eq(
+    paginator.error(),
+    Some("clientcore: continuation point is empty yet results were returned"),
+  )
+}
+
+///|
+test "empty continuation point without results ends the walk cleanly" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator.begin_browse(browse_response([], Some([]))).unwrap()
+  assert_false(paginator.has_more())
+  assert_eq(paginator.pending_count(), 0)
+  assert_eq(
+    paginator.next_continuation(
+      @services.RequestHeader::anonymous(0L, 1L, 1000L).unwrap(),
+    ),
+    Err("clientcore: no continuation point to continue"),
+  )
+}
+
+///|
+test "oversized continuation point is rejected by the paginator" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  let huge : Array[Int32] = []
+  for i in 0..<65_536 {
+    huge.push(i & 0xFF)
+  }
+  assert_eq(
+    paginator.begin_browse(
+      browse_response([fixture_reference("A")], Some(huge)),
+    ),
+    Err("clientcore: continuation point exceeds 65535 bytes"),
+  )
+}
+
+///|
+test "repeated continuation point from previous page is rejected" {
+  let limits = PagedBrowseLimits::new(8, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], Some([7])))
+  .unwrap()
+  assert_eq(
+    paginator.accept_next(
+      browse_next_response([fixture_reference("B")], Some([7]), 0L),
+    ),
+    Err("clientcore: continuation point repeated from previous page"),
+  )
+  assert_eq(paginator.reference_count(), 1)
+}
+
+///|
+test "accept_next without a pending continuation point is rejected" {
+  let limits = PagedBrowseLimits::new(4, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], None))
+  .unwrap()
+  assert_eq(
+    paginator.accept_next(
+      browse_next_response([fixture_reference("B")], None, 0L),
+    ),
+    Err("clientcore: no continuation point is pending"),
+  )
+}
+
+///|
+test "empty continuation point in BrowseNext with results is rejected" {
+  let limits = PagedBrowseLimits::new(8, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  paginator
+  .begin_browse(browse_response([fixture_reference("A")], Some([3])))
+  .unwrap()
+  assert_eq(
+    paginator.accept_next(
+      browse_next_response([fixture_reference("B")], Some([]), 0L),
+    ),
+    Err("clientcore: continuation point is empty yet results were returned"),
+  )
+}
+
+///|
+test "multiple pending continuation points keep their order across pages" {
+  let limits = PagedBrowseLimits::new(8, 100).unwrap()
+  let paginator = BrowsePaginator::new(limits)
+  let first : @services.BrowseResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    },
+    results: [
+      {
+        status_code: 0L,
+        continuation_point: Some([1]),
+        references: [fixture_reference("A")],
+      },
+      {
+        status_code: 0L,
+        continuation_point: Some([2]),
+        references: [fixture_reference("B")],
+      },
+    ],
+    diagnostics: [],
+  }
+  paginator.begin_browse(first).unwrap()
+  let header = @services.RequestHeader::anonymous(0L, 2L, 1000L).unwrap()
+  assert_eq(paginator.next_continuation(header).unwrap().continuation_points, [
+    [1],
+    [2],
+  ])
+  let second : @services.BrowseNextResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
+    results: [
+      {
+        status_code: 0L,
+        continuation_point: Some([3]),
+        references: [fixture_reference("C")],
+      },
+      { status_code: 0L, continuation_point: None, references: [], },
+    ],
+    diagnostics: [],
+  }
+  paginator.accept_next(second).unwrap()
+  assert_eq(paginator.next_continuation(header).unwrap().continuation_points, [
+    [3],
+  ])
+}
+
+///|
+test "truncated continuation point bytes are rejected by the decoder" {
+  let wire = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 536L).unwrap(),
+  )
+  wire.append(
+    @services.encode_response_header({
+      timestamp: 0L,
+      request_handle: 1L,
+      service_result: 0L,
+      string_table: [],
+    }),
+  )
+  wire.append([1, 0, 0, 0])
+  wire.append([0, 0, 0, 0])
+  wire.append([4, 0, 0, 0])
+  wire.push(9)
+  wire.push(9)
+  assert_eq(
+    @services.decode_browse_next_response(wire, 0),
+    Err("services: invalid Browse ByteString length"),
+  )
+}

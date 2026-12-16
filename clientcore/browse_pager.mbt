@@ -41,9 +41,28 @@ pub struct BrowsePaginator {
   limits : PagedBrowseLimits
   pages : Array[Int32]
   pending : Array[Array[Int32]]
+  seen_points : Array[Array[Int32]]
   references : Array[@services.ReferenceDescription]
   released : Array[Bool]
   failed : Array[String?]
+}
+
+///|
+/// Maximum continuation-point token size accepted by the planner.
+let max_continuation_point_bytes : Int32 = 65_535
+
+///|
+/// Byte-wise comparison of two continuation-point tokens.
+fn same_continuation_point(a : Array[Int32], b : Array[Int32]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for i in 0..<a.length() {
+    if a[i] != b[i] {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -53,10 +72,42 @@ pub fn BrowsePaginator::new(limits : PagedBrowseLimits) -> BrowsePaginator {
     limits,
     pages: [0],
     pending: [],
+    seen_points: [],
     references: [],
     released: [false],
     failed: [None],
   }
+}
+
+///|
+/// Validate and record a non-empty continuation point. Rejects oversized tokens,
+/// empty tokens that accompany results, and tokens already seen on an earlier
+/// page so a faulty server cannot drive the walk into a repeat loop.
+fn BrowsePaginator::note_continuation(
+  self : BrowsePaginator,
+  point : Array[Int32],
+  has_results : Bool,
+) -> Result[Unit, String] {
+  if point.length() == 0 {
+    if has_results {
+      return self.fail(
+        "clientcore: continuation point is empty yet results were returned",
+      )
+    }
+    return Ok(())
+  }
+  if point.length() > max_continuation_point_bytes {
+    return self.fail("clientcore: continuation point exceeds 65535 bytes")
+  }
+  for seen in self.seen_points {
+    if same_continuation_point(seen, point) {
+      return self.fail(
+        "clientcore: continuation point repeated from previous page",
+      )
+    }
+  }
+  self.seen_points.push(point.copy())
+  Ok(())
 }
 
 ///|
@@ -124,6 +175,14 @@ pub fn BrowsePaginator::begin_browse(
         result.status_code.to_string(),
       )
     }
+    match result.continuation_point {
+      Some(cp) =>
+        match self.note_continuation(cp, result.references.length() > 0) {
+          Err(e) => return Err(e)
+          Ok(_) => if cp.length() > 0 { self.pending.push(cp.copy()) }
+        }
+      None => ()
+    }
     if self.references.length() + result.references.length() >
       self.limits.max_references {
       return self.fail(
@@ -133,10 +192,6 @@ pub fn BrowsePaginator::begin_browse(
     }
     for reference in result.references {
       self.references.push(reference)
-    }
-    match result.continuation_point {
-      Some(cp) if !cp.is_empty() => self.pending.push(cp.copy())
-      _ => ()
     }
   }
   self.pages[0] = 1
@@ -197,6 +252,9 @@ pub fn BrowsePaginator::accept_next(
       response.response_header.service_result.to_string(),
     )
   }
+  if self.pending.length() == 0 {
+    return self.fail("clientcore: no continuation point is pending")
+  }
   if response.results.length() != self.pending.length() {
     return self.fail(
       "clientcore: BrowseNext result count " +
@@ -217,6 +275,14 @@ pub fn BrowsePaginator::accept_next(
         "; the continuation point may be invalid or expired",
       )
     }
+    match result.continuation_point {
+      Some(cp) =>
+        match self.note_continuation(cp, result.references.length() > 0) {
+          Err(e) => return Err(e)
+          Ok(_) => if cp.length() > 0 { next_pending.push(cp.copy()) }
+        }
+      None => ()
+    }
     if self.references.length() + result.references.length() >
       self.limits.max_references {
       return self.fail(
@@ -226,10 +292,6 @@ pub fn BrowsePaginator::accept_next(
     }
     for reference in result.references {
       self.references.push(reference)
-    }
-    match result.continuation_point {
-      Some(cp) if !cp.is_empty() => next_pending.push(cp.copy())
-      _ => ()
     }
   }
   self.pending.clear()

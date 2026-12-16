@@ -55,6 +55,7 @@ pub struct BrowsePaginator {
   limits : PagedBrowseLimits
   pages : Array[Int32]
   pending : Array[Array[Int32]]
+  seen_points : Array[Array[Int32]]
   references : Array[@services.ReferenceDescription]
   released : Array[Bool]
   failed : Array[String?]

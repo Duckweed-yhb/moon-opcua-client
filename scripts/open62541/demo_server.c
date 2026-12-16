@@ -97,9 +97,61 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
+    /* Paging fixture: 20 references under ns=<ns>;s=Paging (4 groups x 5
+     * variables), so Browse with requestedMaxReferencesPerNode=5 yields four
+     * pages with distinct continuation points. */
+    UA_ObjectAttributes paging_attr = UA_ObjectAttributes_default;
+    paging_attr.displayName = UA_LOCALIZEDTEXT("en-US", "Paging");
+    rc = UA_Server_addObjectNode(server,
+                                 UA_NODEID_STRING(ns, "Paging"),
+                                 UA_NODEID_NUMERIC(0, UA_NS0ID_OBJECTSFOLDER),
+                                 UA_NODEID_NUMERIC(0, UA_NS0ID_ORGANIZES),
+                                 UA_QUALIFIEDNAME(ns, "Paging"),
+                                 UA_NODEID_NUMERIC(0, UA_NS0ID_BASEOBJECTTYPE),
+                                 paging_attr, NULL, NULL);
+    if(rc != UA_STATUSCODE_GOOD) {
+        fprintf(stderr, "addObjectNode(Paging) failed: %s\n",
+                UA_StatusCode_name(rc));
+        UA_Server_delete(server);
+        return EXIT_FAILURE;
+    }
+    for(int group = 1; group <= 4; ++group) {
+        for(int item = 1; item <= 5; ++item) {
+            char node_id[48];
+            char display_name[32];
+            snprintf(node_id, sizeof(node_id), "Paging.Group%d.Item%d", group,
+                     item);
+            snprintf(display_name, sizeof(display_name), "Group%d.Item%d", group,
+                     item);
+            UA_Double value = (UA_Double)((group - 1) * 5 + item);
+            UA_VariableAttributes item_attr = UA_VariableAttributes_default;
+            UA_Variant_setScalar(&item_attr.value, &value,
+                                 &UA_TYPES[UA_TYPES_DOUBLE]);
+            item_attr.displayName =
+                UA_LOCALIZEDTEXT("en-US", display_name);
+            item_attr.dataType = UA_TYPES[UA_TYPES_DOUBLE].typeId;
+            item_attr.valueRank = UA_VALUERANK_SCALAR;
+            item_attr.accessLevel = UA_ACCESSLEVELMASK_READ;
+            rc = UA_Server_addVariableNode(
+                server, UA_NODEID_STRING(ns, node_id),
+                UA_NODEID_STRING(ns, "Paging"),
+                UA_NODEID_NUMERIC(0, UA_NS0ID_HASCOMPONENT),
+                UA_QUALIFIEDNAME(ns, display_name),
+                UA_NODEID_NUMERIC(0, UA_NS0ID_BASEDATAVARIABLETYPE),
+                item_attr, NULL, NULL);
+            if(rc != UA_STATUSCODE_GOOD) {
+                fprintf(stderr, "addVariableNode(%s) failed: %s\n", node_id,
+                        UA_StatusCode_name(rc));
+                UA_Server_delete(server);
+                return EXIT_FAILURE;
+            }
+        }
+    }
+
     printf("open62541 oracle ready: opc.tcp://127.0.0.1:4842 "
-           "node=ns=%u;s=Demo.Temperature value=23.5\n",
-           (unsigned)ns);
+           "node=ns=%u;s=Demo.Temperature value=23.5 "
+           "paging=ns=%u;s=Paging refs=20\n",
+           (unsigned)ns, (unsigned)ns);
     fflush(stdout);
 
     rc = UA_Server_run(server, &running);
