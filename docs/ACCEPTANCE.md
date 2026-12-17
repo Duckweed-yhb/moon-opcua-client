@@ -16,7 +16,7 @@
 | 验收条款（章程原文） | 现状 | 证据 | 复跑命令（仓库根）→ exit / 实际输出首行 | 缺口 |
 |---|---|---|---|---|
 | 1. 项目以 MoonBit 为主要实现语言； | 满足 | 库本体位于 `uatcp/`、`securechannel/`、`uabinary/`、`services/`、`clientcore/`、`transport/`，除 Native TCP FFI 的 `transport/tcp_stub.c` 外全部为 MoonBit 源码；`moon.mod` 模块名 `Duckweed/moon-opcua-client`；`scripts/*.py`、`scripts/open62541/demo_server.c` 与 `scripts/node-opcua/*.mjs` 仅作受控测试对端与互操作编排，不随库发布 | `moon check --target native --deny-warn` → exit 0；见 scripts/verify_acceptance.ps1（复跑方式见 scripts/verify_acceptance.ps1） | — |
-| 2. GitHub 仓库公开可访问，提交记录清晰； | 满足 | 仓库 <https://github.com/Duckweed-yhb/moon-opcua-client> 公开；HEAD 实测 **168** 个连续有效提交；annotated tag `v0.10.5` 指向 0.10.5 发布提交 `001c518`，`main` 比该提交多一个纯文档提交（`git diff --name-only v0.10.5..HEAD` 只有 `.md` 与验收脚本常量）；`git status --porcelain` 为空 | `git rev-list --count HEAD` → exit 0 / `168`；tag 解引用见脚本表 | — |
+| 2. GitHub 仓库公开可访问，提交记录清晰； | 满足 | 仓库 <https://github.com/Duckweed-yhb/moon-opcua-client> 公开；HEAD 实测 **169** 个连续有效提交；annotated tag `v0.10.5` 指向 0.10.5 发布提交 `001c518`，`main` 比该提交多一个纯文档提交（`git diff --name-only v0.10.5..HEAD` 只有 `.md` 与验收脚本常量）。验收脚本的 tag 检查只放行 `docs/` 路径，因此在该提交随下一版发布前，脚本第 3 行「tag deref == HEAD」报 FAIL，其余 13 项 PASS；这是未发版的文档修订的预期结果，不是发布内容漂移；`git status --porcelain` 为空 | `git rev-list --count HEAD` → exit 0 / `169`；tag 解引用见脚本表 | — |
 | 3. 源代码结构清晰，能够完成声明的核心功能； | 满足 | 包分层见 `README.md`「包结构」与 `README_EN.md`「Layout」；能力矩阵与限制见 `CONFORMANCE.md` §3–§7；封闭服务集合不含新服务；三套独立实现（asyncua、node-opcua、open62541）交叉验证，BrowseNext 多页在 open62541 oracle 上实测 | 四目标 check/test 见 scripts/verify_acceptance.ps1（复跑方式见 scripts/verify_acceptance.ps1） | 过期游标仍仅单测与桩层覆盖（见 CONFORMANCE §4.5） |
 | 4. 提供 README，说明项目目标、安装方式、使用方法和示例，并可复现； | 满足 | `README.md` / `README_EN.md`：安装锚点 `Duckweed/moon-opcua-client@0.10.5`、目标/用法/示例/复现步骤；`DELIVERY.md` 复现清单与版本声明 | `git ls-files README.md README_EN.md DELIVERY.md` → exit 0；锚点由 `scripts/check-release.ps1` 校验 | — |
 | 5. 使用持续集成工具并且覆盖检查、构建、测试流程； | 满足 | `.github/workflows/ci.yml`：`protocol matrix`（Ubuntu/Windows fmt、四目标 check/build/test、handshake）、`release metadata`、`live-interop`、`open62541 third-implementation cross-check`（新增 `BrowseNext multi-page paging against open62541` step，日志 artifact `open62541-crosscheck-log`） | 本地 `scripts/check-release.ps1` 与四目标命令见 scripts/verify_acceptance.ps1（复跑方式见 scripts/verify_acceptance.ps1）；最新已核实 run 见报告 | — |
@@ -36,14 +36,14 @@
 5. **拟实现的核心功能**：已写（第 22–28 行），与 CONFORMANCE §3 封闭范围一致。✅
 6. **是否为原创项目、移植项目或参考已有开源项目**：已写明原创、非移植（第 5、24 行）。✅
 7. **如为移植项目，需说明参考项目名称、来源链接和许可证**：不适用（非移植）；已说明 moonua@0.3.0 Apache-2.0 复用边界。✅
-8. **GitHub 仓库链接，含有不少于 10 个有效 commits**：链接见第 7 行；HEAD 实测 168 个连续有效提交，无空提交/重复提交（见 scripts/verify_acceptance.ps1 本轮输出）。✅
+8. **GitHub 仓库链接，含有不少于 10 个有效 commits**：链接见第 7 行；HEAD 实测 169 个连续有效提交，无空提交/重复提交（见 scripts/verify_acceptance.ps1 本轮输出）。✅
 
 ## 三、口径说明
 
 - **统一实测口径**：提交数、测试数、发布版本与脚本检查以 `scripts/verify_acceptance.ps1`
   的一次真实运行为准，完整输出在 `docs/evidence/2026-12-16-acceptance-script/`。
-- **提交数与 tag**：`git rev-list --count HEAD` 实测 **168**；annotated tag `v0.10.5`
-  指向 0.10.5 发布提交 `001c518`；`main` 在其之上多一个纯文档提交（0.10.5 之后的规范引用措辞修订，未发版），`git status --porcelain` 为空。
+- **提交数与 tag**：`git rev-list --count HEAD` 实测 **169**；annotated tag `v0.10.5`
+  指向 0.10.5 发布提交 `001c518`；`main` 在其之上多一个纯文档提交（0.10.5 之后的规范引用措辞修订，未发版），`git status --porcelain` 为空；验收脚本第 3 行因此报 FAIL，直到该提交随下一版发布。
 - **测试数**：Native **253/253**，JavaScript/Wasm/Wasm-GC 各 **249/249**，失败 0。
 - **mooncakes**：版本行 `Duckweed/moon-opcua-client@0.10.5` 与 `moon.mod` 一致。
 - **BrowseNext 口径**：open62541 最小 oracle 原生分页提供 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`）/ maxReferencesPerNode=5
