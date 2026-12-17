@@ -25,6 +25,12 @@ let max_browse_references : Int32 = 100_000
 let max_continuation_point_bytes : Int32 = 65_535
 
 ///|
+/// Request-side cap on the continuationPoints array of one BrowseNext call.
+/// Symmetric with the 100000-entry decode cap on Browse/BrowseNext results so
+/// a caller cannot hand the encoder an unbounded request either.
+let max_browse_next_points : Int32 = 100_000
+
+///|
 /// One node and reference filter in a Browse request.
 #derive(Eq, Debug)
 pub(all) struct BrowseDescription {
@@ -66,9 +72,17 @@ pub fn BrowseNextRequest::new(
   if continuation_points.is_empty() {
     return Err("services: BrowseNext requires at least one continuation point")
   }
+  if continuation_points.length() > max_browse_next_points {
+    return Err(
+      "services: BrowseNext accepts at most 100000 continuation points",
+    )
+  }
   for point in continuation_points {
     if point.is_empty() {
       return Err("services: BrowseNext continuation point must not be empty")
+    }
+    if point.length() > max_continuation_point_bytes {
+      return Err("services: BrowseNext continuation point exceeds 65535 bytes")
     }
   }
   Ok({ request_header, release_continuation_points, continuation_points, })

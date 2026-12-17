@@ -1,0 +1,36 @@
+open62541 v1.3.19 stale/invalid continuation point evidence - command record
+date: 2026-12-17 (UTC+0800)
+host: Windows 10.0.22631 AMD64, local machine
+repo: 2026-12/moon-opcua-client, branch main, base commit 4eded98 (working tree with the 0.10.6 changes)
+upstream: https://github.com/open62541/open62541 tag v1.3.19 commit 00c485444eba6039f952a343dbd5cf4dd07800f5
+deps/ua-nodeset: f71b3f411d5cb16097c3ae0c744f67ad45535ffb (Schema/Opc.Ua.NodeSet2.xml 2911132 B, NodeIds.csv 1078291 B, StatusCode.csv 26553 B, Opc.Ua.Types.bsd 180469 B)
+toolchain: Visual Studio 2022 BuildTools MSVC 19.44.35229 (cl.exe 14.44.35207 HostX64/x64), CMake 3.31.6 (cmake-3.31.6-windows-x86_64.zip), Python 3.13.5 (E:/py/anconda_download/python.exe), generator NMake Makefiles
+build work dir: C:\o62541work (ASCII path; MSVC link.exe exits LNK1201 writing the PDB under the non-ASCII repo path 03-竞赛)
+
+1) cmake -S C:\o62541work\open62541 -B C:\o62541work\build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DUA_ENABLE_AMALGAMATION=ON -DUA_ENABLE_ENCRYPTION=OFF -DUA_NAMESPACE_ZERO=FULL -DUA_BUILD_EXAMPLES=OFF -DPython3_EXECUTABLE=E:/py/anconda_download/python.exe
+   exit 0; -- open62541 Version: v1.3.19; Architectures included in amalgamation: win32;posix; selected architecture: win32; Configuring done (23.8s); Generating done (0.5s)
+2) cmake --build C:\o62541work\build
+   exit 0; [100%] Linking C static library bin\open62541.lib; [100%] Built target open62541
+3) cl /nologo /O2 /Fe:C:\o62541work\oracle.exe C:\o62541work\demo_server.c C:\o62541work\build\open62541.c /IC:\o62541work\build ws2_32.lib
+   exit 0; artifacts: open62541.c 11166445 B, open62541.h 2412749 B, bin\open62541.lib 11721474 B, oracle.exe 5177344 B
+4) C:\o62541work\oracle.exe > C:\o62541work\server.log 2>&1
+   listening on opc.tcp://127.0.0.1:4842; ready line: open62541 oracle ready: opc.tcp://127.0.0.1:4842 node=ns=2;s=Demo.Temperature value=23.5 paging=ns=2;s=Paging refs=20
+5) moon run examples/live_browse_next --target native 127.0.0.1 4842  (repo root)
+   exit 0; run twice, 1536-byte stdout identical both times; 03-live_browse_next.log is the second run; 02 records both sessions
+
+assertions required in the client output (also grepped line by line by CI step "BrowseNext multi-page paging against open62541"):
+  Paging full browse: references=21 PASS
+  Paging pages: 5
+  Paging references: 21
+  Paging continuation points distinct: 4 PASS
+  Paging keyed set match: PASS
+  [stale-cp] Scenario 1 released continuation point: status_code=0x804A0000 BadContinuationPointInvalid references_kept=21 channel_usable=PASS
+  [stale-cp] Scenario 2 tampered continuation point: status_code=0x804A0000 BadContinuationPointInvalid references_kept=21 channel_usable=PASS
+  [stale-cp] Scenario 3 empty continuationPoints array: rejected=services: BrowseNext requires at least one continuation point references_kept=21 channel_usable=PASS
+  [stale-cp] Scenario 3 over-limit continuationPoints array: rejected=services: BrowseNext accepts at most 100000 continuation points references_kept=21 channel_usable=PASS
+  [stale-cp] Scenario 3 over-limit continuation point token: rejected=services: BrowseNext continuation point exceeds 65535 bytes references_kept=21 channel_usable=PASS
+  [stale-cp] Scenario 4 continuation point pool exhausted: status_code=0x804B0000 BadNoContinuationPoints references_kept=21 channel_usable=PASS
+  [stale-cp] BrowseNext stale continuation point PASS
+  BrowseNext multi-page PASS
+
+result: all assertions present, client exit 0; server session shows create/activate/browse/close cleanly

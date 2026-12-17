@@ -275,3 +275,46 @@ test "BrowseNextResponse rejects an oversized continuation point" {
     Err("services: invalid Browse ByteString length"),
   )
 }
+
+///|
+test "BrowseNext constructor rejects empty and over-limit continuation points" {
+  let header = RequestHeader::anonymous(0L, 7L, 5000L).unwrap()
+  assert_eq(
+    BrowseNextRequest::new(header, false, []),
+    Err("services: BrowseNext requires at least one continuation point"),
+  )
+  assert_eq(
+    BrowseNextRequest::new(header, true, [[]]),
+    Err("services: BrowseNext continuation point must not be empty"),
+  )
+  // 100_001 entries exceeds the request-side array cap.
+  let point = [1]
+  let too_many : Array[Array[Int32]] = []
+  for _ in 0..<100_001 {
+    too_many.push(point)
+  }
+  assert_eq(
+    BrowseNextRequest::new(header, false, too_many),
+    Err("services: BrowseNext accepts at most 100000 continuation points"),
+  )
+  // A 65536-byte token exceeds the 64 KiB continuation-point cap.
+  let huge : Array[Int32] = []
+  for i in 0..<65_536 {
+    huge.push(i & 0xFF)
+  }
+  assert_eq(
+    BrowseNextRequest::new(header, false, [huge]),
+    Err("services: BrowseNext continuation point exceeds 65535 bytes"),
+  )
+  // Boundaries that stay inside both caps are still accepted.
+  let boundary : Array[Int32] = []
+  for i in 0..<65_535 {
+    boundary.push(i & 0xFF)
+  }
+  let max_points : Array[Array[Int32]] = []
+  for _ in 0..<100_000 {
+    max_points.push(point)
+  }
+  assert_true(BrowseNextRequest::new(header, false, max_points) is Ok(_))
+  assert_true(BrowseNextRequest::new(header, false, [boundary]) is Ok(_))
+}

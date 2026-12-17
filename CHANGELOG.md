@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.6] - 2026-12-17
+
+### BrowseNext 过期/非法游标真实服务器复现
+
+- 在**真实 open62541 v1.3.19 服务器**上复现 BrowseNext 过期/非法 ContinuationPoint 的安全失败路径（`examples/live_browse_next` 扩展 4 个场景，证据 `docs/evidence/2026-12-17-browse-next-stale-cp/`）。本机用 VS 2022 BuildTools 的 `cl.exe`（MSVC 19.44.35229）与便携 CMake 3.31.6 在 ASCII 工作目录 `C:\o62541work` 从固定 tag `v1.3.19`（commit `00c485444eba6039f952a343dbd5cf4dd07800f5`）源码构建 amalgamation（CMake 选项与 `scripts/open62541/build_and_run.sh` 相同），启动本仓未改动的 `scripts/open62541/demo_server.c`（端口 4842，同一节点集），再用 `moon run examples/live_browse_next --target native 127.0.0.1 4842` 连接：
+  - 场景 1 已释放游标：`Browse(Paging, maxRefs=5)` 取 CP → `BrowseNext(releaseContinuationPoints=true)` 释放 → 再用同一 CP 发 `BrowseNext(release=false)`，服务器逐结果返回 `BadContinuationPointInvalid`（`0x804A0000`）；`BrowsePaginator::next_continuation` 对已释放走查返回 `clientcore: continuation points were released; no continuation remains`。
+  - 场景 2 篡改游标：把 16 字节 GUID 令牌首尾字节各 +1，服务器返回 `0x804A0000`；`accept_next` 以 `clientcore: BrowseNext result 0 failed with StatusCode 2152333312; the continuation point may be invalid or expired` 失败，该走查已收集的 5 条引用保留。
+  - 场景 3 空 / 超上限 `continuationPoints` 数组：`BrowseNextRequest::new` 本地精确拒绝（空数组 `services: BrowseNext requires at least one continuation point`、100001 项数组 `services: BrowseNext accepts at most 100000 continuation points`、65536 字节单游标 `services: BrowseNext continuation point exceeds 65535 bytes`），未发任何字节。
+  - 场景 4 会话游标池耗尽：open62541 `UA_MAXCONTINUATIONPOINTS = 5`，持有 5 个未释放分页 CP 后第 6 次 `Browse(maxRefs=5)` 返回逐结果 `BadNoContinuationPoints`（`0x804B0000`），`begin_browse` 以 `clientcore: Browse result failed with StatusCode 2152398848` 拒绝，随后释放 5 个游标均 Good。
+  - 每个场景后都断言：已完成走查的 21 条引用与单页全量按 NodeId+ReferenceType 键控一致、同一会话通道可继续 Browse（21 条引用）。日志见 `docs/evidence/2026-12-17-browse-next-stale-cp/`（`01-open62541-build.log`、`02-open62541-server.log`、`03-live_browse_next.log`、`04-harness.log`、`README.md`）。
+- 仍未复现（§4.5 BrowseNext 行保持 Partial 的原因）：open62541 v1.3.19 的 `ContinuationPoint` 结构（`src/server/ua_services_view.c:455`）无时间戳/TTL 字段，只在显式释放、分支取尽或 Session 销毁时移除，故「超时过期」在真实服务器上不可构造，仍由单测覆盖；asyncua 1.1.8 分页仍为受控工具强制。
+- `services/browse.mbt`：`BrowseNextRequest::new` 新增请求侧上限——`continuationPoints` 数组最多 100000 项（`services: BrowseNext accepts at most 100000 continuation points`）、单个游标最多 65535 字节（`services: BrowseNext continuation point exceeds 65535 bytes`），与结果解码上限对称；`services/browse_wbtest.mbt` 新增 1 项白盒测试（含 65535 字节与 100000 项两条边界通过断言）。四后端测试数 native 253→254、js/wasm/wasm-gc 各 249→250。
+- `.github/workflows/ci.yml`：`BrowseNext multi-page paging against open62541` step 的断言表加入 7 条 `[stale-cp]` 逐行 grep（既有断言与 step 名不变；本次提交前该 CI 运行尚未发生，本地运行记录见证据目录）。
+- 文档同步：`CONFORMANCE.md` 版本头 `0.10.6`、新增 0.10.6 叙述段、§4.5 BrowseNext 行移除已复现子项的 Partial 依据并保留不可构造的超时过期与 asyncua 工具强制分页（写明原因），§8「当前未结」四项→三项；`docs/ROADMAP.md` 该条目已完成子项标注 2026-12-17 并保留未完成子项，发布行与 open62541 本机构建说明同步；`docs/ACCEPTANCE.md` 恢复「main == tag」口径（删除 0.10.5 之后未发版文档提交导致 tag 行 FAIL 的临时说明），提交数 170、测试数 254/250、版本与 BrowseNext 口径同步；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`scripts/open62541/README.md` 的版本锚点 `0.10.5`→`0.10.6`、测试数与本机构建/BrowseNext 口径同步；`scripts/verify_acceptance.ps1` 常量（提交数 170、tag `v0.10.6`、版本 `0.10.6`、测试数 254/250/250/250）。
+- 吸收 `0.10.5` 之后两笔未发版文档提交：① `87dc1ce` 补 DiagnosticInfo 嵌套限额的 Part 6 v105 §5.2.2.12 引用（解码器至少支持 4 层递归、预期不超过 10 层，8 层在此范围内）与 Variant 携带 DiagnosticInfo 的容错说明（§5.1.9 说明 Variant 不应携带 DiagnosticInfo，解码器对编码字节 25 按容错解码并保留）；② `4eded98` 关于未发版文档提交导致验收脚本 tag 行 FAIL 的说明——0.10.6 发布提交后 `main` 与 tag `v0.10.6` 一致，该临时说明已删除。
+
 ## [0.10.5] - 2026-12-17
 
 - 纯文档修订，无代码变更，公开 API 与 `0.10.3` 相同。

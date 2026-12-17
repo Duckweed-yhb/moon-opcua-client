@@ -1,0 +1,19 @@
+[2026-12-17 13:20:50.447 (UTC+0800)] warn/server	AccessControl: Unconfigured AccessControl. Users have all permissions.
+[2026-12-17 13:20:50.447 (UTC+0800)] info/server	AccessControl: Anonymous login is enabled
+[2026-12-17 13:20:50.447 (UTC+0800)] info/server	AccessControl: x509 certificate user authentication is enabled
+[2026-12-17 13:20:50.447 (UTC+0800)] warn/server	Username/Password Authentication configured, but no encrypting SecurityPolicy. This can leak credentials on the network.
+[2026-12-17 13:20:50.447 (UTC+0800)] warn/userland	AcceptAll Certificate Verification. Any remote certificate will be accepted.
+open62541 oracle ready: opc.tcp://127.0.0.1:4842 node=ns=2;s=Demo.Temperature value=23.5 paging=ns=2;s=Paging refs=20
+[2026-12-17 13:20:50.459 (UTC+0800)] info/network	TCP network layer listening on opc.tcp://WIN-20231223DIM:4842/
+[2026-12-17 13:21:07.944 (UTC+0800)] info/network	Connection 452 | New connection over TCP from 127.0.0.1
+[2026-12-17 13:21:07.944 (UTC+0800)] info/channel	Connection 452 | SecureChannel 1 | SecureChannel opened with SecurityPolicy http://opcfoundation.org/UA/SecurityPolicy#None and a revised lifetime of 600.00s
+[2026-12-17 13:21:07.944 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-browse-next" | Session created
+[2026-12-17 13:21:07.945 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-browse-next" | ActivateSession: Session activated
+[2026-12-17 13:21:07.959 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-browse-next" | Closing the Session
+[2026-12-17 13:21:07.960 (UTC+0800)] info/network	Connection 452 | Closed
+[2026-12-17 13:22:57.480 (UTC+0800)] info/network	Connection 540 | New connection over TCP from 127.0.0.1
+[2026-12-17 13:22:57.480 (UTC+0800)] info/channel	Connection 540 | SecureChannel 2 | SecureChannel opened with SecurityPolicy http://opcfoundation.org/UA/SecurityPolicy#None and a revised lifetime of 600.00s
+[2026-12-17 13:22:57.481 (UTC+0800)] info/session	SecureChannel 2 | Session "moonbit-live-browse-next" | Session created
+[2026-12-17 13:22:57.481 (UTC+0800)] info/session	SecureChannel 2 | Session "moonbit-live-browse-next" | ActivateSession: Session activated
+[2026-12-17 13:22:57.494 (UTC+0800)] info/session	SecureChannel 2 | Session "moonbit-live-browse-next" | Closing the Session
+[2026-12-17 13:22:57.494 (UTC+0800)] info/network	Connection 540 | Closed

@@ -1,0 +1,20 @@
+BrowseNext connected: opc.tcp://127.0.0.1:4842
+Paging full browse: references=21 PASS
+Paging page 1: references=5 continuation_point=present PASS
+Paging page 2: references=5 continuation_point=present PASS
+Paging page 3: references=5 continuation_point=present PASS
+Paging page 4: references=5 continuation_point=present PASS
+Paging page 5: references=1 continuation_point=empty PASS
+Paging pages: 5
+Paging references: 21
+Paging continuation points distinct: 4 PASS
+Paging keyed set match: PASS
+[stale-cp] Scenario 1 released continuation point: status_code=0x804A0000 BadContinuationPointInvalid references_kept=21 channel_usable=PASS
+[stale-cp] Scenario 2 tampered continuation point: status_code=0x804A0000 BadContinuationPointInvalid references_kept=21 channel_usable=PASS
+[stale-cp] Scenario 3 empty continuationPoints array: rejected=services: BrowseNext requires at least one continuation point references_kept=21 channel_usable=PASS
+[stale-cp] Scenario 3 over-limit continuationPoints array: rejected=services: BrowseNext accepts at most 100000 continuation points references_kept=21 channel_usable=PASS
+[stale-cp] Scenario 3 over-limit continuation point token: rejected=services: BrowseNext continuation point exceeds 65535 bytes references_kept=21 channel_usable=PASS
+[stale-cp] Scenario 4 continuation point pool exhausted: status_code=0x804B0000 BadNoContinuationPoints references_kept=21 channel_usable=PASS
+[stale-cp] BrowseNext stale continuation point PASS
+Session closed
+BrowseNext multi-page PASS

@@ -1,10 +1,11 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.10.5`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.10.6`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.10.6` 在真实 open62541 v1.3.19 服务器上复现 BrowseNext 过期/非法 ContinuationPoint 的安全失败路径：本机用 VS 2022 BuildTools 的 `cl.exe` 与便携 CMake 3.31.6 在 ASCII 工作目录从固定 tag `v1.3.19` 源码构建 amalgamation，并启动本仓自写的最小 oracle（`scripts/open62541/demo_server.c`，端口 4842，证据 `docs/evidence/2026-12-17-browse-next-stale-cp/`）：① 已被 `BrowseNext(releaseContinuationPoints=true)` 释放的游标再请求，服务器逐结果返回 `BadContinuationPointInvalid`（`0x804A0000`），`BrowsePaginator` 拒绝继续已释放的走查并保留已收集的 21 条引用；② 篡改的 16 字节游标同样返回 `0x804A0000`，`accept_next` 以 `clientcore: BrowseNext result 0 failed with StatusCode 2152333312; the continuation point may be invalid or expired` 失败且不丢已收集引用；③ 空/超上限的 `continuationPoints` 数组在 `BrowseNextRequest::new` 被本地精确拒绝（空数组、超过 100000 项、单个游标超过 65535 字节，不发任何字节）；另验证 open62541 会话游标池 `UA_MAXCONTINUATIONPOINTS = 5` 占满时第 6 个并发分页 Browse 返回逐结果 `BadNoContinuationPoints`（`0x804B0000`）。每个场景后均断言同一会话通道可继续 Browse 且引用集合不变。请求侧上限与 1 项白盒测试使四后端测试数变为 native 254、js/wasm/wasm-gc 各 250。**仍未复现**：open62541 的 ContinuationPoint 无超时过期机制（源码只在 BrowseNext 释放、取尽或 Session 销毁时移除），「超时过期」在真实服务器上不可构造，仍由单测覆盖；asyncua 1.1.8 分页仍为受控工具强制，故 §4.5 BrowseNext 行仍记 Partial 并写明剩余限制。
 `0.10.3` 把 Variant 递归嵌套上限从 8 层提高到 Part 6 §5.1.9 的 100 层下限（`MAX_VARIANT_NESTING = 100`，第 101 层显式拒绝），三条构造字节白盒测试覆盖 100 层成功与 101 层拒绝，该上限由本地单测验证、真实链路仍为两层嵌套（第 5、7 节）。`0.10.2` 修正 `0.10.0` 的两处回归并保留 BrowseNext 实测口径：open62541 最小 oracle 的 `Paging` 对象实际返回 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页（非末页 CP 非空、末页 CP 为空、累计 21 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致）；连续页返回同一 CP 字节按规范视为合法（CP 是服务器的不透明句柄，不是页码），`BrowsePaginator` 不再把重复 CP 判为协议错误，改由 `max_pages` / `max_references` 两道上限兜底，同时保留 CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 时 `accept_next` 的精确错误；9 项白盒测试，四后端测试数 native 251、js/wasm/wasm-gc 各 247。asyncua 分页为工具强制、过期游标仍仅单测与桩层覆盖，故 §4.5 BrowseNext 行仍记 Partial。
 `0.9.0` 在 §4.5 CreateMonitoredItems 范围内新增 DataChangeFilter（MonitoringFilter 二进制编码 id 724，绝对/百分比死区）：`services/subscription.mbt` 新增 `DataChangeTrigger`、`DeadbandType`、`DataChangeFilter`（校验有限、非负、Percent 0..100、NoDeadband 须为 0）、`encode_data_change_filter` / `decode_data_change_filter` 与 `encode_create_monitored_items_request_with_data_change_filters`（既有 `encode_create_monitored_items_request` 与 `MonitoredItem` 签名不变）；新增 16 项白盒测试（含负值、越界百分比、非有限值、非法编码精确错误断言），四后端测试数 native 226→242、其余三后端 222→238；`examples/live_deadband` + `scripts/run_deadband_harness.py` 在受控 asyncua 1.1.8（`OPCUA_DEADBAND_TRACE=1`，仅添加服务端判定日志，不是 UA-TCP 桩）上验证绝对死区 2.0 的抑制与恢复（`docs/evidence/2026-12-16-deadband-filter/`）；asyncua 1.1.8 未实现百分比死区，Percent/NoDeadband 仅编解码与白盒覆盖，故 §4.5 该行记 Partial。
 `0.8.0` 关闭 §4.6 `Publish deadline 与 KeepAlive 空闲窗口` / `KeepAlive 超时联动重连规划` 的余下证据：新增受控 asyncua 1.1.8 的 `OPCUA_SILENT_PUBLISH=1` 夹具（服务器收到 Publish 后不应答并保持 TCP 打开）、`examples/live_silent_publish` 与 `scripts/run_silent_publish_harness.py`，在真实时钟与真实 socket 上验证 Publish deadline、KeepAlive 空闲窗口到期、`ReconnectScheduled` 退避、`ReconnectExhausted` 与 `ReconnectCancelled` 终态（`docs/evidence/2026-12-15-silent-publish-liveness/`）；新增 20 项白盒测试（含 Publish 编解码与非法输入精确错误断言），四后端测试数 native 206→226、其余三后端 202→222；新增 `docs/ACCEPTANCE.md` 验收自查、§9 `.mbti` 工程约定记录与数字对账（2026-12-15 取证 154 提交、run `#85 @ a9de4ac`）；库源码与公开 API 与 `0.7.4` 相同。
@@ -125,7 +126,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | 标准部分 / 能力 | 状态 | MoonBit 实现文件 | 自动测试 | 真实互操作证据 | 已知限制 |
 |---|---|---|---|---|---|
 | Browse（TypeId 527/530） | Supported | `services/browse.mbt` | 前向浏览、引用身份与显示元数据、续传点索引、错误服务/畸形 Boolean 拒绝 | `live_read` 真实浏览 Objects/Demo 分支 | — |
-| BrowseNext（TypeId 533/536）分页 | Partial | `services/browse.mbt`、`clientcore/browse_pager.mbt` | 续传点校验、结果/引用/CP 字节上限、分页页数与累计引用上限、无效/过期游标安全失败；CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 时 `accept_next` 均精确错误；连续页返回同一 CP 字节按规范视为合法（不透明句柄，由页数/引用数上限兜底）；CP 截断字节拒绝 | open62541 最小 oracle（真实第三实现）`Paging` 对象 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页：非末页 CP 非空、末页 CP 为空、累计 21 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致（`docs/evidence/2026-12-16-browse-next/`；CI `open62541` job 新增 `BrowseNext multi-page paging against open62541` step，日志 artifact `open62541-crosscheck-log`） | asyncua 1.1.8 的 PagedViewService 是受控工具强制分页（工具强制而非协议实现）；open62541 为真实服务器分页；**过期游标仍仅单测与桩层覆盖**，未在真实服务器复现，故本行记 Partial |
+| BrowseNext（TypeId 533/536）分页 | Partial | `services/browse.mbt`、`clientcore/browse_pager.mbt` | 续传点校验、结果/引用/CP 字节上限、请求侧 CP 数组上限（100000 项）与单游标上限（65535 字节）、分页页数与累计引用上限、无效/过期游标安全失败；CP 超 65535 字节、空 CP 仍返回结果、无待续 CP 时 `accept_next` 均精确错误；连续页返回同一 CP 字节按规范视为合法（不透明句柄，由页数/引用数上限兜底）；CP 截断字节拒绝 | open62541 最小 oracle（真实第三实现）`Paging` 对象 21 个引用（20 个子节点 + 1 个 `HasTypeDefinition`），`examples/live_browse_next` 以 maxReferencesPerNode=5 走完 5 页：非末页 CP 非空、末页 CP 为空、累计 21 引用、分页集合与单页全量按 NodeId+ReferenceType 键控一致（`docs/evidence/2026-12-16-browse-next/`）；同一真实 open62541 v1.3.19（本机 `cl.exe` + 便携 CMake 3.31.6 从同 tag 源码构建）上复现过期/非法游标安全失败：已释放游标再请求与篡改游标均返回逐结果 `BadContinuationPointInvalid`（`0x804A0000`），`BrowsePaginator` 不丢已收集的 21 条引用且通道可继续 Browse；空/超上限 `continuationPoints` 数组由 `BrowseNextRequest::new` 本地精确拒绝；会话游标池占满（open62541 `UA_MAXCONTINUATIONPOINTS = 5`）时第 6 个并发分页 Browse 返回逐结果 `BadNoContinuationPoints`（`0x804B0000`）（`docs/evidence/2026-12-17-browse-next-stale-cp/`；CI `open62541` job 的 `BrowseNext multi-page paging against open62541` step 逐行 grep，日志 artifact `open62541-crosscheck-log`） | asyncua 1.1.8 的 PagedViewService 是受控工具强制分页（工具强制而非协议实现）；open62541 为真实服务器分页与真实服务器过期/非法游标；**open62541 的 ContinuationPoint 无超时过期机制（无 TTL，仅在 BrowseNext 释放、取尽或 Session 销毁时移除），「超时过期」子路径在真实服务器上不可构造，仍由单测覆盖**，故本行记 Partial |
 | Read（TypeId 631/634） | Supported | `services/read.mbt` | Value 属性 13、四种时间戳选择、结果按序号配对、缺结果拒绝、源/服务时间戳与皮秒暴露、诊断数组解码（上限 4096 条） | `live_read` 读取 23.5 并回读校验；写带源时间戳的值后以 `Both` 回读，源时间戳逐 tick 相等、服务时间戳落在本次运行窗口（`docs/evidence/2026-12-11-read-metadata-ack/01-live_read.log`） | 其余服务响应的诊断数组于 2026-12-12 补齐解码 |
 | Write（TypeId 673/676） | Supported | `services/write.mbt` | Value 属性 13、结果保序配对、缺结果拒绝、坏状态码保留 | `live_read` 回写 25.75 并回读 25.75；`live_badcode` 写只读变量返回 BadUserAccessDenied（0x801F0000），逐节点结果保序保留 | — |
 | CreateSubscription（TypeId 787/790） | Supported | `services/subscription.mbt` | 限额校验、请求/响应往返 | `live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue` | — |
@@ -199,14 +200,14 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
-## 8. 后续里程碑（历史清单已全部完成；0.10.4 当前未结证据项见第 4 节对应 Partial 行）
+## 8. 后续里程碑（历史清单已全部完成；0.10.6 当前未结证据项见第 4 节对应 Partial 行）
 
 以下条目是**终点内加深**：只补齐已声明服务/类型的字段、行为与证据，不新增服务、不新增安全
 策略或身份模式、不扩大数据类型范围。每条在落地前不写入 Supported。
 条目细化（现状、验收标准、证据来源、状态）见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 与本节互斥的排除项一律在第 9 节，两处不得重复出现同一条能力。
 
-> 本节只记录已落地的历史条目，不代表当前已无未结项。当前未结的四项为：过期/非法 BrowseNext 游标真实服务器复现、DataChangeFilter 百分比死区真实对端、通知队列超上限转 FailBack 真实链路、`A` 中止块真实对端触发；对应第 4.2、4.5、4.6 节仍记 Partial 的对应行，与申报书「后续里程碑」一致。
+> 本节只记录已落地的历史条目，不代表当前已无未结项。当前未结的三项为：DataChangeFilter 百分比死区真实对端、通知队列超上限转 FailBack 真实链路、`A` 中止块真实对端触发；对应第 4.5、4.6、4.2 节仍记 Partial 的对应行，与申报书「后续里程碑」一致。
 
 1. ~~**读取结果元数据**~~（2026-12-11 已完成）：Read 响应的源/服务时间戳与皮秒、诊断信息数组均对外暴露；
    `live_read` 写带源时间戳的值后回读，源时间戳逐 tick 相等，服务时间戳落在本次运行窗口
@@ -327,7 +328,11 @@ UA-TCP 桩负向场景（复用 `127.0.0.1:4840`，串行执行避开端口冲�
   客户端 `moon run examples/live_crosscheck --target native 127.0.0.1 4842` 跑通
   Browse → Read 23.5 → Write 25.75 → 回读 25.75 → CloseSession，五个断言全部命中。
   首次全绿 run `48308550400` @ `e4fe801`，日志作为 artifact `open62541-crosscheck-log` 上传。
-  开发机（Windows）无 docker/cmake/MSVC `cl`，**本机未构建**，证据来自公开可复跑的 CI。
+  开发机此前无 cmake/MSVC `cl`，未跑脚本路径；2026-12-17 起本机用 VS 2022 BuildTools 的 `cl.exe`
+  （MSVC 19.44.35229）+ 便携 CMake 3.31.6 在 ASCII 工作目录 `C:\o62541work` 从同 tag 源码构建
+  amalgamation 并运行同一个 `demo_server.c`（仓库路径含非 ASCII 字符时 MSVC `link.exe` 写 PDB 报
+  `LNK1201`），复现 BrowseNext 过期/非法游标安全失败，证据见
+  `docs/evidence/2026-12-17-browse-next-stale-cp/`；公开 CI 路径仍可按 `scripts/open62541/build_and_run.sh` 复跑。
   `docker/Dockerfile` 走的是 open62541 自带示例服务器，节点集与断言不一致，仍属未执行的备用材料。
   其源码未被复制进本仓库。
 - **asyncua**：`1.1.8`，作为受控互操作服务器之一；其源码未被复制进本仓库。

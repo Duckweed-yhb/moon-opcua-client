@@ -7,8 +7,11 @@
   由 `examples/live_crosscheck` 跑通 Browse → Read → Write → 回读 → CloseSession。
   首次全绿：run [`48308550400`](https://github.com/Duckweed-yhb/moon-opcua-client/actions/runs/48308550400)
   @ `e4fe801`，五个断言全部命中，日志作为 artifact `open62541-crosscheck-log` 上传。
-- **本机仍未执行**：开发机（Windows）无 `docker`、`cmake`、MSVC `cl`，因此本机没有构建过
-  open62541。上面的证据来自公开 CI，任何人都可按同一脚本复跑，不依赖本机环境。
+- **本机已构建（2026-12-17）**：开发机此前无 `cmake`；2026-12-17 起用 VS 2022 BuildTools 的
+  `cl.exe`（MSVC 19.44.35229）与便携 CMake 3.31.6 在 ASCII 工作目录 `C:\o62541work` 从同 tag
+  `v1.3.19` 源码构建 amalgamation，并启动同一个 `demo_server.c`（仓库路径含非 ASCII 字符时
+  MSVC `link.exe` 写 PDB 报 `LNK1201`，所以换 ASCII 目录）。证据见
+  `docs/evidence/2026-12-17-browse-next-stale-cp/`；上面的 CI 证据仍来自公开 CI，任何人都可按同一脚本复跑。
 - 本项目未参加 OPC Foundation 官方认证测试，不声称通过 CTT。
 
 ## 固定来源

@@ -1,0 +1,688 @@
+# open62541 v1.3.19 local build record (2026-12-17, Windows 10.0.22631 AMD64)
+# upstream: https://github.com/open62541/open62541 tag v1.3.19 commit 00c485444eba6039f952a343dbd5cf4dd07800f5
+# deps/ua-nodeset: f71b3f411d5cb16097c3ae0c744f67ad45535ffb (Schema/Opc.Ua.NodeSet2.xml, NodeIds.csv, StatusCode.csv, Opc.Ua.Types.bsd)
+# toolchain: VS 2022 BuildTools MSVC 19.44.35229 (cl.exe 14.44.35207 x64), CMake 3.31.6 portable, Python 3.13.5, NMake Makefiles
+# work dir: C:\o62541work (ASCII path; repo path E:\future\yb\03-竞赛\... fails MSVC link LNK1201 on the PDB path)
+# configure: cmake -S C:\o62541work\open62541 -B C:\o62541work\build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DUA_ENABLE_AMALGAMATION=ON -DUA_ENABLE_ENCRYPTION=OFF -DUA_NAMESPACE_ZERO=FULL -DUA_BUILD_EXAMPLES=OFF -DPython3_EXECUTABLE=E:/py/anconda_download/python.exe
+# build: cmake --build C:\o62541work\build
+# oracle: cl /nologo /O2 /Fe:C:\o62541work\oracle.exe C:\o62541work\demo_server.c C:\o62541work\build\open62541.c /IC:\o62541work\build ws2_32.lib
+# artifacts: open62541.c 11166445 B, open62541.h 2412749 B, bin\open62541.lib 11721474 B, oracle.exe 5177344 B
+# note: the raw PS log mixed UTF-8 and UTF-16 output; NUL and BOM chars are stripped only, text is otherwise untouched
+--- build log begins ---
+=== build start ===
+-- The C compiler identification is MSVC 19.44.35229.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+cmake.exe : CMake Deprecation Warning at tools/cmake/FindPython/Support.cmake:8 (cmake_policy):
+@b(WMOn E:\future\yhb\03-�z[�\MoonBit-Hackathon\.openseek\sessions\desktop-8bd5e814-6fd1-4d42-aad1-249508e291fa\scratch\buil
+d_open62541_oracle_ascii.ps1:34 W[&{: 1
++ & $cmake -S $Src -B "$Work\build" -G 'NMake Makefiles' -DCMAKE_BUILD_ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (CMake Deprecati...(cmake_policy)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  tools/cmake/FindPython3.cmake:138 (include)
+  CMakeLists.txt:15 (find_package)
+
+
+-- Found Python3: E:/py/anconda_download/python.exe (found version "3.13.5") found components:  Interpreter 
+-- Found Git: E:/Git/Git/cmd/git.exe (found version "2.51.1.windows.1")
+-- open62541 Version: v1.3.19
+-- Architectures included in amalgamation: win32;posix
+-- The selected architecture is: win32
+CMake Warning (dev) at tools/cmake/macros_public.cmake:192 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  CMakeLists.txt:1284 (ua_generate_datatypes)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at tools/cmake/macros_public.cmake:192 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  CMakeLists.txt:1295 (ua_generate_datatypes)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at CMakeLists.txt:1307 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at tools/cmake/macros_public.cmake:55 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  CMakeLists.txt:1316 (ua_generate_nodeid_header)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at CMakeLists.txt:1332 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at CMakeLists.txt:1340 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at tools/cmake/macros_public.cmake:362 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  CMakeLists.txt:1356 (ua_generate_nodeset)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Found Sphinx: E:/py/anconda_download/Scripts/sphinx-build.exe  
+-- Found LATEX: E:/LaTex/MiKTeX/miktex/bin/x64/latex.exe
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:33 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:34 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:35 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:36 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:37 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:38 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:39 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:40 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:41 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:42 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:43 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:44 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:45 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:46 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:47 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:48 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:49 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:52 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:53 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:54 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:55 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:56 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:57 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:58 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:59 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:60 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:61 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:62 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:63 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:64 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:65 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:66 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:67 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+CMake Warning (dev) at doc/CMakeLists.txt:24 (add_custom_command):
+  The following keywords are not supported when using
+  add_custom_command(OUTPUT): PRE_BUILD.
+
+  Policy CMP0175 is not set: add_custom_command() rejects invalid arguments.
+  Run "cmake --help-policy CMP0175" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  doc/CMakeLists.txt:68 (generate_rst)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Configuring done (23.8s)
+-- Generating done (0.5s)
+-- Build files have been written to: C:/o62541work/build
+[  4%] Generating src_generated/open62541/transport_generated.c, src_generated/open62541/transport_generated.h, src_generated/open62541/transport_generated_handling.h
+[  4%] Built target open62541-generator-transport
+[  9%] Generating src_generated/open62541/nodeids.h
+[ 13%] Generating src_generated/open62541/statuscodes.h, src_generated/open62541/statuscodes.c
+[ 13%] Built target open62541-generator-statuscode
+[ 18%] Generating src_generated/open62541/types_generated.c, src_generated/open62541/types_generated.h, src_generated/open62541/types_generated_handling.h
+[ 18%] Built target open62541-generator-types
+[ 22%] Generating src_generated/open62541/namespace0_generated.c, src_generated/open62541/namespace0_generated.h
+cmake.exe : C:\o62541work\open62541\tools\nodeset_compiler\nodeset.py:255: SyntaxWarning: invalid escape sequence '\g'
+@b(WMOn E:\future\yhb\03-�z[�\MoonBit-Hackathon\.openseek\sessions\desktop-8bd5e814-6fd1-4d42-aad1-249508e291fa\scratch\buil
+d_open62541_oracle_ascii.ps1:39 W[&{: 1
++ & $cmake --build "$Work\build" 2>&1 | Tee-Object -FilePath $Log -Appe ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\o62541work\o...e sequence '\g':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  fileContent = re.sub(r"<([/]?)uax:(.+?)([/]?)>", "<\g<1>\g<2>\g<3>>", fileContent)
+C:\o62541work\open62541\tools\nodeset_compiler\nodeset.py:423: SyntaxWarning: invalid escape sequence '\g'
+  fileContent = re.sub(r"<([/]?)uax:(.+?)([/]?)>", "<\g<1>\g<2>\g<3>>", fileContent)
+C:\o62541work\open62541\tools\nodeset_compiler\nodeset.py:451: SyntaxWarning: invalid escape sequence '\g'
+  fileContent = re.sub(r"<([/]?)uax:(.+?)([/]?)>", "<\g<1>\g<2>\g<3>>", fileContent)
+INFO:__main__:Preprocessing C:/o62541work/open62541/deps/ua-nodeset/Schema/Opc.Ua.NodeSet2.xml
+INFO:__main__:Generating Code for Backend: open62541
+INFO:__main__:NodeSet generation code successfully printed
+[ 22%] Built target open62541-generator-namespace
+[ 27%] Generating open62541.c
+C:\o62541work\open62541\tools\amalgamate.py:27: SyntaxWarning: invalid escape sequence '\s'
+  include_re = re.compile("^#[\s]*include (\".*\").*$|^#[\s]*include (<open62541/.*>).*$")
+C:\o62541work\open62541\tools\amalgamate.py:28: SyntaxWarning: invalid escape sequence '\s'
+  guard_re = re.compile("^#(?:(?:ifndef|define)\s*[A-Z_]+_H_|endif /\* [A-Z_]+_H_ \*/|endif // [A-Z_]+_H_|endif\s*/\*\s
+*!?[A-Z_]+_H[_]+\s*\*/)")
+Starting amalgamating file C:/o62541work/build/open62541.c
+Integrating file 'C:/o62541work/open62541/deps/open62541_queue.h' ... done.
+Integrating file 'C:/o62541work/open62541/deps/pcg_basic.h' ... done.
+Integrating file 'C:/o62541work/open62541/deps/libc_time.h' ... done.
+Integrating file 'C:/o62541work/open62541/deps/base64.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_types_encoding_binary.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_util_internal.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/transport_generated.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/transport_generated_handling.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_connection_internal.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_securechannel.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_timer.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_session.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_subscription.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_networkmessage.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_manager.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_ns0.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_async.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_internal.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/client/ua_client_internal.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_config.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/namespace0_generated.h' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_types.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_types_encoding_binary.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_types_print.c' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/types_generated.c' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/transport_generated.c' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/statuscodes.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_util.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_timer.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_connection.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_securechannel.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_securechannel_crypto.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_session.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_nodes.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_ns0.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_ns0_diagnostics.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_config.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_binary.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_utils.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_discovery.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_server_async.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_networkmessage.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_writer.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_writergroup.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_reader.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_readergroup.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_manager.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_ns0.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_view.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_method.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_session.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_attribute.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_discovery.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_subscription.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_monitoreditem.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_securechannel.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_nodemanagement.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_services_discovery_multicast.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/client/ua_client.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/client/ua_client_connect.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/client/ua_client_discovery.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/client/ua_client_highlevel.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/client/ua_client_subscriptions.c' ... done.
+Integrating file 'C:/o62541work/open62541/deps/libc_time.c' ... done.
+Integrating file 'C:/o62541work/open62541/deps/pcg_basic.c' ... done.
+Integrating file 'C:/o62541work/open62541/deps/base64.c' ... done.
+Integrating file 'C:/o62541work/open62541/deps/aa_tree.c' ... done.
+Integrating file 'C:/o62541work/open62541/deps/ziptree.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/pubsub/ua_pubsub_config.c' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/namespace0_generated.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/ua_types_lex.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_subscription.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_subscription_monitoreditem.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_subscription_datachange.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_subscription_events.c' ... done.
+Integrating file 'C:/o62541work/open62541/src/server/ua_subscription_events_filter.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/securitypolicy_openssl_common.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_openssl_version_abstraction.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/securitypolicy_openssl_common.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_openssl_basic128rsa15.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_openssl_basic256.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_openssl_basic256sha256.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_openssl_aes128sha256rsaoaep.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_openssl_create_certificate.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/openssl/ua_pki_openssl.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/securitypolicy_mbedtls_common.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/ua_securitypolicy_basic128rsa15.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/ua_securitypolicy_basic256.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/ua_securitypolicy_basic256sha256.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/ua_securitypolicy_aes128sha256rsaoaep.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/ua_pki_mbedtls.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/mbedtls/securitypolicy_mbedtls_common.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/ua_log_stdout.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/ua_accesscontrol_default.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/ua_nodestore_ziptree.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/ua_nodestore_hashmap.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/ua_config_default.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/ua_pki_none.c' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/crypto/ua_securitypolicy_none.c' ... done.
+Integrating file 'C:/o62541work/open62541/arch/posix/ua_clock.c' ... done.
+Integrating file 'C:/o62541work/open62541/arch/posix/ua_architecture_functions.c' ... done.
+Integrating file 'C:/o62541work/open62541/arch/win32/ua_clock.c' ... done.
+Integrating file 'C:/o62541work/open62541/arch/win32/ua_architecture_functions.c' ... done.
+Integrating file 'C:/o62541work/open62541/arch/network_tcp.c' ... done.
+The size of C:/o62541work/build/open62541.c is 11166445 Bytes.
+[ 45%] Built target open62541-amalgamation-source
+[ 50%] Generating open62541.h
+C:\o62541work\open62541\tools\amalgamate.py:27: SyntaxWarning: invalid escape sequence '\s'
+  include_re = re.compile("^#[\s]*include (\".*\").*$|^#[\s]*include (<open62541/.*>).*$")
+C:\o62541work\open62541\tools\amalgamate.py:28: SyntaxWarning: invalid escape sequence '\s'
+  guard_re = re.compile("^#(?:(?:ifndef|define)\s*[A-Z_]+_H_|endif /\* [A-Z_]+_H_ \*/|endif // [A-Z_]+_H_|endif\s*/\*\s
+*!?[A-Z_]+_H[_]+\s*\*/)")
+Starting amalgamating file C:/o62541work/build/open62541.h
+Integrating file 'C:/o62541work/build/src_generated/open62541/config.h' ... done.
+Integrating file 'C:/o62541work/open62541/deps/ms_stdint.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/architecture_definitions.h' ... done.
+Integrating file 'C:/o62541work/open62541/arch/win32/ua_architecture.h' ... done.
+Integrating file 'C:/o62541work/open62541/arch/posix/ua_architecture.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/statuscodes.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/nodeids.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/common.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/types.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/types_generated.h' ... done.
+Integrating file 'C:/o62541work/build/src_generated/open62541/types_generated_handling.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/util.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/log.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/network.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/accesscontrol.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/pki.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/securitypolicy.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/pubsub.h' ... done.
+Integrating file 'C:/o62541work/open62541/deps/ziptree.h' ... done.
+Integrating file 'C:/o62541work/open62541/deps/aa_tree.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/plugin/nodestore.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/server_pubsub.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/server.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/client.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/client_highlevel.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/client_subscriptions.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/client_highlevel_async.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/plugin/accesscontrol_default.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/plugin/pki_default.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/plugin/log_stdout.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/plugin/nodestore_default.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/server_config_default.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/client_config_default.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/plugin/securitypolicy_default.h' ... done.
+Integrating file 'C:/o62541work/open62541/plugins/include/open62541/plugin/create_certificate.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/network_tcp.h' ... done.
+Integrating file 'C:/o62541work/open62541/include/open62541/architecture_functions.h' ... done.
+The size of C:/o62541work/build/open62541.h is 2412749 Bytes.
+[ 59%] Built target open62541-amalgamation-header
+[ 59%] Built target open62541-code-generation
+[ 63%] Building C object CMakeFiles/open62541-object.dir/open62541.c.obj
+open62541.c
+[ 95%] Built target open62541-object
+[100%] Linking C static library bin\open62541.lib
+[100%] Built target open62541
+demo_server.c
+open62541.c
+Generating Code...

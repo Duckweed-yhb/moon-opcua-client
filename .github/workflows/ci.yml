@@ -433,6 +433,13 @@ jobs:
             "Paging references: 21" \
             "Paging continuation points distinct: 4 PASS" \
             "Paging keyed set match: PASS" \
+            "[stale-cp] Scenario 1 released continuation point: status_code=0x804A0000 BadContinuationPointInvalid references_kept=21 channel_usable=PASS" \
+            "[stale-cp] Scenario 2 tampered continuation point: status_code=0x804A0000 BadContinuationPointInvalid references_kept=21 channel_usable=PASS" \
+            "[stale-cp] Scenario 3 empty continuationPoints array: rejected=services: BrowseNext requires at least one continuation point references_kept=21 channel_usable=PASS" \
+            "[stale-cp] Scenario 3 over-limit continuationPoints array: rejected=services: BrowseNext accepts at most 100000 continuation points references_kept=21 channel_usable=PASS" \
+            "[stale-cp] Scenario 3 over-limit continuation point token: rejected=services: BrowseNext continuation point exceeds 65535 bytes references_kept=21 channel_usable=PASS" \
+            "[stale-cp] Scenario 4 continuation point pool exhausted: status_code=0x804B0000 BadNoContinuationPoints references_kept=21 channel_usable=PASS" \
+            "[stale-cp] BrowseNext stale continuation point PASS" \
             "BrowseNext multi-page PASS"; do
             if ! grep -qF "$assertion" /tmp/live-browse-next.log; then
               echo "::error title=open62541 paging assertion missing::$assertion"
