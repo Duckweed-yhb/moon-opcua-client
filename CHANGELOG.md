@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.8] - 2026-12-18
+
+### 通知队列溢出与重排队列溢出转 FailBack 真实链路
+
+- 在受控 asyncua 1.1.8 真实栈（`scripts/run_test_server.py` 未修改）上补齐通知队列溢出与有界重排队列溢出转 FailBack 的真实链路（证据 `docs/evidence/2026-12-18-queue-overflow/`）。规范依据（OPC 10000-4 v1.05.07 原文核对）：§5.13.1.5「If the queue size is one, the queue becomes a buffer that always contains the newest Notification... The discard policy is ignored if the queue size is one.」；§7.21 Table 140 `queueSize` 0/1 修订为 1、大于 1 为 FIFO；§7.25.2 Table 161 与 §7.38 Table 176/177 规定 Overflow 位为 InfoBits bit 7 且仅在队列大小大于 1 时置位；另核对 §5.14.6.3 Table 93 `Bad_MessageNotAvailable` 属 Republish 返回码、§7.25.4 Table 163 StatusChangeNotification 属订阅级状态变化，均与 MonitoredItem 队列溢出无关，未写成溢出行为。
+- 新增 `examples/live_queue_overflow`（真实 `CreateSubscription`/`CreateMonitoredItems`/`Publish`/`Write`/`DeleteSubscriptions` 闭环）与 `scripts/run_queue_overflow_harness.py`：Phase 1 以 800 ms 发布间隔与 `queueSize=1`、`discardOldest=true` 的监控项在一个发布间隔内连写 30.1/30.2/30.3/30.4，真实 asyncua 1.1.8（`internal_subscription.py::_enqueue_event` 对满队列 `pop(0)` 后再 append，不区分 discardOldest、不置 Overflow 位）只投递最新值 30.4，客户端断言 Status Good（0x0）、Overflow 位为 0（队列大小 1 时 §7.38 要求不得置位）、通知序号 1→2 `delta=+1`、`NotificationTracker::record` 判 `Accepted`（无 `SkippedAhead`/`Stale`）、分桶队列两批整批入队 `pending_count=2`/`dropped_oldest=0`、`FailBack` 探针计数 0；Phase 2 在同一真实链路两次以 150 ms socket 读超时（服务器按 800 ms 发布 tick 应答）触发 `PendingPublishRegistry`（`Requeue` 策略、容量 1）：第一次 `on_timeout` 返回 `Requeued`，第二次超上限后超额周期移出 outstanding、`failed_back_count()==1`、返回容量错误 `clientcore: requeue queue full`，已入队条目 handle、标签 `publish-a` 与 body 保持不变，两条迟到 keep-alive 被消费后同一通道完成 `DeleteSubscriptions`（Good）与关闭会话。逐条打印 `[queue-overflow]` 断言行。
+- `clientcore/notification_queue.mbt`：`PendingPublishRegistry::on_timeout` 在 `Requeue` 策略且重排队列已满时，除返回 `clientcore: requeue queue full` 外，现将该超额周期从 outstanding 集合移除并计入 `failed_back_count()`（此前只返回错误、不清理 outstanding、不计数）；已入队条目顺序、标签与 body 不变。`clientcore/notification_queue_wbtest.mbt` 新增 1 项白盒测试 `requeue overflow fails back the excess cycle and keeps queued order`，四后端测试数 native 254→255、js/wasm/wasm-gc 各 250→251。
+- `.github/workflows/ci.yml`：`live-interop` job 新增 step `Notification queue overflow and requeue FailBack`，运行 harness 并逐行 grep 9 条静态 `[queue-overflow]` 断言（动态序号行由 harness 正则断言）。
+- 文档同步：`CONFORMANCE.md` 版本头 `0.10.8`、新增 0.10.8 叙述段、§4.6 `FailBack 丢弃与队列溢出转 FailBack` 行由 Partial 升为 **Supported** 并引用两份证据与夹具边界（asyncua 不置 Overflow 位、队列大于 1 的置位不可构造未写成已覆盖）、§8 未结项两项→一项（仅余 `A` 中止块真实对端触发）；`docs/ROADMAP.md` 该条目改为已完成、发布行改 0.10.8；`docs/ACCEPTANCE.md`（172 提交 / 0.10.8 / v0.10.8 / 测试数 255/251）、`README.md`/`README_EN.md`/`DELIVERY.md`/`CONTRIBUTION.md` 版本锚点与口径、`moon.mod` 0.10.8、`scripts/verify_acceptance.ps1` 常量（提交数 172 / tag `v0.10.8` / 版本 `0.10.8` / 测试数 255/251/251/251）同步。
+
 ## [0.10.7] - 2026-12-17
 
 ### DataChangeFilter 百分比死区真实链路

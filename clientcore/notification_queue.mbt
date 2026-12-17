@@ -279,7 +279,11 @@ pub fn PendingPublishRegistry::mark_outstanding(
 ///|
 /// Apply the timeout policy to a timed-out outstanding handle. `Requeue` keeps
 /// it pending for reissue; `FailBack` removes it and counts a returned
-/// failure. An unknown handle is rejected.
+/// failure. When the bounded replay queue is full, the excess cycle falls
+/// back: it is removed from the outstanding set, counted as a fail-back, and
+/// the capacity error `clientcore: requeue queue full` is returned while the
+/// already queued entries keep their order and tags. An unknown handle is
+/// rejected.
 pub fn PendingPublishRegistry::on_timeout(
   self : PendingPublishRegistry,
   handle : Int64,
@@ -291,6 +295,8 @@ pub fn PendingPublishRegistry::on_timeout(
   match self.policy {
     PublishTimeoutPolicy::Requeue => {
       if self.requeue.length() >= self.max_requeue {
+        ignore(self.outstanding.remove(idx))
+        self.failed_back[0] = self.failed_back[0] + 1
         return Err("clientcore: requeue queue full")
       }
       let entry = self.outstanding[idx]

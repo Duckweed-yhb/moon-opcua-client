@@ -11,14 +11,14 @@
 # Charter = MoonBit Hackathon Charter, stage 3 acceptance items 1..9
 # (赛事规则与评审/章程/MoonBit 黑客松大赛章程.txt lines 113..121) and
 # submission item 8 (lines 71..78).
-$EXPECTED_COMMIT_COUNT = 171          # Source: charter stage-3 item 2 + docs/ACCEPTANCE.md section 1 row 2 (git rev-list --count HEAD at 0.10.7 release)
-$EXPECTED_TAG_NAME = 'v0.10.7'        # Source: CHANGELOG.md newest [0.10.7] + docs/ROADMAP.md release row + docs/ACCEPTANCE.md section 3
-$EXPECTED_VERSION = '0.10.7'          # Source: moon.mod version + CHANGELOG.md [0.10.7] + CONFORMANCE.md current version + README.md/README_EN.md/DELIVERY.md anchors
+$EXPECTED_COMMIT_COUNT = 172          # Source: charter stage-3 item 2 + docs/ACCEPTANCE.md section 1 row 2 (git rev-list --count HEAD at 0.10.8 release)
+$EXPECTED_TAG_NAME = 'v0.10.8'        # Source: CHANGELOG.md newest [0.10.8] + docs/ROADMAP.md release row + docs/ACCEPTANCE.md section 3
+$EXPECTED_VERSION = '0.10.8'          # Source: moon.mod version + CHANGELOG.md [0.10.8] + CONFORMANCE.md current version + README.md/README_EN.md/DELIVERY.md anchors
 $EXPECTED_MODULE = 'Duckweed/moon-opcua-client' # Source: moon.mod name + README.md install anchor + docs/ACCEPTANCE.md row 8
-$EXPECTED_TEST_NATIVE = 254           # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README.md development section (native)
-$EXPECTED_TEST_JS = 250               # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (js)
-$EXPECTED_TEST_WASM = 250             # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm)
-$EXPECTED_TEST_WASM_GC = 250          # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm-gc)
+$EXPECTED_TEST_NATIVE = 255           # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README.md development section (native)
+$EXPECTED_TEST_JS = 251               # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (js)
+$EXPECTED_TEST_WASM = 251             # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm)
+$EXPECTED_TEST_WASM_GC = 251          # Source: charter stage-3 item 7 + docs/ACCEPTANCE.md section 1 row 7 + README_EN.md development section (wasm-gc)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot

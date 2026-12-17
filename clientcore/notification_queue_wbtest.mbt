@@ -197,3 +197,27 @@ test "constructor rejects a requeue capacity below one" {
     Ok(_) => abort("expected capacity rejection")
   }
 }
+
+///|
+test "requeue overflow fails back the excess cycle and keeps queued order" {
+  let registry = PendingPublishRegistry::new(PublishTimeoutPolicy::Requeue, 1).unwrap()
+  registry.mark_outstanding(10L, [1, 2, 3], "first").unwrap()
+  registry.mark_outstanding(20L, [4, 5], "second").unwrap()
+  ignore(registry.on_timeout(10L).unwrap())
+  assert_eq(registry.requeued_count(), 1)
+  assert_eq(registry.requeue_pending(), 1)
+  match registry.on_timeout(20L) {
+    Err(e) => assert_eq(e, "clientcore: requeue queue full")
+    Ok(_) => abort("expected requeue overflow rejection")
+  }
+  // The excess cycle falls back: counted and no longer outstanding, while
+  // the entry already in the replay queue keeps its order, tag and body.
+  assert_eq(registry.failed_back_count(), 1)
+  assert_eq(registry.pending_count(), 0)
+  assert_eq(registry.requeue_pending(), 1)
+  let replay = registry.take_requeue()
+  assert_eq(replay.length(), 1)
+  assert_eq(replay[0].handle, 10L)
+  assert_eq(replay[0].tag, "first")
+  assert_eq(replay[0].body, [1, 2, 3])
+}
