@@ -1,11 +1,15 @@
 # Changelog
 
+## [0.10.5] - 2026-12-17
+
+- 纯文档修订，无代码变更，公开 API 与 `0.10.3` 相同。
+- 统一各文档之间的口径（CONTRIBUTION、DELIVERY、CONFORMANCE、ROADMAP、ACCEPTANCE、README 中英）：`0.8.0` 发布日期统一为 2026-12-15；CONTRIBUTION 与 ACCEPTANCE 中的测试数、提交数更新为当前实测（native 253 / 其余 249，166 提交时修订）；CONFORMANCE 第 8 节改为「历史清单已完成，当前未结四项见第 4 节 Partial 行」，与申报书后续里程碑一致；ROADMAP 补 BrowseNext 过期游标真实复现条目、修正 Event/StatusChange 行状态与发布行版本；README_EN 的 BrowseNext 口径改为 21 引用 / 5 页、桩证据改称 stub-injected、0.7.6 历史行数改为 1699；DELIVERY 永久非目标补「服务器侧实现」。
 ## [0.10.4] - 2026-12-16
 
 - 纯文档修订，无代码变更，公开 API 与 `0.10.3` 相同。
-- 修正版本日期：`[0.8.0]`–`[0.10.3]` 的日期此前写成 2026-12-16/17/18，与 tag 提交时间及 GitHub Release 时间不符（`0.8.0` 实际为 2026-12-15，`0.9.0`–`0.10.3` 实际为 2026-12-16），现按实际日期回写。
-- 修正证据目录名（以首次提交时间为准）：`docs/evidence/2026-12-17-acceptance-rerun`、`2026-12-17-deadband-filter`、`2026-12-18-acceptance-script`、`2026-12-18-browse-next` 改为 `2026-12-16-*`；`2026-12-16-silent-publish-liveness` 改为 `2026-12-15-silent-publish-liveness`。README、README_EN、DELIVERY、ROADMAP、ACCEPTANCE 及各目录内 README 的引用同步。
-- README / README_EN / DELIVERY / ROADMAP / ACCEPTANCE 中「2026-12-18 发布 / 本机实测」改为 2026-12-16。
+- 修正版本日期：`[0.8.0]`–`[0.10.3]` 的部分日期此前标得晚于对应 tag 提交时间及 GitHub Release 时间，现按实际日期回写（`0.8.0` 为 2026-12-15，`0.9.0`–`0.10.3` 为 2026-12-16）。
+- 修正五处证据目录名的日期前缀（以首次提交时间为准）：`docs/evidence/2026-12-16-acceptance-rerun`、`2026-12-16-deadband-filter`、`2026-12-16-acceptance-script`、`2026-12-16-browse-next`、`2026-12-15-silent-publish-liveness`。README、README_EN、DELIVERY、ROADMAP、ACCEPTANCE 及各目录内 README 的引用同步。
+- README / README_EN / DELIVERY / ROADMAP / ACCEPTANCE 中误写的发布 / 本机实测日期改为对应提交与实测的实际日期。
 
 ## [0.10.3] - 2026-12-16
 

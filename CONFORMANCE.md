@@ -1,6 +1,6 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.10.4`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.10.5`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
@@ -32,7 +32,7 @@ Variant、多维矩阵，Read 响应元数据，
 支持 `Variant[]` 异构数组与递归嵌套 Variant（发布时上限 8 层，`0.10.3` 起按 Part 6 §5.1.9 提高到 100 层），并在真实 asyncua 服务器上逐条比对；
 `0.7.3` 新增 BuiltInType 标量 21 族的逐族读取与值比对、发布结果确认区间的实测，并修掉
 live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文档与安装版本锚点，库源码与公开 API
-与 `0.7.0` 一致；`main` 与该版本一致。
+与 `0.7.0` 一致；该版本发布时 `main` 与它一致。
 审核者可据此判断每一项兼容限制属于「本阶段尚未完成」「后续里程碑」还是「明确不做」，
 而不是含糊的 TODO。本文件只记录必要事实，不复制规范正文；本项目未参加 OPC Foundation
 官方认证测试，不声称通过 CTT。
@@ -199,12 +199,14 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
-## 8. 后续里程碑（已全部完成）
+## 8. 后续里程碑（历史清单已全部完成；0.10.4 当前未结证据项见第 4 节对应 Partial 行）
 
 以下条目是**终点内加深**：只补齐已声明服务/类型的字段、行为与证据，不新增服务、不新增安全
 策略或身份模式、不扩大数据类型范围。每条在落地前不写入 Supported。
 条目细化（现状、验收标准、证据来源、状态）见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 与本节互斥的排除项一律在第 9 节，两处不得重复出现同一条能力。
+
+> 本节只记录已落地的历史条目，不代表当前已无未结项。当前未结的四项为：过期/非法 BrowseNext 游标真实服务器复现、DataChangeFilter 百分比死区真实对端、通知队列超上限转 FailBack 真实链路、`A` 中止块真实对端触发；对应第 4.2、4.5、4.6 节仍记 Partial 的对应行，与申报书「后续里程碑」一致。
 
 1. ~~**读取结果元数据**~~（2026-12-11 已完成）：Read 响应的源/服务时间戳与皮秒、诊断信息数组均对外暴露；
    `live_read` 写带源时间戳的值后回读，源时间戳逐 tick 相等，服务时间戳落在本次运行窗口
@@ -258,7 +260,7 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 - HistoryRead / HistoryUpdate、MethodCall、TranslateBrowsePathsToNodeIds、RegisterNodes/UnregisterNodes、Query 等未列入第 3 节的服务。
 - 多订阅并发隔离的队列调优；监控项分桶当前为线性查找，不承诺索引级性能优化。
 - 为 JavaScript / Wasm / Wasm-GC 提供 socket I/O；这三个后端只验证纯协议核心。
-- **UA-TCP 桩证据的边界**：桩不是互操作对端，依赖桩的 §4.2 `A` 中止块、§4.3 入站严格序、§4.6 通知序号三行永久记 Partial，不再作为待补项。
+- **UA-TCP 桩证据的边界**：桩不是互操作对端，依赖桩的 §4.3 入站严格序、§4.6 通知序号两行永久记 Partial，不再作为待补项；这两项的真实互操作证据缺口不列为待补，也不得写成真实链路。
 - **生成接口文件（`pkg.generated.mbti`）的处理**：仓库保留 6 个由 `moon check` / `moon info` 生成的 `pkg.generated.mbti`（`clientcore`、`securechannel`、`services`、`uabinary`、`uatcp`、`examples/handshake`），作为跨包 API 契约固定下来；文件头 `// Generated using moon info, DON'T EDIT IT` 本身不带 moonc 版本串，本轮生成工具链为 `moon 0.1.20261126 (ccd306a 2026-11-26)`。删掉不入库会让每次 `moon check` 重新生成、放大评审 diff 并掩盖意外的公开 API 变更；改动公开 API 请改源文件后重新生成，不手工编辑。这是工程约定记录，不改变上面的永久非目标。
 
 ## 附：互操作证据与环境探测
@@ -308,7 +310,7 @@ UA-TCP 桩负向场景（复用 `127.0.0.1:4840`，串行执行避开端口冲�
 `docs/evidence/2026-12-08-live-interop-local/`：`live_read` 1371 ms、重连 12896 ms、
 重放 11673 ms、订阅生命周期 5820 ms、坏码 4146 ms、KeepAlive 存活 12290 ms，合计约
 48196 ms，六条均 PASS。该记录是**本机等价复跑**，现已被上表的 runner 实跑覆盖，保留作对照。
-重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答 Publish）已由 2026-12-16 的
+重连耗尽 / 取消路径与纯静默（链路保持打开但服务器不应答 Publish）已由 2026-12-15 的
 `examples/live_silent_publish` + `scripts/run_silent_publish_harness.py` 在受控 asyncua 夹具上以真实时钟复现
 （`docs/evidence/2026-12-15-silent-publish-liveness/`）。
 
