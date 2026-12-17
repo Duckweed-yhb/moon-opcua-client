@@ -11,7 +11,7 @@
 # Charter = MoonBit Hackathon Charter, stage 3 acceptance items 1..9
 # (赛事规则与评审/章程/MoonBit 黑客松大赛章程.txt lines 113..121) and
 # submission item 8 (lines 71..78).
-$EXPECTED_COMMIT_COUNT = 167          # Source: charter stage-3 item 2 + docs/ACCEPTANCE.md section 1 row 2 (git rev-list --count HEAD at 0.10.3 release)
+$EXPECTED_COMMIT_COUNT = 168          # Source: charter stage-3 item 2 + docs/ACCEPTANCE.md section 1 row 2 (git rev-list --count HEAD at 0.10.3 release)
 $EXPECTED_TAG_NAME = 'v0.10.5'        # Source: CHANGELOG.md newest [0.10.3] + docs/ROADMAP.md release row + docs/ACCEPTANCE.md section 3
 $EXPECTED_VERSION = '0.10.5'          # Source: moon.mod version + CHANGELOG.md [0.10.3] + CONFORMANCE.md current version + README.md/README_EN.md/DELIVERY.md anchors
 $EXPECTED_MODULE = 'Duckweed/moon-opcua-client' # Source: moon.mod name + README.md install anchor + docs/ACCEPTANCE.md row 8

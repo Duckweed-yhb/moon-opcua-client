@@ -122,7 +122,7 @@ BuiltInType 标量 21 族的逐族读取与值比对（`examples/live_read_built
   DiagnosticInfo 作为 Variant 的值）；同质一维数组，含显式类型空数组；`element_type=24` 的异构 `Variant[]` 与递归嵌套
   Variant（深度上限 100 层，满足 Part 6 §5.1.9 的 100 层下限，第 101 层显式拒绝；该上限由本地构造字节的白盒测试验证，真实链路只覆盖两层嵌套）；
   行主序扁平值加维度的多维矩阵（维度乘积必须等于值个数，非法维度显式拒绝）；DataValue 对外
-  暴露值、StatusCode、源/服务时间戳与皮秒；DiagnosticInfo 七字段全量解码，DiagnosticInfo 自身嵌套上限 8 层（独立限额，Part 6 未对其提出 100 层要求）。
+  暴露值、StatusCode、源/服务时间戳与皮秒；DiagnosticInfo 七字段全量解码，DiagnosticInfo 自身嵌套上限 8 层（独立限额；Part 6 v105 §5.2.2.12 要求至少 4 层、预期不超过 10 层，8 层在此范围内）。
   `Null` 走 asyncua、`XmlElement` 走 node-opcua，两族真实链路见 `docs/evidence/2026-12-15-null-xmlelement/`；0–25 不再有缺口。
 - Read 响应元数据与通知确认：Read 响应携带诊断信息数组且结果携带两组时间戳，真实链路上写
   带源时间戳的值再回读逐 tick 相等（`docs/evidence/2026-12-11-read-metadata-ack/`）；Publish

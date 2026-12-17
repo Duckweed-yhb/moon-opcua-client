@@ -99,7 +99,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 能处理 TCP 半包、粘包且带容量上限的增量分帧器；
 - 有界的 Secure Conversation `C`/`F` 分块重组和 `A` 中止处理；
 - 相互独立的 SequenceNumber 与 RequestId 状态及回绕检查；
-- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–25 标量（含 DataValue / Variant / DiagnosticInfo 作为 Variant 值）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 100 层，满足 Part 6 §5.1.9「解码器至少支持 100 层」，第 101 层显式拒绝；该上限由本地构造字节的白盒测试验证，真实链路只覆盖两层嵌套），以及带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（DiagnosticInfo 自身嵌套上限 8 层，是独立限额）；
+- NodeId 本地实现，覆盖 Numeric / String / Guid / ByteString 标识符与 TwoByte / FourByte / Numeric / String 紧凑线序；Variant 覆盖 BuiltInType 0–25 标量（含 DataValue / Variant / DiagnosticInfo 作为 Variant 值；规范 §5.1.9 说明 Variant 不应携带 DiagnosticInfo，解码器对编码字节 25 按容错解码并保留）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 100 层，满足 Part 6 §5.1.9「解码器至少支持 100 层」，第 101 层显式拒绝；该上限由本地构造字节的白盒测试验证，真实链路只覆盖两层嵌套），以及带维度校验的多维矩阵；DataValue 对外暴露值、StatusCode、源/服务时间戳与皮秒，DiagnosticInfo 七个字段全量解码（DiagnosticInfo 自身嵌套上限 8 层，是独立限额；Part 6 v105 §5.2.2.12 要求解码器至少支持 4 层递归、预期不超过 10 层）；
 - 通用服务 RequestHeader 编码；
 - OpenSecureChannel Issue 请求/响应与通道令牌封装；Renew 由 `renew_none` 与 `renew_channel` / `accept_renew_response` 实现，沿用通道 id 发 OPN(Renew)、校验入站序号与 RequestId、替换令牌，并在受控服务器上跑出真实链路 `channel=6 token 13 -> 14`，续期后继续浏览、读写与订阅（`docs/evidence/2026-12-12-renew-local/`）；
 - `OPN`、`CLO` 单终块 Secure Conversation 封装；`MSG` 大报文支持拆 `C` 中间块 + `F` 终块，入站跨块聚合校验序号连续与 RequestId 一致（请求/响应方向均已本机真实链路验证；`A` 中止块由 UA-TCP 桩在真实帧上验证：先 `C` 后 `A`，部分缓冲释放且通道仍可用，两个主流实现均不主动发送（`docs/evidence/2026-12-15-abort-chunk/`））；
