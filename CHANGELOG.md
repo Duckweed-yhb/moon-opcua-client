@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.7] - 2026-12-17
+
+### DataChangeFilter 百分比死区真实链路
+
+- 在受控 asyncua 1.1.8 真实栈上补齐 DataChangeFilter `DeadbandType=Percent` 的真实链路（证据 `docs/evidence/2026-12-17-datachange-deadband/`）。规范依据：OPC 10000-4（Part 4）v1.05 §7.22.2 表 142 把 `deadbandType=2` 定义为 Percent 并注明「PercentDeadband (This type is specified in OPC 10000-8)」；OPC 10000-8（Part 8）v1.05.07 §7.2 PercentDeadband 规定 `deadbandValue` 是 EURange 的百分比、阈值 `(deadbandValue/100.0)*((high-low) of EURange)`，伪代码 `DataChange if (absolute value of (last cached value - current value) > ...)`，Part 4 §7.22.2 定义 last cached value 为最近一次推入队列的值；Part 8 §7.3 表 61 规定越界或无 EURange 为 `Bad_DeadbandFilterInvalid`。
+- `scripts/run_test_server.py`：新增 `OPCUA_PERCENT_DEADBAND=1` 夹具（asyncua 1.1.8 自身只实现 Absolute，Percent 仅打 warning 并恒上报）：在真实 monitored-item 路径上按 Part 8 §7.2 计算阈值并读取被监控变量的 EURange Property；新增节点 `ns=2;s=Analog.PercentTemperature`（Double 基线 50.0，可写）与 `EURange` Property（Range Low=0.0 High=100.0），不改动既有 Demo 节点。
+- `examples/live_deadband`：新增百分比死区阶段（同一会话/订阅，既有绝对死区阶段不变），DataChangeFilter（Trigger=StatusValue、DeadbandType=Percent、DeadbandValue=10.0，阈值 10.0），写入并逐条断言 `[deadband]` 日志行：初始 50.0 上报；|Δ|≤阈值 55.0/59.0（Δ5.0/9.0）、66.0（Δ5.0）、52.0（Δ9.0，cached baseline 是最近推入的 61.0 而非上一样本 66.0）被抑制；|Δ|==阈值 60.0/51.0（Δ10.0）按伪代码严格 `>` 不产生通知；|Δ|>阈值 61.0（Δ11.0）、48.0（Δ13.0）、95.0（Δ47.0）恢复投递。`scripts/run_deadband_harness.py` 同时断言客户端 `[deadband]` 行与服务端 `percent deadband fixture:` 判定行。
+- `.github/workflows/ci.yml`：`DataChangeFilter absolute deadband suppression and recovery` step 改为 `DataChangeFilter absolute and percent deadband suppression and recovery`，以 `tee` 保存日志并逐行 grep 12 条 `[deadband]` 断言（既有 harness 断言保留）。
+- 文档：`CONFORMANCE.md` §4.5 DataChangeFilter 行由 Partial 升为 **Supported** 并引用两份证据、已知限制写明受控夹具边界（asyncua 1.1.8 原生不实现 Percent，夹具不是 UA-TCP 桩、不是新的互操作栈），§8 未结项三项→两项；`docs/ROADMAP.md` 该条目与发布行、`docs/ACCEPTANCE.md`（171 提交 / 0.10.7 / v0.10.7）、`README.md`/`README_EN.md`/`DELIVERY.md` 锚点与口径、`moon.mod` 0.10.7、`scripts/verify_acceptance.ps1` 常量（提交数 171 / tag `v0.10.7` / 版本 `0.10.7` / 测试数 254/250/250/250，库源码与公开 API 不变）同步。
+
 ## [0.10.6] - 2026-12-17
 
 ### BrowseNext 过期/非法游标真实服务器复现

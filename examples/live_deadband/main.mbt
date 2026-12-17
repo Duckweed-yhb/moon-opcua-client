@@ -110,6 +110,116 @@ fn run() -> Result[Unit, String] {
     Ok(_) => println("Deadband recovery: value 24.0 PASS")
   }
 
+  // ---------- DataChangeFilter PercentDeadband (OPC 10000-8 §7.2) ----------
+  // ns=2;s=Analog.PercentTemperature carries EURange 0.0..100.0. Part 4
+  // §7.22.2 delegates DeadbandType=Percent to OPC 10000-8 §7.2, where the
+  // threshold is (deadbandValue / 100.0) * (EURange.high - EURange.low):
+  // (10.0 / 100.0) * (100.0 - 0.0) = 10.0. A DataChange is reported only when
+  // |last cached value - current value| > threshold (strictly greater).
+  let percent_item_id = match
+    create_monitored_percent(
+      connection, channel, session, handle, subscription_id,
+    ) {
+    Err(e) => return Err("deadband: percent CreateMonitoredItems failed: " + e)
+    Ok(value) => value
+  }
+  ignore(percent_item_id)
+  println(
+    "[deadband] percent item created: deadband=10.0 percent eurange=0.0..100.0 threshold=10.0 PASS",
+  )
+
+  // Initial value notification establishes the baseline 50.0.
+  match
+    wait_for_value(
+      connection, channel, session, handle, subscription_id, 50.0, 10,
+    ) {
+    Err(e) => return Err("deadband: percent initial baseline: " + e)
+    Ok(_) => println("[deadband] percent initial DataChange: value=50.0 PASS")
+  }
+
+  // |55.0 - 50.0| = 5.0 <= 10.0: suppressed.
+  match
+    percent_suppressed(
+      connection, channel, session, handle, subscription_id, 55.0, "[deadband] percent suppression: value=55.0 delta=5.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 55.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |59.0 - 50.0| = 9.0 <= 10.0: suppressed (last cached value stays 50.0).
+  match
+    percent_suppressed(
+      connection, channel, session, handle, subscription_id, 59.0, "[deadband] percent suppression: value=59.0 delta=9.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 59.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |60.0 - 50.0| = 10.0 == threshold: strict `>` in OPC 10000-8 §7.2, so suppressed.
+  match
+    percent_suppressed(
+      connection, channel, session, handle, subscription_id, 60.0, "[deadband] percent boundary delta==threshold: value=60.0 delta=10.0 threshold=10.0 suppressed PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 60.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |61.0 - 50.0| = 11.0 > 10.0: delivered.
+  match
+    percent_delivered(
+      connection, channel, session, handle, subscription_id, 61.0, "[deadband] percent recovery: value=61.0 delta=11.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 61.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |66.0 - 61.0| = 5.0 <= 10.0: suppressed.
+  match
+    percent_suppressed(
+      connection, channel, session, handle, subscription_id, 66.0, "[deadband] percent suppression: value=66.0 delta=5.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 66.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |52.0 - 61.0| = 9.0 <= 10.0: suppressed. The cached value is the last value
+  // pushed to the queue (61.0), not the last sampled value (66.0).
+  match
+    percent_suppressed(
+      connection, channel, session, handle, subscription_id, 52.0, "[deadband] percent cached-baseline suppression: value=52.0 delta=9.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 52.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |51.0 - 61.0| = 10.0 == threshold: strict `>` again suppresses.
+  match
+    percent_suppressed(
+      connection, channel, session, handle, subscription_id, 51.0, "[deadband] percent boundary delta==threshold: value=51.0 delta=10.0 threshold=10.0 suppressed PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 51.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |48.0 - 61.0| = 13.0 > 10.0: delivered downwards.
+  match
+    percent_delivered(
+      connection, channel, session, handle, subscription_id, 48.0, "[deadband] percent recovery: value=48.0 delta=13.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 48.0: " + e)
+    Ok(_) => ()
+  }
+
+  // |95.0 - 48.0| = 47.0 > 10.0: delivered upwards again.
+  match
+    percent_delivered(
+      connection, channel, session, handle, subscription_id, 95.0, "[deadband] percent recovery: value=95.0 delta=47.0 threshold=10.0 PASS",
+    ) {
+    Err(e) => return Err("deadband: percent 95.0: " + e)
+    Ok(_) => ()
+  }
+  println("[deadband] percent deadband PASS")
+
   delete_subscription(connection, channel, session, handle, subscription_id)
   close_session(connection, channel, session, handle)
   connection.close()
@@ -373,12 +483,13 @@ fn create_monitored_with_deadband(
 }
 
 ///|
-/// Write one Double to the Temperature Value attribute.
-fn write_temperature(
+/// Write one Double to the Value attribute of a Double variable node.
+fn write_double_node(
   connection : @transport.TcpConnection,
   channel : @clientcore.ClientHandshake,
   session : @clientcore.ClientSession,
   handle : Array[Int64],
+  node : @uabinary.NodeId,
   value : Double,
 ) -> Result[Unit, String] {
   let header = match
@@ -393,7 +504,6 @@ fn write_temperature(
     Ok(value) => value
   }
   handle[0] = handle[0] + 1L
-  let node = @uabinary.string_node_id(2, "Demo.Temperature").unwrap()
   let data_value = @uabinary.data_value(
     Some(@uabinary.double_variant(value)),
     None,
@@ -420,6 +530,95 @@ fn write_temperature(
     return Err("deadband: Write rejected")
   }
   @transport.sleep_ms(100)
+  Ok(())
+}
+
+///|
+/// The PercentDeadband fixture variable (Double 50.0, EURange 0.0..100.0).
+fn percent_node() -> @uabinary.NodeId {
+  @uabinary.string_node_id(2, "Analog.PercentTemperature").unwrap()
+}
+
+///|
+/// Write one Double to the Temperature Value attribute.
+fn write_temperature(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  value : Double,
+) -> Result[Unit, String] {
+  write_double_node(
+    connection,
+    channel,
+    session,
+    handle,
+    @uabinary.string_node_id(2, "Demo.Temperature").unwrap(),
+    value,
+  )
+}
+
+///|
+/// Write a PercentDeadband fixture value and assert it is suppressed.
+fn percent_suppressed(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  subscription_id : Int64,
+  value : Double,
+  line : String,
+) -> Result[Unit, String] {
+  match
+    write_double_node(
+      connection,
+      channel,
+      session,
+      handle,
+      percent_node(),
+      value,
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match
+    expect_suppressed(connection, channel, session, handle, subscription_id) {
+    Err(e) => return Err(e)
+    Ok(_) => println(line)
+  }
+  Ok(())
+}
+
+///|
+/// Write a PercentDeadband fixture value and assert it is delivered.
+fn percent_delivered(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  subscription_id : Int64,
+  value : Double,
+  line : String,
+) -> Result[Unit, String] {
+  match
+    write_double_node(
+      connection,
+      channel,
+      session,
+      handle,
+      percent_node(),
+      value,
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match
+    wait_for_value(
+      connection, channel, session, handle, subscription_id, value, 10,
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => println(line)
+  }
   Ok(())
 }
 
@@ -649,4 +848,80 @@ fn main {
     }
     Ok(_) => ()
   }
+}
+
+///|
+/// CreateMonitoredItems carrying a DataChangeFilter percent deadband of 10.0
+/// on ns=2;s=Analog.PercentTemperature (EURange 0.0..100.0).
+fn create_monitored_percent(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  subscription_id : Int64,
+) -> Result[Int64, String] {
+  let filter = match
+    @services.DataChangeFilter::new(
+      @services.DataChangeTrigger::StatusValue,
+      @services.DeadbandType::Percent,
+      10.0,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let item_header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  let monitored : @services.MonitoredItem = {
+    client_handle: 2L,
+    node_id: percent_node(),
+    sampling_interval: 100.0,
+    queue_size: 10,
+    discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
+  }
+  let request = match
+    @services.CreateMonitoredItemsRequest::new(
+      item_header,
+      subscription_id,
+      @services.TimestampsToReturn::Neither,
+      [monitored],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let body = match
+    @services.encode_create_monitored_items_request_with_data_change_filters(
+      request,
+      [Some(filter)],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let response_body = match exchange(connection, channel, body) {
+    Err(e) =>
+      return Err("deadband: percent CreateMonitoredItems transport: " + e)
+    Ok(value) => value
+  }
+  let (response, end) = match
+    @services.decode_create_monitored_items_response(response_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if end != response_body.length() ||
+    response.results.length() != 1 ||
+    response.results[0].status_code != 0L {
+    return Err("deadband: percent monitored item creation rejected")
+  }
+  Ok(response.results[0].monitored_item_id)
 }

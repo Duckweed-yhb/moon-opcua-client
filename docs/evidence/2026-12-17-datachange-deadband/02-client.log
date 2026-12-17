@@ -1,0 +1,22 @@
+Subscription created: id=78 publishing_interval=200 keepalive=1
+DataChangeFilter item created: id=112 deadband=2.0 absolute PASS
+Initial DataChange: value=23.5 PASS
+Deadband suppression: value 25.0 suppressed PASS
+Deadband suppression: value 25.8 suppressed PASS
+Deadband recovery: value 28.0 PASS
+Deadband suppression: value 26.5 suppressed PASS
+Deadband recovery: value 24.0 PASS
+[deadband] percent item created: deadband=10.0 percent eurange=0.0..100.0 threshold=10.0 PASS
+[deadband] percent initial DataChange: value=50.0 PASS
+[deadband] percent suppression: value=55.0 delta=5.0 threshold=10.0 PASS
+[deadband] percent suppression: value=59.0 delta=9.0 threshold=10.0 PASS
+[deadband] percent boundary delta==threshold: value=60.0 delta=10.0 threshold=10.0 suppressed PASS
+[deadband] percent recovery: value=61.0 delta=11.0 threshold=10.0 PASS
+[deadband] percent suppression: value=66.0 delta=5.0 threshold=10.0 PASS
+[deadband] percent cached-baseline suppression: value=52.0 delta=9.0 threshold=10.0 PASS
+[deadband] percent boundary delta==threshold: value=51.0 delta=10.0 threshold=10.0 suppressed PASS
+[deadband] percent recovery: value=48.0 delta=13.0 threshold=10.0 PASS
+[deadband] percent recovery: value=95.0 delta=47.0 threshold=10.0 PASS
+[deadband] percent deadband PASS
+Deadband liveness PASS
+exit_code=0

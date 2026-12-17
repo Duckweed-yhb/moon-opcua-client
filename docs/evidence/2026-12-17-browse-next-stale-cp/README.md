@@ -50,7 +50,7 @@ CI 走另一条等价路径：ubuntu runner 用 `scripts/open62541/build_and_run
 构建同 tag 同 `demo_server.c`，再运行同一个 `examples/live_browse_next`。
 `.github/workflows/ci.yml` 的 `BrowseNext multi-page paging against open62541` step
 已把下面每一条 `[stale-cp]` 输出加入逐行 grep 断言（既有 Paging 断言不变）；
-**这次 CI 运行尚未发生**（本轮只做本地提交、未 push），以本目录的本地运行为准。
+该提交（`1603618`，0.10.6）推送后 CI run #103 五个作业全部通过，open62541 步骤的 7 条 `[stale-cp]` 断言在 Linux runner 上通过；本目录保留本机运行的原始日志。
 
 ## 场景、断言与结果
 

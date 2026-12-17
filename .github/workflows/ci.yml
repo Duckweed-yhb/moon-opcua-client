@@ -290,9 +290,29 @@ jobs:
 
       # DataChangeFilter 绝对死区：受控 asyncua 夹具 OPCUA_DEADBAND_TRACE=1 记录服务端
       # 过滤判定；客户端写入死区内/外值验证抑制与恢复。复用 127.0.0.1:4840。
-      - name: DataChangeFilter absolute deadband suppression and recovery
+      - name: DataChangeFilter absolute and percent deadband suppression and recovery
         shell: bash
-        run: python scripts/run_deadband_harness.py
+        run: |
+          set -euo pipefail
+          python scripts/run_deadband_harness.py | tee /tmp/live-deadband.log
+          for assertion in \
+            "[deadband] percent item created: deadband=10.0 percent eurange=0.0..100.0 threshold=10.0 PASS" \
+            "[deadband] percent initial DataChange: value=50.0 PASS" \
+            "[deadband] percent suppression: value=55.0 delta=5.0 threshold=10.0 PASS" \
+            "[deadband] percent suppression: value=59.0 delta=9.0 threshold=10.0 PASS" \
+            "[deadband] percent boundary delta==threshold: value=60.0 delta=10.0 threshold=10.0 suppressed PASS" \
+            "[deadband] percent recovery: value=61.0 delta=11.0 threshold=10.0 PASS" \
+            "[deadband] percent suppression: value=66.0 delta=5.0 threshold=10.0 PASS" \
+            "[deadband] percent cached-baseline suppression: value=52.0 delta=9.0 threshold=10.0 PASS" \
+            "[deadband] percent boundary delta==threshold: value=51.0 delta=10.0 threshold=10.0 suppressed PASS" \
+            "[deadband] percent recovery: value=48.0 delta=13.0 threshold=10.0 PASS" \
+            "[deadband] percent recovery: value=95.0 delta=47.0 threshold=10.0 PASS" \
+            "[deadband] percent deadband PASS"; do
+            if ! grep -qF -- "$assertion" /tmp/live-deadband.log; then
+              echo "::error title=deadband assertion missing::$assertion"
+              exit 1
+            fi
+          done
 
       # 分桶队列与 FailBack：同一订阅下两个监控项，桶满只丢本桶最旧；以及真实 socket
       # 超时后 FailBack 报明确失败。复用 127.0.0.1:4840，串行执行。

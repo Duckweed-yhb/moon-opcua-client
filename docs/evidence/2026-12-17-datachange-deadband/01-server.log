@@ -1,0 +1,18 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+deadband fixture: trigger=1 type=1 deadband=2.0 old=None new=23.5 passed=True
+deadband fixture: trigger=1 type=1 deadband=2.0 old=23.5 new=25.0 passed=False
+deadband fixture: trigger=1 type=1 deadband=2.0 old=25.0 new=25.8 passed=False
+deadband fixture: trigger=1 type=1 deadband=2.0 old=25.8 new=28.0 passed=True
+deadband fixture: trigger=1 type=1 deadband=2.0 old=28.0 new=26.5 passed=False
+deadband fixture: trigger=1 type=1 deadband=2.0 old=26.5 new=24.0 passed=True
+percent deadband fixture: item node=ns=2;s=Analog.PercentTemperature deadband=10.0 eurange=0.0..100.0
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=None new=50.0 passed=True
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=50.0 new=55.0 passed=False
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=50.0 new=59.0 passed=False
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=50.0 new=60.0 passed=False
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=50.0 new=61.0 passed=True
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=61.0 new=66.0 passed=False
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=61.0 new=52.0 passed=False
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=61.0 new=51.0 passed=False
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=61.0 new=48.0 passed=True
+percent deadband fixture: trigger=1 type=2 deadband=10.0 eurange=0.0..100.0 threshold=10.0 last=48.0 new=95.0 passed=True

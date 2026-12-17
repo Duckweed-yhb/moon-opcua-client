@@ -394,6 +394,26 @@ async def main() -> None:
             **extra,
         )
 
+    # DataChangeFilter PercentDeadband node: Part 4 §7.22.2 defines
+    # DeadbandType=Percent as "PercentDeadband (This type is specified in
+    # OPC 10000-8)"; Part 8 §7.2 makes the deadband
+    # (deadbandValue / 100.0) * (EURange.high - EURange.low) and requires an
+    # EURange Property on the Variable. Kept under its own object so the Demo
+    # branch reference counts used by examples/live_read do not change.
+    analog = await server.nodes.objects.add_object(namespace, "Analog")
+    percent_variable = await analog.add_variable(
+        ua.NodeId("Analog.PercentTemperature", namespace),
+        "PercentTemperature",
+        50.0,
+        ua.VariantType.Double,
+    )
+    await percent_variable.set_writable()
+    await percent_variable.add_property(
+        ua.NodeId("Analog.PercentTemperature.EURange", namespace),
+        "EURange",
+        ua.Range(Low=0.0, High=100.0),
+    )
+
     _install_paging(server)
 
     # Pure-silent Publish fixture: with OPCUA_SILENT_PUBLISH=1 every
@@ -447,6 +467,121 @@ async def main() -> None:
             return passed
 
         MonitoredItemService._is_deadband_exceeded = traced_deadband_exceeded
+
+    # DataChangeFilter PercentDeadband fixture: with OPCUA_PERCENT_DEADBAND=1
+    # the controlled server evaluates DeadbandType=Percent per OPC 10000-4
+    # §7.22.2 (which delegates the PercentDeadband definition to OPC 10000-8
+    # §7.2). Part 8 §7.2 pseudo code: a DataChange is reported when
+    #   |last cached value - current value| >
+    #       (deadbandValue / 100.0) * (EURange.high - EURange.low)
+    # "last cached value" is the last value pushed to the queue (Part 4
+    # §7.22.2) and the deadband is ignored when the StatusCode changes
+    # (Part 4 Table 142). asyncua 1.1.8 itself only logs a warning and always
+    # reports for Percent; EURange is read from the monitored Variable's
+    # EURange Property in the address space when the item is created.
+    if os.environ.get("OPCUA_PERCENT_DEADBAND") == "1":
+        from asyncua.server.monitored_item_service import MonitoredItemService
+
+        def _read_eurange(aspace, nodeid):
+            node = aspace.get(nodeid)
+            if node is None:
+                return None
+            for ref in node.references:
+                browsename = ref.BrowseName
+                if browsename is not None and browsename.Name == "EURange":
+                    dv = aspace.read_attribute_value(ref.NodeId, ua.AttributeIds.Value)
+                    value = (
+                        dv.Value.Value
+                        if dv is not None and dv.Value is not None
+                        else None
+                    )
+                    if (
+                        value is not None
+                        and hasattr(value, "Low")
+                        and hasattr(value, "High")
+                    ):
+                        return (float(value.Low), float(value.High))
+            return None
+
+        def _fmt_eurange(eurange):
+            if eurange is None:
+                return "None"
+            return f"{eurange[0]}..{eurange[1]}"
+
+        original_make_common = MonitoredItemService._make_monitored_item_common
+
+        def make_monitored_item_common_with_percent(self, params):
+            result, mdata = original_make_common(self, params)
+            flt = params.RequestedParameters.Filter
+            if (
+                flt is not None
+                and getattr(flt, "DeadbandType", None) == ua.DeadbandType.Percent
+            ):
+                eurange = _read_eurange(self.aspace, params.ItemToMonitor.NodeId)
+                object.__setattr__(flt, "_fixture_eurange", eurange)
+                object.__setattr__(flt, "_fixture_last_pushed", None)
+                nodeid = params.ItemToMonitor.NodeId
+                print(
+                    "percent deadband fixture: item "
+                    f"node=ns={nodeid.NamespaceIndex};s={nodeid.Identifier} "
+                    f"deadband={flt.DeadbandValue} eurange={_fmt_eurange(eurange)}",
+                    flush=True,
+                )
+            return result, mdata
+
+        MonitoredItemService._make_monitored_item_common = (
+            make_monitored_item_common_with_percent
+        )
+
+        original_percent_deadband_exceeded = MonitoredItemService._is_deadband_exceeded
+
+        def percent_deadband_exceeded(self, values, flt):
+            if getattr(flt, "DeadbandType", None) != ua.DeadbandType.Percent:
+                return original_percent_deadband_exceeded(self, values, flt)
+            current = values.get_current_datavalue()
+            old = values.get_old_datavalue()
+            new_value = (
+                current.Value.Value
+                if current is not None and current.Value is not None
+                else None
+            )
+            eurange = getattr(flt, "_fixture_eurange", None)
+            last_pushed = getattr(flt, "_fixture_last_pushed", None)
+            threshold = None
+            baseline = None
+            if eurange is not None:
+                threshold = (flt.DeadbandValue / 100.0) * (eurange[1] - eurange[0])
+            if old is None:
+                # First sample is always reported.
+                passed = True
+            elif eurange is None or threshold is None:
+                # Part 8 §7.3 Table 61: PercentDeadband without EURange is
+                # Bad_DeadbandFilterInvalid; this fixture simply does not pass.
+                passed = False
+                baseline = last_pushed
+            elif current.StatusCode != old.StatusCode:
+                # Part 4 Table 142: deadband is ignored when status changes.
+                passed = True
+                baseline = last_pushed
+            else:
+                baseline = (
+                    last_pushed if last_pushed is not None else old.Value.Value
+                )
+                passed = abs(baseline - new_value) > threshold
+            if passed and new_value is not None:
+                object.__setattr__(flt, "_fixture_last_pushed", new_value)
+            print(
+                "percent deadband fixture: "
+                f"trigger={int(flt.Trigger)} type={int(flt.DeadbandType)} "
+                f"deadband={flt.DeadbandValue} eurange={_fmt_eurange(eurange)} "
+                f"threshold={threshold} "
+                f"last={baseline if baseline is not None else 'None'} new={new_value} "
+                f"passed={bool(passed)}",
+                flush=True,
+            )
+            return passed
+
+        MonitoredItemService._is_deadband_exceeded = percent_deadband_exceeded
 
     # Event source: a BaseEventType generator on the Server object. It emits on a
     # fixed cadence, so a client that subscribes to the Server object's
