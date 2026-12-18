@@ -344,6 +344,27 @@ jobs:
             fi
           done
 
+      # Republish：受控 asyncua 1.1.8 真实栈上 Publish 一条 DataChange，再按序号
+      # 重取并逐字段比对序号 / PublishTime / 条数；同一序号复取与从未发送的序号
+      # 由该服务器返回空 NotificationMessage 且状态仍 Good，harness 只要求客户端
+      # 原样记录（见 CONFORMANCE §4.5 Republish 行）。复用 127.0.0.1:4840。
+      - name: Republish retransmission against asyncua
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/run_republish_harness.py | tee /tmp/live-republish.log
+          for assertion in \
+            "Republish match:" \
+            "status=00000000 PASS" \
+            "REPUBLISH_REPEAT sequence=" \
+            "REPUBLISH_MISSING sequence=" \
+            "republish harness: PASS"; do
+            if ! grep -qF -- "$assertion" /tmp/live-republish.log; then
+              echo "::error title=republish assertion missing::$assertion"
+              exit 1
+            fi
+          done
+
       # UA-TCP 桩（Python 标准库，scripts/ua_tcp_stub.py）：四个负向场景，每个场景
       # 自起临时端口，不占用 4840。逐行 grep。
       - name: Negative-path UA-TCP stub scenarios

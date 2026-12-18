@@ -1,7 +1,8 @@
 ///|
 /// Subscription closed loop: CreateSubscription, CreateMonitoredItems,
 /// DeleteMonitoredItems, Publish (DataChange, Event, and StatusChange
-/// notifications, with sequence acknowledgements), and DeleteSubscriptions.
+/// notifications, with sequence acknowledgements), Republish, and
+/// DeleteSubscriptions.
 ///
 /// Binary TypeIds below are from OPC UA Part 5 ObjectIds (asyncua
 /// `ua/object_ids.py`, node-opcua `opcua_node_ids`):
@@ -9,6 +10,7 @@
 ///   CreateMonitoredItemsRequest 751 / Response 754
 ///   DeleteMonitoredItemsRequest 781 / Response 784
 ///   PublishRequest 826 / Response 829
+///   RepublishRequest 832 / Response 835
 ///   DeleteSubscriptionsRequest 847 / Response 850
 /// NotificationData bodies carry the DefaultBinary encoding ids, not the data
 /// type ids: DataChangeNotification 811, StatusChangeNotification 820,
@@ -126,6 +128,8 @@ pub(all) struct PublishResponse {
   subscription_id : Int64
   available_sequence_numbers : Array[Int64]
   more_notifications : Bool
+  /// NotificationMessage PublishTime (UA DateTime ticks).
+  publish_time : Int64
   /// Ordered per-body view of everything this response carried.
   notifications : Array[SubscriptionNotification]
   /// Aggregated DataChange view: the response sequence number plus the
@@ -133,6 +137,37 @@ pub(all) struct PublishResponse {
   notification : DataChangeNotification
   results : Array[Int64]
   diagnostics : Array[@uabinary.DiagnosticInfo]
+}
+
+///|
+/// NotificationMessage carried by Publish and Republish responses.
+#derive(Eq, Debug)
+pub(all) struct NotificationMessage {
+  sequence_number : Int64
+  publish_time : Int64
+  notifications : Array[SubscriptionNotification]
+  /// Aggregated DataChange view across all DataChange bodies in order.
+  notification : DataChangeNotification
+}
+
+///|
+/// Republish request model: asks one Subscription to retransmit one already
+/// sent NotificationMessage (OPC 10000-4 §5.14.6).
+#derive(Eq, Debug)
+pub(all) struct RepublishRequest {
+  request_header : RequestHeader
+  subscription_id : Int64
+  retransmit_sequence_number : Int64
+}
+
+///|
+/// Republish response model: ResponseHeader plus the requested
+/// NotificationMessage. A bad ServiceResult (for example
+/// Bad_MessageNotAvailable 0x807B0000) is preserved on the header.
+#derive(Eq, Debug)
+pub(all) struct RepublishResponse {
+  response_header : ResponseHeader
+  notification_message : NotificationMessage
 }
 
 ///|
@@ -275,6 +310,23 @@ pub fn DeleteMonitoredItemsRequest::new(
     }
   }
   Ok({ request_header, subscription_id, monitored_item_ids, })
+}
+
+///|
+/// Validate a Republish request: subscription id and retransmit sequence
+/// number must be non-negative.
+pub fn RepublishRequest::new(
+  request_header : RequestHeader,
+  subscription_id : Int64,
+  retransmit_sequence_number : Int64,
+) -> Result[RepublishRequest, String] {
+  if subscription_id < 0L {
+    return Err("services: subscription id cannot be negative")
+  }
+  if retransmit_sequence_number < 0L {
+    return Err("services: retransmit sequence number cannot be negative")
+  }
+  Ok({ request_header, subscription_id, retransmit_sequence_number, })
 }
 
 ///|
@@ -581,22 +633,75 @@ pub fn decode_publish_response(
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  // NotificationMessage: SequenceNumber (UInt32), PublishTime (DateTime, 8
-  // bytes), then an array of ExtensionObject NotificationData.
-  let (message_sequence, p6) = match read_sub_u32(data, p5) {
+  let (message, p6) = match decode_notification_message(data, p5) {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  if p6 + 8 > data.length() {
-    return Err("services: truncated PublishNotification PublishTime")
-  }
-  position = p6 + 8
-  let (notification_count, p7) = match
-    read_sub_array_length(data, position, "NotificationData") {
+  let (result_count, p8) = match
+    read_sub_array_length(data, p6, "Publish results") {
     Err(e) => return Err(e)
     Ok(value) => value
   }
-  position = p7
+  position = p8
+  let results : Array[Int64] = []
+  for _ in 0..<result_count {
+    let (status, next) = match read_sub_u32(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    results.push(status)
+    position = next
+  }
+  let (diagnostic_count, end) = match
+    read_sub_array_length(data, position, "Publish diagnostics") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let diagnostics = match
+    decode_diagnostic_info_array(data, end, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (diagnostics, diagnostic_end) = diagnostics
+  Ok(
+    (
+      {
+        response_header,
+        subscription_id,
+        available_sequence_numbers,
+        more_notifications,
+        publish_time: message.publish_time,
+        notifications: message.notifications,
+        notification: message.notification,
+        results,
+        diagnostics,
+      },
+      diagnostic_end,
+    ),
+  )
+}
+
+///|
+/// Decode one NotificationMessage: SequenceNumber (UInt32), PublishTime
+/// (DateTime, 8 bytes), then an array of ExtensionObject NotificationData.
+fn decode_notification_message(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(NotificationMessage, Int32), String] {
+  let (message_sequence, p1) = match read_sub_u32(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (publish_time, p2) = match read_sub_datetime(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (notification_count, p3) = match
+    read_sub_array_length(data, p2, "NotificationData") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = p3
   let notifications : Array[SubscriptionNotification] = []
   for _ in 0..<notification_count {
     let (body_type, body_start, body_end, next) = match
@@ -636,47 +741,60 @@ pub fn decode_publish_response(
     items: aggregated_data_change_items(notifications),
     diagnostics: [],
   }
-  let (result_count, p8) = match
-    read_sub_array_length(data, position, "Publish results") {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
-  position = p8
-  let results : Array[Int64] = []
-  for _ in 0..<result_count {
-    let (status, next) = match read_sub_u32(data, position) {
-      Err(e) => return Err(e)
-      Ok(value) => value
-    }
-    results.push(status)
-    position = next
-  }
-  let (diagnostic_count, end) = match
-    read_sub_array_length(data, position, "Publish diagnostics") {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
-  let diagnostics = match
-    decode_diagnostic_info_array(data, end, diagnostic_count) {
-    Err(e) => return Err(e)
-    Ok(value) => value
-  }
-  let (diagnostics, diagnostic_end) = diagnostics
   Ok(
     (
       {
-        response_header,
-        subscription_id,
-        available_sequence_numbers,
-        more_notifications,
+        sequence_number: message_sequence,
+        publish_time,
         notifications,
         notification,
-        results,
-        diagnostics,
       },
-      diagnostic_end,
+      position,
     ),
   )
+}
+
+// ---------------------------------------------------------------------------
+// Republish
+// ---------------------------------------------------------------------------
+
+///|
+/// Encode TypeId 832 and RepublishRequest.
+pub fn encode_republish_request(value : RepublishRequest) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 832L).unwrap(),
+  )
+  out.append(encode_request_header(value.request_header))
+  push_sub_u32(out, value.subscription_id)
+  push_sub_u32(out, value.retransmit_sequence_number)
+  out
+}
+
+///|
+/// Decode TypeId 835 and RepublishResponse. The ResponseHeader ServiceResult
+/// is preserved verbatim; Bad_MessageNotAvailable (0x807B0000) and
+/// Bad_SubscriptionIdInvalid (0x80280000) are not rejected by the decoder.
+pub fn decode_republish_response(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(RepublishResponse, Int32), String] {
+  let (type_id, p1) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 835L).unwrap() {
+    return Err("services: expected RepublishResponse TypeId 835")
+  }
+  let (response_header, p2) = match decode_response_header(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (notification_message, end) = match
+    decode_notification_message(data, p2) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  Ok(({ response_header, notification_message, }, end))
 }
 
 // ---------------------------------------------------------------------------
@@ -866,20 +984,12 @@ pub fn encode_publish_response(value : PublishResponse) -> Array[Int32] {
     push_sub_u32(out, number)
   }
   push_sub_bool(out, value.more_notifications)
-  push_sub_u32(out, value.notification.sequence_number)
-  // PublishTime DateTime: 8 zero bytes in this focused fixture.
-  for _ in 0..<8 {
-    out.push(0x00)
-  }
-  let bodies = publish_fixture_bodies(value)
-  push_sub_u32(out, bodies.length().to_int64())
-  for body_info in bodies {
-    let (body_type, body) = body_info
-    out.append(@uabinary.encode_node_id(body_type))
-    out.push(0x01) // ExtensionObject: binary body present
-    push_sub_u32(out, body.length().to_int64())
-    out.append(body)
-  }
+  push_notification_message(out, {
+    sequence_number: value.notification.sequence_number,
+    publish_time: value.publish_time,
+    notifications: value.notifications,
+    notification: value.notification,
+  })
   push_sub_u32(out, value.results.length().to_int64())
   for status in value.results {
     push_sub_u32(out, status)
@@ -892,14 +1002,48 @@ pub fn encode_publish_response(value : PublishResponse) -> Array[Int32] {
 }
 
 ///|
-/// The NotificationData bodies a PublishResponse fixture should encode, each
-/// as (body TypeId, body bytes).
-fn publish_fixture_bodies(
-  value : PublishResponse,
+/// Encode one NotificationMessage body inside a fixture response: sequence
+/// number, PublishTime (8 bytes), then NotificationData ExtensionObjects.
+fn push_notification_message(
+  out : Array[Int32],
+  message : NotificationMessage,
+) -> Unit {
+  push_sub_u32(out, message.sequence_number)
+  push_sub_datetime(out, message.publish_time)
+  let bodies = notification_fixture_bodies(
+    message.notifications,
+    message.notification,
+  )
+  push_sub_u32(out, bodies.length().to_int64())
+  for body_info in bodies {
+    let (body_type, body) = body_info
+    out.append(@uabinary.encode_node_id(body_type))
+    out.push(0x01) // ExtensionObject: binary body present
+    push_sub_u32(out, body.length().to_int64())
+    out.append(body)
+  }
+}
+
+///|
+/// Encode TypeId 835 and a RepublishResponse fixture.
+pub fn encode_republish_response(value : RepublishResponse) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 835L).unwrap(),
+  )
+  out.append(encode_response_header(value.response_header))
+  push_notification_message(out, value.notification_message)
+  out
+}
+
+///|
+/// Encode the NotificationData bodies of one NotificationMessage fixture.
+fn notification_fixture_bodies(
+  notifications : Array[SubscriptionNotification],
+  notification : DataChangeNotification,
 ) -> Array[(@uabinary.NodeId, Array[Int32])] {
   let bodies : Array[(@uabinary.NodeId, Array[Int32])] = []
-  for notification in value.notifications {
-    match notification {
+  for item in notifications {
+    match item {
       DataChange(change) =>
         bodies.push(
           (data_change_notification_body_id(), push_data_change_body(change)),
@@ -917,12 +1061,9 @@ fn publish_fixture_bodies(
         )
     }
   }
-  if bodies.length() == 0 && value.notification.items.length() > 0 {
+  if bodies.length() == 0 && notification.items.length() > 0 {
     bodies.push(
-      (
-        data_change_notification_body_id(),
-        push_data_change_body(value.notification),
-      ),
+      (data_change_notification_body_id(), push_data_change_body(notification)),
     )
   }
   bodies
@@ -1117,6 +1258,14 @@ fn push_sub_u32(out : Array[Int32], value : Int64) -> Unit {
 }
 
 ///|
+fn push_sub_datetime(out : Array[Int32], value : Int64) -> Unit {
+  let bits = value.reinterpret_as_uint64()
+  for shift in [0, 8, 16, 24, 32, 40, 48, 56] {
+    out.push(((bits >> shift) & 0xFFUL).to_int())
+  }
+}
+
+///|
 fn push_sub_double(out : Array[Int32], value : Double) -> Unit {
   let bits = value.reinterpret_as_uint64()
   for shift in [0, 8, 16, 24, 32, 40, 48, 56] {
@@ -1142,6 +1291,21 @@ fn read_sub_u32(
   start : Int32,
 ) -> Result[(Int64, Int32), String] {
   @uatcp.read_u32_le(data, start)
+}
+
+///|
+fn read_sub_datetime(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(Int64, Int32), String] {
+  if start + 8 > data.length() {
+    return Err("services: truncated PublishNotification PublishTime")
+  }
+  let mut bits = 0UL
+  for i in 0..<8 {
+    bits = bits | (data[start + i].to_uint64() << (i * 8))
+  }
+  Ok((bits.reinterpret_as_int64(), start + 8))
 }
 
 ///|

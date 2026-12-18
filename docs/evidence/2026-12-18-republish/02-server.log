@@ -1,0 +1,11 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+INFO:asyncua.server.subscription_service:create subscription
+INFO:asyncua.server.subscription_service:create monitored items
+INFO:asyncua.server.subscription_service:publish request with acks []
+INFO:asyncua.server.internal_subscription:re-publishing ack 1 in subscription Subscription(id:78)
+INFO:asyncua.server.internal_subscription:Error request to re-published non existing ack 1 in subscription Subscription(id:78)
+INFO:asyncua.server.internal_subscription:Error request to re-published non existing ack 901 in subscription Subscription(id:78)
+INFO:asyncua.server.subscription_service:delete subscriptions: [78]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 78
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 78
+INFO:asyncua.server.subscription_service:delete subscriptions: []

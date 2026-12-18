@@ -1,6 +1,6 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.10.10`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.10.11`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
@@ -139,6 +139,7 @@ live 读取撞分页上限 8 的夹具问题；`0.7.1` 与 `0.7.2` 只校订文�
 | Publish（TypeId 826/829）与 DataChange / Event 两类 NotificationData（811 / 916） | Supported | `services/subscription.mbt`、`clientcore/acknowledgement.mbt` | 订阅归属校验、错误 TypeId 拒绝、DataChange 值解码、EventFilter 编码（select clause 内联结构）、EventNotificationList 解码与字段提取、未知 NotificationData 类型显式拒绝、确认台账（记录/重发/重投抑制） | DataChange：`live_subscription`、`live_subscription_lifecycle`、`live_liveness`、`live_requeue`；Event：在 Server 对象 EventNotifier（属性 12）上建带 EventFilter 的监控项，受控服务器每 300 ms 发一次事件，客户端解出 5 个字段（Severity=500、SourceName=Demo、Message 含 over-temperature），`docs/evidence/2026-12-12-event-local/01-live_subscription.log`；确认发送：`docs/evidence/2026-12-11-read-metadata-ack/`；确认区间：`live_publish_results` + node-opcua 2.191.0 oracle，Good 推进到序号 1、`BadSequenceNumberUnknown` 不推进（`docs/evidence/2026-12-14-publish-results/01-live_publish_results.log`）；open62541 第三实现已验证：写 `Demo.Temperature=26.25` 触发 DataChange，`Publish` 收到 client_handle=1、Double 26.25（`docs/evidence/2026-12-18-open62541-subscription/`） | asyncua 1.1.8 的确认回执 `results` 为空，发送侧由它证明、确认侧由 node-opcua 证明；`Bad_SequenceNumberInvalid`（0x80880000）丢弃条目分支由 UA-TCP 桩在真实 PublishResponse 上验证：条目出队、水位不动、序号仍需投递（`docs/evidence/2026-12-15-ack-invalid-result/`；node-opcua 对未知序号回 0x807A0000，走不到这个分支） |
 | StatusChangeNotification（TypeId 820） | Supported | `services/subscription.mbt` | 解码 Status + 单个 DiagnosticInfo，坏状态位断言 | `live_subscription`：受控服务器以 `OPCUA_STATUSCHANGE=1` 在订阅建立后每 0.8 s 入队 `BadTimeout`（`0x800B0000`），客户端在真实 UA-TCP 链路上解出 `StatusChange: status=2148139008 PASS`，并验证同一 Publish 响应可同时携带 Event/DataChange 多个 body（`docs/evidence/2026-12-14-statuschange-local/`，客户端与服务端双日志） | 服务端侧的生成策略不在客户端范围；受控对端需绕过 asyncua 1.1.8 的 `has_published_results` 漏检（该证据目录 README 写明改了什么、没改什么） |
 | DeleteSubscriptions（TypeId 847/850） | Supported | `services/subscription.mbt` | 坏状态码保留、响应往返 | `live_subscription_lifecycle` 删除返回 Good，删除后窗口内零通知；`live_badcode` 删未知 subscription id 返回 BadSubscriptionIdInvalid（0x80280000），坏码保留在结果数组；open62541 第三实现已验证：`examples/live_crosscheck` 删除订阅结果 1 项 Good，服务端日志 `Subscription deleted`（`docs/evidence/2026-12-18-open62541-subscription/`） | 只证明观察窗口内无通知，不证明服务端队列已清空 |
+| Republish（TypeId 832/835） | Partial | `services/subscription.mbt` | `RepublishRequest::new` 校验（subscription id 与 retransmit sequence number 非负）、TypeId 832 请求编码（含 TypeId 字节断言）、TypeId 835 响应解码、通知消息往返（序号/PublishTime/NotificationData 逐项相等）、`Bad_MessageNotAvailable`（0x807B0000）坏码原样保留、错误 TypeId 833 拒绝（2 项白盒） | `examples/live_republish` + `scripts/run_republish_harness.py`：受控 asyncua 1.1.8 真实栈上写 `Demo.Temperature=77.5` 触发真实 DataChange，Publish 得序号 1（`publish_time=134420657242709260`、`items=1`），Republish(1) 返回同序号、同 PublishTime、同条数且 ServiceResult Good；服务端日志 `re-publishing ack 1 in subscription`。同一 seq 再取一次与取从未发送的 901 均返回 ServiceResult Good + 空 NotificationMessage（序号 0、0 条），服务端日志 `Error request to re-published non existing ack ...`（`docs/evidence/2026-12-18-republish/`） | asyncua 1.1.8 `InternalSubscription.republish` 命中时 `pop` 后返回（不可重复取），未命中时直接返回空 `NotificationMessage` 且 ServiceResult 仍为 Good，故 `Bad_MessageNotAvailable` 分支在真实栈上不可构造，只由解码器保留坏码的白盒覆盖；客户端不做本地重传缓存，Republish 只负责取回并原样保留服务端返回的 ServiceResult |
 
 ### 4.6 可靠性与监督（Part 4 客户端侧编排）
 
@@ -204,14 +205,14 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
-## 8. 后续里程碑（历史清单已全部完成；0.10.10 当前未结证据项见第 4 节对应 Partial 行）
+## 8. 后续里程碑（历史清单已全部完成；0.10.11 当前未结证据项见第 4 节对应 Partial 行）
 
 以下条目是**终点内加深**：只补齐已声明服务/类型的字段、行为与证据，不新增服务、不新增安全
 策略或身份模式、不扩大数据类型范围。每条在落地前不写入 Supported。
 条目细化（现状、验收标准、证据来源、状态）见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 与本节互斥的排除项一律在第 9 节，两处不得重复出现同一条能力。
 
-> 本节只记录已落地的历史条目，不代表当前已无未结项。当前未结的一项为：`A` 中止块真实对端触发（第 4.2 节对应行仍记 Partial）；通知队列超上限转 FailBack 真实链路已于 2026-12-18 在受控 asyncua 1.1.8 真实栈上补齐、§4.6 对应行已升为 Supported（`docs/evidence/2026-12-18-queue-overflow/`）；open62541 订阅链路、DeleteMonitoredItems 与多节点批量 Read 已于 2026-12-18 在真实 open62541 v1.3.19 上补齐（`docs/evidence/2026-12-18-open62541-subscription/`）；与申报书「后续里程碑」一致。
+> 本节只记录已落地的历史条目，不代表当前已无未结项。当前未结的两项为：`A` 中止块真实对端触发（第 4.2 节对应行仍记 Partial）；Republish 的 `Bad_MessageNotAvailable` 分支在真实栈上不可构造（第 4.5 节对应行 Partial，受控 asyncua 1.1.8 的 `republish` 对未命中序号返回空消息且 ServiceResult 仍为 Good）；通知队列超上限转 FailBack 真实链路已于 2026-12-18 在受控 asyncua 1.1.8 真实栈上补齐、§4.6 对应行已升为 Supported（`docs/evidence/2026-12-18-queue-overflow/`）；open62541 订阅链路、DeleteMonitoredItems 与多节点批量 Read 已于 2026-12-18 在真实 open62541 v1.3.19 上补齐（`docs/evidence/2026-12-18-open62541-subscription/`）；与申报书「后续里程碑」一致。
 
 1. ~~**读取结果元数据**~~（2026-12-11 已完成）：Read 响应的源/服务时间戳与皮秒、诊断信息数组均对外暴露；
    `live_read` 写带源时间戳的值后回读，源时间戳逐 tick 相等，服务时间戳落在本次运行窗口

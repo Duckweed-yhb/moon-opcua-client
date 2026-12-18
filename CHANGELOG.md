@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.11] - 2026-12-18
+
+### Republish 服务（TypeId 832/835，OPC 10000-4 §5.14.6）
+
+- `services/subscription.mbt`：新增 `NotificationMessage`（`sequence_number` / `publish_time` / `notifications` / 聚合 `notification`）、`RepublishRequest`（`new` 校验 subscription id 与 retransmit sequence number 非负）、`RepublishResponse`；`encode_republish_request`（TypeId 832）、`decode_republish_response`（TypeId 835，错误 TypeId 精确报 `services: expected RepublishResponse TypeId 835`，`Bad_MessageNotAvailable` 0x807B0000 等坏 ServiceResult 原样保留在 ResponseHeader）；把 Publish 与 Republish 共用的 NotificationMessage 解析抽成 `decode_notification_message`；`PublishResponse` 新增并对外暴露 `publish_time`。
+- 白盒（`services/subscription_wbtest.mbt`，新增 2 项）：请求 TypeId 832 与参数负值精确错误（含 TypeId 高位字节断言）；响应往返（序号 / PublishTime / NotificationData 逐项相等）、坏码 0x807B0000 保留与错误 TypeId 833 拒绝。
+- 真实链路：新增 `examples/live_republish` 与 `scripts/run_republish_harness.py`。受控 asyncua 1.1.8 上写 `Demo.Temperature=77.5` 触发真实 DataChange，Publish 得序号 1（`publish_time=134420657242709260`、`items=1`），`Republish(1)` 返回同序号、同 PublishTime、同条数且 ServiceResult Good；服务端日志 `re-publishing ack 1 in subscription`。同一 seq 再取与从未发送的 901 在该服务器上返回 ServiceResult Good + 空 NotificationMessage（`InternalSubscription.republish` 命中即 `pop`、未命中直接返回空消息），故 `Bad_MessageNotAvailable` 分支在真实栈不可构造，CONFORMANCE §4.5 该行记 Partial；证据 `docs/evidence/2026-12-18-republish/`。`scripts/run_test_server.py` 新增 `OPCUA_REPUBLISH_TRACE=1` 只把 `internal_subscription` / `subscription_service` 的日志级别抬到 INFO，不改协议行为。
+- 文档：`CONFORMANCE.md` 版本头 0.10.11、§4.5 新增 Republish 行（Partial，写明上游 `republish` 的 pop 与空消息行为）、§8 未结项由一项改两项；README / README_EN / DELIVERY / ROADMAP / ACCEPTANCE 与 `scripts/verify_acceptance.ps1` 常量（175 提交 / `v0.10.11` / native 259、其余 255）同步。
+- CI：`live-interop` 作业在队列溢出 step 之后新增 `Republish retransmission against asyncua`（逐行 `grep -qF --` 断言 `Republish match:`、`status=00000000 PASS`、两轮记录与 `republish harness: PASS`）。
+
 ## [0.10.10] - 2026-12-18
 
 - 修复 CI：open62541 第三实现交叉验证作业的断言循环用的是 `grep -q ""`，其中 `[crosscheck-sub]` 被 grep 当成字符类，导致第一条断言恒不匹配、作业红（CI #106）。改为 `grep -qF --` 固定字符串匹配，其余断言与示例输出未改。

@@ -34,12 +34,14 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.10.10
+moon add Duckweed/moon-opcua-client@0.10.11
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.10.10` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.10` 核对。`0.10.9` 在真实 open62541 v1.3.19 服务器（oracle 新增 `Demo.Pressure`/`Demo.Humidity` 只读节点）上跑通订阅闭环 CreateSubscription → CreateMonitoredItems → 写值 `26.25` 触发 DataChange → DeleteMonitoredItems → DeleteSubscriptions，并用同一 `ReadRequest` 批量读取 3 个 NodeId（25.75/101.3/45.0）；`examples/live_crosscheck` 逐行输出 `[crosscheck-sub]` 断言，CI open62541 step 逐行 grep；`services/subscription.mbt` 新增 DeleteMonitoredItems（TypeId 781/784）编解码与 2 项白盒测试，四后端测试数变 native 257、其余 253；A 中止块在固定 open62541 源码中没有出站路径、不可构造，§4.2 保持 Partial；证据 `docs/evidence/2026-12-18-open62541-subscription/`。
+`0.10.11` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.11` 核对。`0.10.11` 补齐订阅的 Republish 服务（TypeId 832/835，OPC 10000-4 §5.14.6）：`services/subscription.mbt` 新增 `NotificationMessage`、`RepublishRequest`/`RepublishResponse` 与请求编码、响应解码，并把 Publish 与 Republish 共用的 NotificationMessage 解析抽成一处；`PublishResponse` 对外暴露 `publish_time`；2 项白盒测试；四后端测试数变 native 259、其余 255。真实链路 `examples/live_republish` + `scripts/run_republish_harness.py` 在受控 asyncua 1.1.8 上写 `Demo.Temperature=77.5` 触发真实 DataChange，Publish 得序号 1，Republish(1) 返回同序号、同 PublishTime、同条数且 ServiceResult Good，服务端日志 `re-publishing ack 1`；同一 seq 再取与取未发送序号 901 在该服务器上返回空 NotificationMessage 且状态仍 Good（asyncua 的 `republish` 命中即 pop、未命中直接返回空消息），故 `Bad_MessageNotAvailable` 分支在真实栈不可构造，CONFORMANCE §4.5 该行记 Partial；证据 `docs/evidence/2026-12-18-republish/`。
+
+`0.10.10` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view` 指定 `0.10.10` 核对。`0.10.10` 只修 CI 断言脚本（`grep` 固定字符串匹配），规范符合性内容与 `0.10.9` 相同。`0.10.9` 在真实 open62541 v1.3.19 服务器（oracle 新增 `Demo.Pressure`/`Demo.Humidity` 只读节点）上跑通订阅闭环 CreateSubscription → CreateMonitoredItems → 写值 `26.25` 触发 DataChange → DeleteMonitoredItems → DeleteSubscriptions，并用同一 `ReadRequest` 批量读取 3 个 NodeId（25.75/101.3/45.0）；`examples/live_crosscheck` 逐行输出 `[crosscheck-sub]` 断言，CI open62541 step 逐行 grep；`services/subscription.mbt` 新增 DeleteMonitoredItems（TypeId 781/784）编解码与 2 项白盒测试；A 中止块在固定 open62541 源码中没有出站路径、不可构造，§4.2 保持 Partial；证据 `docs/evidence/2026-12-18-open62541-subscription/`。
 
 `0.10.8` 已于 2026-12-18 发布到 Mooncakes。`0.10.8` 在受控 asyncua 1.1.8 真实栈（`scripts/run_test_server.py` 未修改）上补齐通知队列溢出与有界重排队列溢出转 FailBack 的真实链路（`examples/live_queue_overflow` + `scripts/run_queue_overflow_harness.py`：800 ms 发布间隔、`queueSize=1`/`discardOldest=true` 的监控项连写 4 次只收到最新值 30.4、Status Good 且 Overflow 位 0、通知序号 delta=+1、tracker Accepted；`Requeue` 容量 1 下两次 150 ms socket 超时，第二次溢出转 FailBack（`failed_back=1`、返回 `clientcore: requeue queue full`）且已入队条目 handle/标签/body 不变、迟到 keep-alive 消费后通道可用；证据 `docs/evidence/2026-12-18-queue-overflow/`），CONFORMANCE §4.6 该行升为 Supported，新增 1 项白盒测试，四后端测试数变 native 255、其余 251。
 
@@ -49,8 +51,8 @@ moon add Duckweed/moon-opcua-client@0.10.10
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.10`、`moon view Duckweed/moon-opcua-client@0.10.10`
-- 自动测试：Native 257 项；JavaScript、Wasm、Wasm-GC 各 253 项（2026-12-18 本机实测，失败 0）
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.11`、`moon view Duckweed/moon-opcua-client@0.10.11`
+- 自动测试：Native 259 项；JavaScript、Wasm、Wasm-GC 各 255 项（2026-12-18 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
@@ -129,7 +131,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 257 项、JavaScript/Wasm/Wasm-GC 各 253 项测试（2026-12-18 本机实测）；
+- Native 259 项、JavaScript/Wasm/Wasm-GC 各 255 项测试（2026-12-18 本机实测）；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组、通知队列溢出/重排队列溢出 FailBack、分桶队列/FailBack、纯静默 Publish 与 DataChangeFilter 绝对与百分比死区等链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）；open62541 作业的 cross-check step 另逐行 grep 7 条 `[crosscheck-sub]` 订阅/批量 Read 断言（`docs/evidence/2026-12-18-open62541-subscription/`）。
 
 ### 已知边界（调用方违约的前置条件）
@@ -254,7 +256,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 257/257；JavaScript、Wasm、Wasm-GC 各为 253/253（本机 2026-12-18 实测，失败 0）。GitHub
+Native 当前为 259/259；JavaScript、Wasm、Wasm-GC 各为 255/255（本机 2026-12-18 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活、纯静默 Publish 耗尽/取消、通知队列溢出与重排队列溢出转 FailBack，以及请求/响应双向多块分块等链路。

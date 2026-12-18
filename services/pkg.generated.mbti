@@ -35,6 +35,8 @@ pub fn decode_publish_response(Array[Int32], Int32) -> Result[(PublishResponse, 
 
 pub fn decode_read_response(Array[Int32], Int32) -> Result[(ReadResponse, Int32), String]
 
+pub fn decode_republish_response(Array[Int32], Int32) -> Result[(RepublishResponse, Int32), String]
+
 pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int32), String]
 
 pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
@@ -86,6 +88,10 @@ pub fn encode_publish_response(PublishResponse) -> Array[Int32]
 pub fn encode_read_request(ReadRequest) -> Array[Int32]
 
 pub fn encode_read_response(ReadResponse) -> Array[Int32]
+
+pub fn encode_republish_request(RepublishRequest) -> Array[Int32]
+
+pub fn encode_republish_response(RepublishResponse) -> Array[Int32]
 
 pub fn encode_request_header(RequestHeader) -> Array[Int32]
 
@@ -388,6 +394,14 @@ pub(all) struct MonitoredItemResult {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct NotificationMessage {
+  sequence_number : Int64
+  publish_time : Int64
+  notifications : Array[SubscriptionNotification]
+  notification : DataChangeNotification
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct OpenSecureChannelRequest {
   request_header : RequestHeader
   client_protocol_version : Int64
@@ -419,6 +433,7 @@ pub(all) struct PublishResponse {
   subscription_id : Int64
   available_sequence_numbers : Array[Int64]
   more_notifications : Bool
+  publish_time : Int64
   notifications : Array[SubscriptionNotification]
   notification : DataChangeNotification
   results : Array[Int64]
@@ -476,6 +491,20 @@ pub(all) struct ReferenceDescription {
   display_name : LocalizedText
   node_class : Int64
   type_definition : @uabinary.ExpandedNodeId
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RepublishRequest {
+  request_header : RequestHeader
+  subscription_id : Int64
+  retransmit_sequence_number : Int64
+}
+pub fn RepublishRequest::new(RequestHeader, Int64, Int64) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RepublishResponse {
+  response_header : ResponseHeader
+  notification_message : NotificationMessage
 }
 
 #derive(Eq, @debug.Debug)

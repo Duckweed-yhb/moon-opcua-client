@@ -109,6 +109,7 @@ test "PublishResponse decodes a DataChange notification value" {
     subscription_id: 42L,
     available_sequence_numbers: [1L],
     more_notifications: false,
+    publish_time: 0L,
     notification: {
       sequence_number: 5L,
       items: [{ client_handle: 1L, value, }],
@@ -201,6 +202,89 @@ test "DeleteMonitoredItems response roundtrips and keeps bad status codes" {
 }
 
 ///|
+test "RepublishRequest encodes TypeId 832 and validates ids" {
+  let header = RequestHeader::anonymous(0L, 18L, 10_000L).unwrap()
+  let request = RepublishRequest::new(header, 42L, 5L).unwrap()
+  let encoded = encode_republish_request(request)
+  assert_eq(encoded[0], 0x01)
+  assert_eq(encoded[2], 0x40)
+  assert_eq(encoded[3], 0x03)
+  assert_eq(
+    RepublishRequest::new(header, -1L, 5L),
+    Err("services: subscription id cannot be negative"),
+  )
+  assert_eq(
+    RepublishRequest::new(header, 42L, -1L),
+    Err("services: retransmit sequence number cannot be negative"),
+  )
+}
+
+///|
+test "RepublishResponse roundtrips NotificationMessage and preserves bad status code" {
+  let value : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(23.5)),
+    None,
+  )
+  let message : NotificationMessage = {
+    sequence_number: 5L,
+    publish_time: 134_416_910_456_780_000L,
+    notifications: [
+      SubscriptionNotification::DataChange({
+        sequence_number: 0L,
+        items: [{ client_handle: 1L, value, }],
+        diagnostics: [],
+      }),
+    ],
+    notification: {
+      sequence_number: 5L,
+      items: [{ client_handle: 1L, value, }],
+      diagnostics: [],
+    },
+  }
+  let response : RepublishResponse = {
+    response_header: publish_header(18L),
+    notification_message: message,
+  }
+  let wire = encode_republish_response(response)
+  let (decoded, end) = decode_republish_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded.response_header.service_result, 0L)
+  assert_eq(decoded.notification_message.sequence_number, 5L)
+  assert_eq(decoded.notification_message.publish_time, 134_416_910_456_780_000L)
+  assert_eq(decoded.notification_message.notifications, message.notifications)
+  assert_eq(decoded.notification_message.notification.items.length(), 1)
+
+  let bad : RepublishResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 19L,
+      service_result: 0x807B_0000L,
+      string_table: [],
+    },
+    notification_message: {
+      sequence_number: 0L,
+      publish_time: 0L,
+      notifications: [],
+      notification: { sequence_number: 0L, items: [], diagnostics: [], },
+    },
+  }
+  let bad_wire = encode_republish_response(bad)
+  let (bad_decoded, bad_end) = decode_republish_response(bad_wire, 0).unwrap()
+  assert_eq(bad_end, bad_wire.length())
+  assert_eq(bad_decoded.response_header.service_result, 0x807B_0000L)
+  assert_eq(bad_decoded.notification_message.sequence_number, 0L)
+  assert_eq(bad_decoded.notification_message.notifications.length(), 0)
+
+  let wrong = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 833L).unwrap(),
+  )
+  assert_eq(
+    decode_republish_response(wrong, 0),
+    Err("services: expected RepublishResponse TypeId 835"),
+  )
+}
+
+///|
 test "PublishResponse rejects the wrong service TypeId" {
   let wrong = @uabinary.encode_node_id(
     @uabinary.numeric_node_id(0, 787L).unwrap(),
@@ -248,6 +332,7 @@ test "PublishResponse rejects a notification for another subscription" {
     subscription_id: 99L,
     available_sequence_numbers: [1L],
     more_notifications: false,
+    publish_time: 0L,
     notification: {
       sequence_number: 5L,
       items: [{ client_handle: 1L, value, }],
@@ -309,6 +394,7 @@ test "PublishResponse decodes an EventNotificationList body" {
     subscription_id: 42L,
     available_sequence_numbers: [9L],
     more_notifications: false,
+    publish_time: 0L,
     notifications: [
       SubscriptionNotification::Events({ events: [event], diagnostics: [], }),
     ],
@@ -335,6 +421,7 @@ test "PublishResponse decodes a StatusChangeNotification body" {
     subscription_id: 42L,
     available_sequence_numbers: [],
     more_notifications: false,
+    publish_time: 0L,
     notifications: [SubscriptionNotification::StatusChange(change)],
     notification: { sequence_number: 10L, items: [], diagnostics: [], },
     results: [0L],
@@ -362,6 +449,7 @@ test "PublishResponse keeps the body order of mixed notifications" {
     subscription_id: 42L,
     available_sequence_numbers: [],
     more_notifications: true,
+    publish_time: 0L,
     notifications: [
       SubscriptionNotification::DataChange({
         sequence_number: 0L,
@@ -394,6 +482,7 @@ test "PublishResponse rejects an unknown NotificationData body type" {
     subscription_id: 42L,
     available_sequence_numbers: [],
     more_notifications: false,
+    publish_time: 0L,
     notifications: [],
     notification: {
       sequence_number: 12L,
@@ -554,6 +643,7 @@ test "PublishResponse decodes an empty KeepAlive response" {
     subscription_id: 42L,
     available_sequence_numbers: [],
     more_notifications: false,
+    publish_time: 0L,
     notifications: [],
     notification: { sequence_number: 7L, items: [], diagnostics: [], },
     results: [],

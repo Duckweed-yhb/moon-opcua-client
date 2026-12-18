@@ -139,6 +139,16 @@ async def main() -> None:
         logging.getLogger("asyncua.server.subscription_service").setLevel(
             logging.INFO
         )
+    if os.environ.get("OPCUA_REPUBLISH_TRACE") == "1":
+        # Server-side Republish evidence: InternalSubscription.republish logs
+        # every retransmission at INFO ("re-publishing ack N"), and the
+        # subscription service logs a request for a sequence it does not hold.
+        logging.getLogger("asyncua.server.internal_subscription").setLevel(
+            logging.INFO
+        )
+        logging.getLogger("asyncua.server.subscription_service").setLevel(
+            logging.INFO
+        )
     server = Server()
     await server.init()
     server.set_endpoint("opc.tcp://127.0.0.1:4840")

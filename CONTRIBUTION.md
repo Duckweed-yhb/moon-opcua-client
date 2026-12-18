@@ -27,7 +27,7 @@
 ```
 moon fmt --check                             # 无改动
 moon check --target all                      # native/js/wasm/wasm-gc 全通过
-moon test --target all                       # native 257/257，js/wasm/wasm-gc 各 253/253（2026-12-18 本机实测）
+moon test --target all                       # native 259/259，js/wasm/wasm-gc 各 255/255（2026-12-18 本机实测）
 python scripts/run_subscription_lifecycle_harness.py    # PASS
 python scripts/run_read_write_badcode_harness.py         # PASS
 ```
