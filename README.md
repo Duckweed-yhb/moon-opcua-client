@@ -34,12 +34,12 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.10.9
+moon add Duckweed/moon-opcua-client@0.10.10
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.10.9` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.9` 核对。`0.10.9` 在真实 open62541 v1.3.19 服务器（oracle 新增 `Demo.Pressure`/`Demo.Humidity` 只读节点）上跑通订阅闭环 CreateSubscription → CreateMonitoredItems → 写值 `26.25` 触发 DataChange → DeleteMonitoredItems → DeleteSubscriptions，并用同一 `ReadRequest` 批量读取 3 个 NodeId（25.75/101.3/45.0）；`examples/live_crosscheck` 逐行输出 `[crosscheck-sub]` 断言，CI open62541 step 逐行 grep；`services/subscription.mbt` 新增 DeleteMonitoredItems（TypeId 781/784）编解码与 2 项白盒测试，四后端测试数变 native 257、其余 253；A 中止块在固定 open62541 源码中没有出站路径、不可构造，§4.2 保持 Partial；证据 `docs/evidence/2026-12-18-open62541-subscription/`。
+`0.10.10` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.10` 核对。`0.10.9` 在真实 open62541 v1.3.19 服务器（oracle 新增 `Demo.Pressure`/`Demo.Humidity` 只读节点）上跑通订阅闭环 CreateSubscription → CreateMonitoredItems → 写值 `26.25` 触发 DataChange → DeleteMonitoredItems → DeleteSubscriptions，并用同一 `ReadRequest` 批量读取 3 个 NodeId（25.75/101.3/45.0）；`examples/live_crosscheck` 逐行输出 `[crosscheck-sub]` 断言，CI open62541 step 逐行 grep；`services/subscription.mbt` 新增 DeleteMonitoredItems（TypeId 781/784）编解码与 2 项白盒测试，四后端测试数变 native 257、其余 253；A 中止块在固定 open62541 源码中没有出站路径、不可构造，§4.2 保持 Partial；证据 `docs/evidence/2026-12-18-open62541-subscription/`。
 
 `0.10.8` 已于 2026-12-18 发布到 Mooncakes。`0.10.8` 在受控 asyncua 1.1.8 真实栈（`scripts/run_test_server.py` 未修改）上补齐通知队列溢出与有界重排队列溢出转 FailBack 的真实链路（`examples/live_queue_overflow` + `scripts/run_queue_overflow_harness.py`：800 ms 发布间隔、`queueSize=1`/`discardOldest=true` 的监控项连写 4 次只收到最新值 30.4、Status Good 且 Overflow 位 0、通知序号 delta=+1、tracker Accepted；`Requeue` 容量 1 下两次 150 ms socket 超时，第二次溢出转 FailBack（`failed_back=1`、返回 `clientcore: requeue queue full`）且已入队条目 handle/标签/body 不变、迟到 keep-alive 消费后通道可用；证据 `docs/evidence/2026-12-18-queue-overflow/`），CONFORMANCE §4.6 该行升为 Supported，新增 1 项白盒测试，四后端测试数变 native 255、其余 251。
 
@@ -49,7 +49,7 @@ moon add Duckweed/moon-opcua-client@0.10.9
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.9`、`moon view Duckweed/moon-opcua-client@0.10.9`
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.10`、`moon view Duckweed/moon-opcua-client@0.10.10`
 - 自动测试：Native 257 项；JavaScript、Wasm、Wasm-GC 各 253 项（2026-12-18 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)

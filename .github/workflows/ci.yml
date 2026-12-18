@@ -446,7 +446,7 @@ jobs:
             "[crosscheck-sub] DeleteMonitoredItems: status=Good PASS" \
             "[crosscheck-sub] DeleteSubscriptions: status=Good PASS" \
             "Cross-check PASS"; do
-            if ! grep -q "$assertion" /tmp/open62541-crosscheck.log; then
+            if ! grep -qF -- "$assertion" /tmp/open62541-crosscheck.log; then
               echo "::error title=open62541 assertion missing::$assertion"
               exit 1
             fi
