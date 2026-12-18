@@ -34,12 +34,14 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.10.12
+moon add Duckweed/moon-opcua-client@0.10.13
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.10.12` 已于 2026-12-19 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.12` 核对。`0.10.12` 把通知队列溢出的 Overflow InfoBits（bit 7）、丢弃计数、FailBack 与恢复推进到真实链路：受控夹具 `OPCUA_QUEUE_OVERFLOW=1`（真实 asyncua 1.1.8 栈，不是 UA-TCP 桩）在 monitored-item 真实入队路径上计数丢弃并按 OPC 10000-4 §5.13.1.5 / §7.21 Table 140 / §7.38 Table 177 给新的 DataValue 置 bit 7（`queueSize > 1` 才置位、`queueSize = 1` 保持 0）；`examples/live_queue_overflow` Phase 3 在同一订阅下连写 4 次打满 `queueSize=1` 与 `queueSize=2` 两个队列，打印 `value=40.4 overflow_bit=0 dropped=3` 与 `value=40.3/40.4 overflow_bit=1 dropped=2`，150 ms 真实 socket 读超时进入 FailBack（`failed_back=1`、pending=0），消费迟到 PublishResponse 后写入 41.5 两个监控项各恢复收到 1 条 `overflow_bit=0` 的通知；新增 1 项白盒测试（PublishResponse 往返保留 DataValue Overflow InfoBits bit 7），四后端测试数变 native 260、其余 256；证据 `docs/evidence/2026-12-19-queue-overflow/`。明确未覆盖：**`queueSize=1` 下 Overflow bit 置位按 §7.38 不可构造且 stock asyncua 不置位**（只验证 bit 必须为 0），`discardOldest=false` 替换队尾未实测，`FailBack` 是 Publish 超时策略而非队列溢出的因果；CONFORMANCE §4.5 Republish 行保持 Partial（`Bad_MessageNotAvailable` 在 asyncua 1.1.8 不可构造），§4.6 FailBack 行保持 Supported。
+`0.10.13` 已于 2026-12-19 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.10.13` 核对。`0.10.13` 收口五项维护清单中的真实链路与白盒缺口：`securechannel/sequence.mbt` 新增 `SequenceState::rejected_inbound_count`（`clientcore/handshake.mbt` 暴露 `ClientHandshake::rejected_inbound_count`），被拒的重复/倒退/跳号/越界入站序号在不推进基线的同时计数（UA-TCP 桩真实帧断言计数为 2）；受控夹具 `OPCUA_REPUBLISH_ERRORS=1`（真实 asyncua 1.1.8 栈，不是 UA-TCP 桩）在真实 TypeId 835 响应上区分 `Bad_MessageNotAvailable`（0x807B0000）与 `Bad_SubscriptionIdInvalid`（0x80280000），`examples/live_republish` 断言两者互不混淆，CONFORMANCE §4.5 Republish 行升为 Supported（stock asyncua 返回 Good+空消息，错误码由夹具补齐）；`examples/live_queue_overflow` Phase 4 对比 `discardOldest=true`（保留 50.3/50.4）与 `discardOldest=false`（保留最旧 50.1、队尾替换为带 bit 7 的 50.4），再写 51.5 三个监控项恢复；新增分块重组边界白盒（仅 `C` 无 `F` 拒绝、reset 丢弃半消息）；新增 4 项白盒测试，四后端测试数变 native 264、其余 260；证据 `docs/evidence/2026-12-19-republish-errors/`、`docs/evidence/2026-12-19-discard-oldest/`。`queueSize=1` 下 Overflow 位置位仍不可构造，BrowseNext/入站序号/通知序号仍按 Partial 口径记录。
+
+`0.10.12` 已于 2026-12-19 发布到 Mooncakes，可用 `moon view` 指定 `0.10.12` 核对。`0.10.12` 把通知队列溢出的 Overflow InfoBits（bit 7）、丢弃计数、FailBack 与恢复推进到真实链路：受控夹具 `OPCUA_QUEUE_OVERFLOW=1`（真实 asyncua 1.1.8 栈，不是 UA-TCP 桩）在 monitored-item 真实入队路径上计数丢弃并按 OPC 10000-4 §5.13.1.5 / §7.21 Table 140 / §7.38 Table 177 给新的 DataValue 置 bit 7（`queueSize > 1` 才置位、`queueSize = 1` 保持 0）；`examples/live_queue_overflow` Phase 3 在同一订阅下连写 4 次打满 `queueSize=1` 与 `queueSize=2` 两个队列，打印 `value=40.4 overflow_bit=0 dropped=3` 与 `value=40.3/40.4 overflow_bit=1 dropped=2`，150 ms 真实 socket 读超时进入 FailBack（`failed_back=1`、pending=0），消费迟到 PublishResponse 后写入 41.5 两个监控项各恢复收到 1 条 `overflow_bit=0` 的通知；新增 1 项白盒测试（PublishResponse 往返保留 DataValue Overflow InfoBits bit 7），四后端测试数变 native 260、其余 256；证据 `docs/evidence/2026-12-19-queue-overflow/`。明确未覆盖：**`queueSize=1` 下 Overflow bit 置位按 §7.38 不可构造且 stock asyncua 不置位**（只验证 bit 必须为 0），`discardOldest=false` 替换队尾未实测，`FailBack` 是 Publish 超时策略而非队列溢出的因果；CONFORMANCE §4.5 Republish 行保持 Partial（`Bad_MessageNotAvailable` 在 asyncua 1.1.8 不可构造），§4.6 FailBack 行保持 Supported。
 
 `0.10.11` 已于 2026-12-18 发布到 Mooncakes，可用 `moon view` 指定 `0.10.11` 核对。`0.10.11` 补齐订阅的 Republish 服务（TypeId 832/835，OPC 10000-4 §5.14.6）：`services/subscription.mbt` 新增 `NotificationMessage`、`RepublishRequest`/`RepublishResponse` 与请求编码、响应解码，并把 Publish 与 Republish 共用的 NotificationMessage 解析抽成一处；`PublishResponse` 对外暴露 `publish_time`；2 项白盒测试；四后端测试数变 native 259、其余 255。真实链路 `examples/live_republish` + `scripts/run_republish_harness.py` 在受控 asyncua 1.1.8 上写 `Demo.Temperature=77.5` 触发真实 DataChange，Publish 得序号 1，Republish(1) 返回同序号、同 PublishTime、同条数且 ServiceResult Good，服务端日志 `re-publishing ack 1`；同一 seq 再取与取未发送序号 901 在该服务器上返回空 NotificationMessage 且状态仍 Good（asyncua 的 `republish` 命中即 pop、未命中直接返回空消息），故 `Bad_MessageNotAvailable` 分支在真实栈不可构造，CONFORMANCE §4.5 该行记 Partial；证据 `docs/evidence/2026-12-18-republish/`。
 
@@ -53,8 +55,8 @@ moon add Duckweed/moon-opcua-client@0.10.12
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.12`、`moon view Duckweed/moon-opcua-client@0.10.12`
-- 自动测试：Native 260 项；JavaScript、Wasm、Wasm-GC 各 256 项（2026-12-19 本机实测，失败 0）
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.10.13`、`moon view Duckweed/moon-opcua-client@0.10.13`
+- 自动测试：Native 264 项；JavaScript、Wasm、Wasm-GC 各 260 项（2026-12-19 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
@@ -133,7 +135,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 260 项、JavaScript/Wasm/Wasm-GC 各 256 项测试（2026-12-19 本机实测）；
+- Native 264 项、JavaScript/Wasm/Wasm-GC 各 260 项测试（2026-12-19 本机实测）；
 - Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组、通知队列溢出/重排队列溢出 FailBack、队列溢出 InfoBits 与 FailBack 恢复（step `Queue overflow InfoBits and FailBack recovery`）、分桶队列/FailBack、纯静默 Publish 与 DataChangeFilter 绝对与百分比死区等链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）；open62541 作业的 cross-check step 另逐行 grep 7 条 `[crosscheck-sub]` 订阅/批量 Read 断言（`docs/evidence/2026-12-18-open62541-subscription/`）。
 
 ### 已知边界（调用方违约的前置条件）
@@ -183,7 +185,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 事件监控与状态变更通知（EventFilter 编码、Event/StatusChange 真实链路）已于 0.7.0 发布；
 BuiltInType 标量全族逐族比对已于 0.7.3 发布，BuiltInType 23/24/25、异构 `Variant[]` 与递归嵌套 Variant
 （0.7.4 发布时上限 8 层，0.10.3 起按 Part 6 §5.1.9 提高到 100 层）已于 0.7.4 发布并在真实服务器上逐条比对。
-通知队列溢出与有界重排队列溢出转 FailBack 已于 2026-12-18 在受控 asyncua 1.1.8 真实栈上补齐真实链路（`docs/evidence/2026-12-18-queue-overflow/`），0.10.12 又补齐队列溢出 InfoBits（queueSize=2 置 bit 7、queueSize=1 按 §7.38 保持 0）、丢弃计数与 FailBack 后恢复（`docs/evidence/2026-12-19-queue-overflow/`；`queueSize=1` 下 Overflow 位置位不可构造、未写成已覆盖）；CONFORMANCE §8 当前未结两项为 `A` 中止块真实对端触发与 Republish 的 `Bad_MessageNotAvailable` 不可构造。open62541 订阅链路与多节点批量 Read 已于 2026-12-18 在真实 open62541 v1.3.19 上补齐（`docs/evidence/2026-12-18-open62541-subscription/`）。
+通知队列溢出与有界重排队列溢出转 FailBack 已于 2026-12-18 在受控 asyncua 1.1.8 真实栈上补齐真实链路（`docs/evidence/2026-12-18-queue-overflow/`），0.10.12 又补齐队列溢出 InfoBits（queueSize=2 置 bit 7、queueSize=1 按 §7.38 保持 0）、丢弃计数与 FailBack 后恢复（`docs/evidence/2026-12-19-queue-overflow/`；`queueSize=1` 下 Overflow 位置位不可构造、未写成已覆盖）；0.10.13 又补齐 `discardOldest=false` 真实链路（`docs/evidence/2026-12-19-discard-oldest/`）与 Republish 的 `Bad_MessageNotAvailable` / `Bad_SubscriptionIdInvalid` 区分（`docs/evidence/2026-12-19-republish-errors/`，§4.5 Republish 行升为 Supported）；CONFORMANCE §8 当前未结一项为 `A` 中止块真实对端触发。open62541 订阅链路与多节点批量 Read 已于 2026-12-18 在真实 open62541 v1.3.19 上补齐（`docs/evidence/2026-12-18-open62541-subscription/`）。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，2026-12-17 起本机也用 VS 2022 BuildTools 的 `cl.exe` + 便携 CMake 3.31.6 从同 tag 源码构建并运行（`docs/evidence/2026-12-17-browse-next-stale-cp/`）；2026-12-18 起同一 oracle 扩展 `Demo.Pressure`/`Demo.Humidity` 并在该真实服务器上验证订阅闭环与多节点批量 Read（`docs/evidence/2026-12-18-open62541-subscription/`），详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
@@ -211,7 +213,7 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 - `examples/live_liveness/`：KeepAlive 空闲超时触发退避重连、重建订阅与监控项并确认恢复；
 - `examples/live_silent_publish/`：纯静默 Publish 的 Publish deadline、KeepAlive 空闲窗口、重试耗尽与取消终态（受控 asyncua 夹具 `OPCUA_SILENT_PUBLISH=1`）；
 - `examples/live_deadband/`：DataChangeFilter 绝对死区 2.0 与百分比死区 10.0（`Analog.PercentTemperature`，EURange 0.0..100.0）的抑制与恢复时序（受控 asyncua 夹具 `OPCUA_DEADBAND_TRACE=1`、`OPCUA_PERCENT_DEADBAND=1`）；
-- `examples/live_queue_overflow/`：通知队列溢出（queueSize=1 保留最新值、Overflow 位 0、序号 delta=+1）、有界重排队列溢出转 FailBack（Requeue 容量 1、已入队条目归属/顺序不变），以及 0.10.12 Phase 3（queueSize=2 的 InfoBits bit 7 置位、丢弃计数 3/2、真实超时进入 FailBack、服务端消费一次后再写 41.5 恢复）；
+- `examples/live_queue_overflow/`：通知队列溢出（queueSize=1 保留最新值、Overflow 位 0、序号 delta=+1）、有界重排队列溢出转 FailBack（Requeue 容量 1、已入队条目归属/顺序不变），0.10.12 Phase 3（queueSize=2 的 InfoBits bit 7 置位、丢弃计数 3/2、真实超时进入 FailBack、服务端消费一次后再写 41.5 恢复），以及 0.10.13 Phase 4（同一次 4 写连发对比 `discardOldest=true` 保留 50.3/50.4 与 `discardOldest=false` 保留 50.1 并替换队尾为带 bit 7 的 50.4，再写 51.5 三个监控项恢复）；
 - `examples/live_browse_next/`：open62541 最小 oracle 21 引用 `Paging` 对象的 BrowseNext 多页续接（maxReferencesPerNode=5，5 页）与分页/全量集合比对；在同一真实服务器上跑过期/非法游标 4 个安全失败场景（已释放游标、篡改游标、空/超上限数组、会话游标池耗尽）；
 - `examples/live_requeue/`：超时请求入重排队列，断线重连后分配新句柄、重编码、重新武装 deadline 并按标签归属回放；
 - `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针；
@@ -258,7 +260,7 @@ moon test --target wasm
 moon test --target wasm-gc
 ```
 
-Native 当前为 260/260；JavaScript、Wasm、Wasm-GC 各为 256/256（本机 2026-12-19 实测，失败 0）。GitHub
+Native 当前为 264/264；JavaScript、Wasm、Wasm-GC 各为 260/260（本机 2026-12-19 实测，失败 0）。GitHub
 Actions 在 Ubuntu 与 Windows 执行格式、零警告检查、构建和测试；`live-interop`
 job 在 Ubuntu 串行启动受控 OPC UA 服务器，验证浏览、读取、回写、关闭、重连、
 重放、订阅生命周期、坏码拒绝、KeepAlive 存活、纯静默 Publish 耗尽/取消、通知队列溢出与重排队列溢出转 FailBack、队列溢出 InfoBits 与 FailBack 恢复，以及请求/响应双向多块分块等链路。
@@ -302,7 +304,7 @@ BadSubscriptionIdInvalid 且坏码保留在结果数组；harness 只校验坏�
 
 `run_deadband_harness.py` 以 `OPCUA_DEADBAND_TRACE=1` 与 `OPCUA_PERCENT_DEADBAND=1` 启动受控 asyncua 1.1.8（真实栈；绝对死区加判定日志，百分比死区由夹具按 OPC 10000-8 §7.2 实现判定并读节点 EURange Property；它不是 UA-TCP 桩），运行 `examples/live_deadband` 验证 DataChangeFilter：绝对死区 2.0 下死区内写入 25.0/25.8/26.5 被抑制、死区外写入 28.0/24.0 恢复投递（`docs/evidence/2026-12-16-deadband-filter/`）；百分比死区 10.0 下 `Analog.PercentTemperature`（EURange 0.0..100.0，阈值 10.0）的 55.0/59.0/66.0/52.0 与边界 60.0/51.0 被抑制、61.0/48.0/95.0 恢复投递，服务端日志与客户端 Publish 流逐条一致（`docs/evidence/2026-12-17-datachange-deadband/`）。
 
-`run_queue_overflow_harness.py` 启动受控 asyncua 1.1.8 真实栈（不是 UA-TCP 桩；Phase 1/2 不启用夹具、仍为未修改行为，Phase 3 启用 `OPCUA_QUEUE_OVERFLOW=1` 受控夹具），运行 `examples/live_queue_overflow`：受控边界见证据 README（asyncua 只 `pop(0)`、不置 Overflow 位，队列大小 1 时按 §5.13.1.5 只保留最新值）；Phase 1 验证 queueSize=1 在 800 ms 发布间隔内连写 4 次只收到 30.4、Status Good 且 Overflow 位 0、序号 delta=+1、tracker Accepted；Phase 2 在 Requeue 容量 1 下以两次 150 ms 真实 socket 超时验证第二次溢出转 FailBack（`clientcore: requeue queue full`）、已入队条目归属/顺序保留且迟到 keep-alive 消费后通道可用（`docs/evidence/2026-12-18-queue-overflow/`）；0.10.12 Phase 3 以 `OPCUA_QUEUE_OVERFLOW=1` 启动同一受控 asyncua 1.1.8 栈（夹具只在真实 enqueue 路径计数丢弃并按 §5.13.1.5 / §7.21 Table 140 / §7.38 给 queueSize>1 的新 DataValue 置 InfoBits bit 7，queueSize=1 保持 0；不是 UA-TCP 桩），对 `queueSize=1`（handle=1）与 `queueSize=2`、`discardOldest=true`（handle=2）连写 4 次，断言 `value=40.4 overflow_bit=0 dropped=3` 与 `value=40.3/40.4 overflow_bit=1 dropped=2`、150 ms 真实读超时进入 `FailBack`、消费迟到 PublishResponse 后写 41.5 恢复（`overflow_bit=0`），并核对服务端日志确有 `queue-overflow fixture:` 与 `overflow_bit=1`（`docs/evidence/2026-12-19-queue-overflow/`；`queueSize=1` 下 Overflow 位置位不可构造、未写成已覆盖）。
+`run_queue_overflow_harness.py` 启动受控 asyncua 1.1.8 真实栈（不是 UA-TCP 桩；Phase 1/2 不启用夹具、仍为未修改行为，Phase 3 启用 `OPCUA_QUEUE_OVERFLOW=1` 受控夹具），运行 `examples/live_queue_overflow`：受控边界见证据 README（asyncua 只 `pop(0)`、不置 Overflow 位，队列大小 1 时按 §5.13.1.5 只保留最新值）；Phase 1 验证 queueSize=1 在 800 ms 发布间隔内连写 4 次只收到 30.4、Status Good 且 Overflow 位 0、序号 delta=+1、tracker Accepted；Phase 2 在 Requeue 容量 1 下以两次 150 ms 真实 socket 超时验证第二次溢出转 FailBack（`clientcore: requeue queue full`）、已入队条目归属/顺序保留且迟到 keep-alive 消费后通道可用（`docs/evidence/2026-12-18-queue-overflow/`）；0.10.12 Phase 3 以 `OPCUA_QUEUE_OVERFLOW=1` 启动同一受控 asyncua 1.1.8 栈（夹具只在真实 enqueue 路径计数丢弃并按 §5.13.1.5 / §7.21 Table 140 / §7.38 给 queueSize>1 的新 DataValue 置 InfoBits bit 7，queueSize=1 保持 0；不是 UA-TCP 桩），对 `queueSize=1`（handle=1）与 `queueSize=2`、`discardOldest=true`（handle=2）连写 4 次，断言 `value=40.4 overflow_bit=0 dropped=3` 与 `value=40.3/40.4 overflow_bit=1 dropped=2`、150 ms 真实读超时进入 `FailBack`、消费迟到 PublishResponse 后写 41.5 恢复（`overflow_bit=0`），并核对服务端日志确有 `queue-overflow fixture:` 与 `overflow_bit=1`（`docs/evidence/2026-12-19-queue-overflow/`；`queueSize=1` 下 Overflow 位置位不可构造、未写成已覆盖）；0.10.13 Phase 4 在同一夹具上对比 `discardOldest=true`（保留 50.3/50.4）与 `discardOldest=false`（保留最旧 50.1、队尾替换为带 bit 7 的 50.4），服务端日志 `discard_oldest=False dropped=1/2 overflow_bit=1 value=50.3/50.4`，再写 51.5 三个监控项恢复（`docs/evidence/2026-12-19-discard-oldest/`）。
 
 运行不依赖 socket 的握手示例：
 

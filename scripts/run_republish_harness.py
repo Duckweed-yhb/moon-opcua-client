@@ -11,15 +11,17 @@ Timeline:
      sequence number, the same PublishTime and the same item count as the
      Publish that delivered it, and that the server-side log records the
      retransmission.
-  4. Check that the two extra rounds (same sequence again, and a sequence the
-     server never sent) were recorded.
+  4. Check that the error rounds distinguish the two Republish status codes:
+     an already-delivered sequence and a never-sent sequence return
+     Bad_MessageNotAvailable (0x807B0000); an unknown subscription id
+     returns Bad_SubscriptionIdInvalid (0x80280000).
 
-The second and third rounds are evidence, not conformance claims: asyncua
-1.1.8 ``InternalSubscription.republish`` pops the stored PublishResult, so a
-second Republish of the same sequence cannot be answered, and an unknown
-sequence comes back as an empty NotificationMessage instead of
-Bad_MessageNotAvailable (0x807B0000). The harness only requires that the
-client recorded both answers with their real ServiceResult.
+Stock asyncua 1.1.8 ``SubscriptionService.republish`` pops the stored
+PublishResult and has a TODO for both error cases (empty NotificationMessage
+with ServiceResult Good). The controlled server fixture
+``OPCUA_REPUBLISH_ERRORS=1`` keeps asyncua's real subscription/PublishResult
+state and only sets the Part 4 ServiceResult on the real TypeId 835 response;
+it is a controlled fixture on the real asyncua stack, not a UA-TCP stub.
 """
 
 import pathlib
@@ -48,7 +50,11 @@ def _listener_up(timeout: float) -> bool:
 
 
 def start_server(log) -> tuple[subprocess.Popen, int]:
-    env = {"OPCUA_REPUBLISH_TRACE": "1", "OPCUA_EVENTS": "0"}
+    env = {
+        "OPCUA_REPUBLISH_TRACE": "1",
+        "OPCUA_REPUBLISH_ERRORS": "1",
+        "OPCUA_EVENTS": "0",
+    }
     import os
     import re
 
@@ -111,8 +117,58 @@ def main() -> int:
             raise RuntimeError("repeat Republish round was not recorded")
         if "REPUBLISH_MISSING" not in stdout:
             raise RuntimeError("unknown-sequence Republish round was not recorded")
+        if "REPUBLISH_BAD_SUBSCRIPTION" not in stdout:
+            raise RuntimeError("unknown-subscription Republish round was not recorded")
         if "republish probe: PASS" not in stdout:
             raise RuntimeError("client did not finish the probe")
+
+        def field_map(line: str) -> dict:
+            return dict(
+                part.split("=", 1) for part in line.split(" ") if "=" in part
+            )
+
+        def find_line(prefix: str) -> str:
+            for line in stdout.splitlines():
+                if line.startswith(prefix):
+                    return line
+            raise RuntimeError(f"missing {prefix} line")
+
+        repeat_fields = field_map(find_line("REPUBLISH_REPEAT "))
+        missing_fields = field_map(find_line("REPUBLISH_MISSING "))
+        bad_sub_fields = field_map(find_line("REPUBLISH_BAD_SUBSCRIPTION "))
+        if repeat_fields.get("status") != "807b0000":
+            raise RuntimeError(
+                "repeat Republish did not return Bad_MessageNotAvailable: "
+                + str(repeat_fields.get("status"))
+            )
+        if missing_fields.get("status") != "807b0000":
+            raise RuntimeError(
+                "missing-sequence Republish did not return Bad_MessageNotAvailable: "
+                + str(missing_fields.get("status"))
+            )
+        if bad_sub_fields.get("status") != "80280000":
+            raise RuntimeError(
+                "unknown-subscription Republish did not return Bad_SubscriptionIdInvalid: "
+                + str(bad_sub_fields.get("status"))
+            )
+        if bad_sub_fields["status"] == missing_fields["status"]:
+            raise RuntimeError("Republish error status codes were conflated")
+        for prefix, fields in (
+            ("repeat", repeat_fields),
+            ("missing", missing_fields),
+            ("bad-subscription", bad_sub_fields),
+        ):
+            if fields.get("answered_sequence") != "0" or fields.get("items") != "0":
+                raise RuntimeError(
+                    f"{prefix} Republish error carried a non-empty NotificationMessage"
+                )
+        for marker in (
+            "Republish errors: repeat of delivered sequence also Bad_MessageNotAvailable (0x807b0000) PASS",
+            "Republish errors: Bad_MessageNotAvailable (0x807b0000) for missing sequence PASS",
+            "Republish errors: Bad_SubscriptionIdInvalid (0x80280000) distinct from Bad_MessageNotAvailable (0x807b0000) PASS",
+        ):
+            if marker not in stdout:
+                raise RuntimeError(f"missing marker: {marker}")
 
         # The match line must prove field-by-field equality, not just success.
         match_line = next(
@@ -142,6 +198,12 @@ def main() -> int:
             server_log = fh.read()
         if "re-publishing ack" not in server_log:
             raise RuntimeError("server log has no retransmission record")
+        if "republish-errors fixture:" not in server_log:
+            raise RuntimeError("server log has no Republish error fixture record")
+        if "Bad_MessageNotAvailable" not in server_log:
+            raise RuntimeError("server fixture never returned Bad_MessageNotAvailable")
+        if "Bad_SubscriptionIdInvalid" not in server_log:
+            raise RuntimeError("server fixture never returned Bad_SubscriptionIdInvalid")
         print("republish harness: PASS")
         return 0
     finally:

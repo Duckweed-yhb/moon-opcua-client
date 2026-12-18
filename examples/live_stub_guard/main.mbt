@@ -233,6 +233,14 @@ fn run_inbound_sequence(
   println(
     "Sequence guard: replayed sequence rejected (expected 3, received 2) PASS",
   )
+  let rejected = channel.rejected_inbound_count()
+  if rejected != 2L {
+    return Err(
+      "stub guard: expected 2 rejected inbound sequences, got " +
+      rejected.to_string(),
+    )
+  }
+  println("Sequence guard: rejected inbound count=2 PASS")
 
   let in_order = match connection.read_frame() {
     Err(e) => return Err(e)
@@ -257,6 +265,13 @@ fn run_inbound_sequence(
     Ok(_) => ()
   }
   println("Sequence guard: channel usable after rejections PASS")
+  let final_rejected = channel.rejected_inbound_count()
+  if final_rejected != 2L {
+    return Err(
+      "stub guard: accepted frames changed the rejected count to " +
+      final_rejected.to_string(),
+    )
+  }
   Ok(())
 }
 

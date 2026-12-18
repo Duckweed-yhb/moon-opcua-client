@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.13] - 2026-12-19
+
+### 维护清单五项收口：错误码区分、入站序号计数与 discardOldest=false
+
+- ② 入站序号严格序：`securechannel/sequence.mbt` 新增 `SequenceState::rejected_inbound_count`（被拒的重复/倒退/跳号/越界入站序号在不推进基线的情况下计数，`reset()` 清零），`clientcore/handshake.mbt` 暴露 `ClientHandshake::rejected_inbound_count`；新增 1 项白盒测试。`examples/live_stub_guard inbound-sequence` + `scripts/run_ua_stub_harness.py` 在真实 UA-TCP 桩帧上断言 `Sequence guard: rejected inbound count=2 PASS`（基线/接受帧不增加计数），CI `Negative-path UA-TCP stub scenarios` step 追加该行 grep。回绕规则仍为非零 UInt32（0xFFFFFFFF→1），既有白盒与重组测试保持。
+- ③ Republish 错误码区分：`scripts/run_test_server.py` 新增受控夹具 `OPCUA_REPUBLISH_ERRORS=1`（真实 asyncua 1.1.8 栈，不是 UA-TCP 桩）：保留 asyncua 真实订阅与 `_not_acknowledged_results` 重传队列（仍持有的序号走原生 `republish` 并 `pop`），仅在订阅 id 未知或序号已不可取时在真实 TypeId 835 响应上按 OPC 10000-4 §5.14.6 置 `Bad_MessageNotAvailable`（0x807B0000）或 `Bad_SubscriptionIdInvalid`（0x80280000）并打印 `republish-errors fixture:` 日志。`examples/live_republish` 断言重复取已投递序号与取未发送序号 901 均为 0x807b0000、未知订阅 id 为 0x80280000、两者不相等且 NotificationMessage 为空；`scripts/run_republish_harness.py` 解析状态码并核对服务端日志两个夹具码；新增 1 项白盒测试（解码器保留两个坏码且互不混淆）；CONFORMANCE §4.5 Republish 行升为 Supported，证据 `docs/evidence/2026-12-19-republish-errors/`。
+- ④ 分块重组边界：`securechannel/conversation_wbtest.mbt` 新增“仅 C 续块而无 F 终块被拒（不把半消息交给上层）且 A 中止块不可重组”白盒；`uatcp/chunk_assembler_test.mbt` 新增“reset 丢弃挂起半消息、下一消息仅含自身字节”白盒；通知序号断裂继续由 `NotificationTracker::record` 的 `SkippedAhead`/`Stale` 与 UA-TCP 桩断言覆盖（未改既有期望）。
+- ⑤ `discardOldest=false` 真实链路：`examples/live_queue_overflow` 新增 Phase 4：同一订阅新增 handle=3（`queueSize=2`、`discardOldest=false`），同一 4 写连发（50.1–50.4）下 handle=2（`discardOldest=true`）保留 50.3/50.4（均带 bit 7），handle=3 保留最旧 50.1（bit 0）并以带 bit 7 的 50.4 替换队尾；再写 51.5 后 handle=1/2/3 各收到 1 条 `overflow_bit=0` 通知；`scripts/run_queue_overflow_harness.py` 与 CI step 增加 Phase 4 断言并核对服务端日志 `discard_oldest=False` 的 `mid=114 dropped=1/2 overflow_bit=1 value=50.3/50.4`，证据 `docs/evidence/2026-12-19-discard-oldest/`。
+- ① BrowseNext：既有实现已覆盖（open62541 真实 oracle 5 页分页、分页/全量集合按 NodeId+ReferenceType 键控一致、已释放/篡改游标返回 `BadContinuationPointInvalid` 0x804A0000、会话游标池耗尽返回 `BadNoContinuationPoints` 0x804B0000、请求侧 CP 数组/单游标上限、CP 超 65535 字节/空 CP/无待续 CP 精确错误），本轮未改代码，§4.5 该行仍按 Partial 记录（open62541 无 CP TTL，超时过期仅单测）。
+- 测试计数：新增 4 项白盒，四后端 native 264 / js 260 / wasm 260 / wasm-gc 260（2026-12-19 本机实测）。
+- 文档：CONFORMANCE 版本头 0.10.13、新增叙述段、§4.2/§4.3/§4.5/§4.6/§8/附录与 CI 说明同步；docs/ACCEPTANCE.md「通知队列溢出口径」补 `discardOldest=false` 取证说明并更新提交数/版本/测试数；docs/ROADMAP.md 对应行与发布行；README / README_EN / DELIVERY / CONTRIBUTION 锚点、版本段与测试数；`moon.mod` 0.10.13；`scripts/verify_acceptance.ps1` 常量（177 提交 / `v0.10.13` / 0.10.13 / 264 / 260×3）。
+
 ## [0.10.12] - 2026-12-19
 
 ### 通知队列溢出 InfoBits、FailBack 与恢复真实链路

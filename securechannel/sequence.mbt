@@ -8,6 +8,7 @@ pub struct SequenceState {
   next_outbound_sequence : Array[Int64]
   last_inbound_sequence : Array[Int64?]
   next_request_id : Array[Int64]
+  rejected_inbound : Array[Int64]
 }
 
 ///|
@@ -17,6 +18,7 @@ pub fn SequenceState::new() -> SequenceState {
     next_outbound_sequence: [1L],
     last_inbound_sequence: [None],
     next_request_id: [1L],
+    rejected_inbound: [0L],
   }
 }
 
@@ -44,6 +46,7 @@ pub fn SequenceState::accept_inbound(
   sequence_number : Int64,
 ) -> Result[Unit, String] {
   if sequence_number < 1L || sequence_number > 0xFFFF_FFFFL {
+    self.rejected_inbound[0] = self.rejected_inbound[0] + 1L
     return Err("securechannel: SequenceNumber must be in 1..UInt32::MAX")
   }
   match self.last_inbound_sequence[0] {
@@ -54,6 +57,7 @@ pub fn SequenceState::accept_inbound(
     Some(last) => {
       let expected = increment_u32_nonzero(last)
       if sequence_number != expected {
+        self.rejected_inbound[0] = self.rejected_inbound[0] + 1L
         Err(
           "securechannel: unexpected SequenceNumber, expected " +
           expected.to_string() +
@@ -75,6 +79,16 @@ pub fn SequenceState::reset(self : SequenceState) -> Unit {
   self.next_outbound_sequence[0] = 1L
   self.last_inbound_sequence[0] = None
   self.next_request_id[0] = 1L
+  self.rejected_inbound[0] = 0L
+}
+
+///|
+/// Total inbound SequenceNumbers rejected on the current channel. A duplicate,
+/// replayed, skipped or out-of-range value is dropped without advancing the
+/// baseline and counted here, so a host can observe the guard through the API
+/// instead of only reading log lines.
+pub fn SequenceState::rejected_inbound_count(self : SequenceState) -> Int64 {
+  self.rejected_inbound[0]
 }
 
 ///|

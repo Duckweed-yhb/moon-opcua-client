@@ -426,6 +426,69 @@ async def main() -> None:
 
     _install_paging(server)
 
+    # Republish error fixture: OPC UA Part 4 §5.14.6 Republish returns
+    # BadSubscriptionIdInvalid (0x80280000) for an unknown subscription and
+    # BadMessageNotAvailable (0x807B0000) for a sequence the subscription no
+    # longer holds. Stock asyncua 1.1.8's SubscriptionService.republish has a
+    # TODO and returns an empty NotificationMessage with ServiceResult Good in
+    # both cases. With OPCUA_REPUBLISH_ERRORS=1 the controlled server keeps the
+    # real subscription/PublishResult state (a still-held sequence is
+    # retransmitted through asyncua's real republish path, which pops it) and
+    # only sets the Part 4 ServiceResult on the real TypeId 835 response when
+    # the subscription id is unknown or the sequence is no longer available.
+    # It is not a UA-TCP stub.
+    if os.environ.get("OPCUA_REPUBLISH_ERRORS") == "1":
+        previous_process = UaProcessor._process_message
+
+        async def process_message_republish_errors(
+            self, typeid, requesthdr, seqhdr, body
+        ):
+            if typeid == ua.NodeId(
+                ua.ObjectIds.RepublishRequest_Encoding_DefaultBinary
+            ):
+                params = struct_from_binary(ua.RepublishParameters, body.copy())
+                subscriptions = self.session.subscription_service.subscriptions
+                if params.SubscriptionId not in subscriptions:
+                    code = ua.StatusCodes.BadSubscriptionIdInvalid
+                    name = "Bad_SubscriptionIdInvalid"
+                    print(
+                        "republish-errors fixture: "
+                        f"subscription={params.SubscriptionId} "
+                        f"sequence={params.RetransmitSequenceNumber} "
+                        f"service_result={name} status={int(code):08x}",
+                        flush=True,
+                    )
+                    response = ua.RepublishResponse()
+                    response.ResponseHeader.ServiceResult = ua.StatusCode(code)
+                    response.NotificationMessage = ua.NotificationMessage()
+                    self.send_response(requesthdr.RequestHandle, seqhdr, response)
+                    return True
+                subscription = subscriptions[params.SubscriptionId]
+                if (
+                    params.RetransmitSequenceNumber
+                    in subscription._not_acknowledged_results
+                ):
+                    return await previous_process(
+                        self, typeid, requesthdr, seqhdr, body
+                    )
+                code = ua.StatusCodes.BadMessageNotAvailable
+                name = "Bad_MessageNotAvailable"
+                print(
+                    "republish-errors fixture: "
+                    f"subscription={params.SubscriptionId} "
+                    f"sequence={params.RetransmitSequenceNumber} "
+                    f"service_result={name} status={int(code):08x}",
+                    flush=True,
+                )
+                response = ua.RepublishResponse()
+                response.ResponseHeader.ServiceResult = ua.StatusCode(code)
+                response.NotificationMessage = ua.NotificationMessage()
+                self.send_response(requesthdr.RequestHandle, seqhdr, response)
+                return True
+            return await previous_process(self, typeid, requesthdr, seqhdr, body)
+
+        UaProcessor._process_message = process_message_republish_errors
+
     # Pure-silent Publish fixture: with OPCUA_SILENT_PUBLISH=1 every
     # PublishRequest is consumed without a PublishResponse while the TCP
     # connection stays open. examples/live_silent_publish uses it to exercise

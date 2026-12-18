@@ -1089,3 +1089,37 @@ test "decode_data_change_filter rejects invalid decoded percent value" {
     Err("services: percent deadband value must be in 0..100"),
   )
 }
+
+///|
+/// Both Republish error ServiceResults are preserved distinctly on the
+/// ResponseHeader; the decoder must not conflate them.
+test "Republish decoder keeps Bad_MessageNotAvailable and Bad_SubscriptionIdInvalid distinct" {
+  for
+    (code, label) in [
+      (0x807B_0000L, "Bad_MessageNotAvailable"),
+      (0x8028_0000L, "Bad_SubscriptionIdInvalid"),
+    ] {
+    let response : RepublishResponse = {
+      response_header: {
+        timestamp: 0L,
+        request_handle: 21L,
+        service_result: code,
+        string_table: [],
+      },
+      notification_message: {
+        sequence_number: 0L,
+        publish_time: 0L,
+        notifications: [],
+        notification: { sequence_number: 0L, items: [], diagnostics: [], },
+      },
+    }
+    let wire = encode_republish_response(response)
+    let (decoded, end) = decode_republish_response(wire, 0).unwrap()
+    assert_eq(end, wire.length())
+    assert_eq(decoded.response_header.service_result, code)
+    assert_eq(decoded.notification_message.sequence_number, 0L)
+    assert_eq(decoded.notification_message.notifications.length(), 0)
+    ignore(label)
+  }
+  assert_true(0x807B_0000L != 0x8028_0000L)
+}

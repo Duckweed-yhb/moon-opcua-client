@@ -110,3 +110,23 @@ test "abort chunk on an idle assembler leaves no state behind" {
     "Complete:MSG:1,2,3",
   )
 }
+
+///|
+/// A transport reset after a pending continuation chunk is how a mid-message
+/// connection drop is surfaced. The partial message must never reach the
+/// upper layer, and the next message must assemble from its own bytes only.
+test "reset after a pending continuation discards the partial message" {
+  let assembler = @uatcp.ChunkAssembler::new(4, 256).unwrap()
+  assert_eq(
+    result_name(assembler.push(test_chunk("MSG", 0x43, [1, 2, 3])).unwrap()),
+    "Pending",
+  )
+  assert_eq(assembler.buffered_bytes(), 3)
+  assembler.reset()
+  assert_eq(assembler.buffered_bytes(), 0)
+  assert_eq(
+    result_name(assembler.push(test_chunk("MSG", 0x46, [9, 8])).unwrap()),
+    "Complete:MSG:9,8",
+  )
+  assert_eq(assembler.buffered_bytes(), 0)
+}

@@ -98,6 +98,7 @@ pub fn ClientHandshake::new(String) -> Self
 pub fn ClientHandshake::new_with_buffers(String, Int64, Int64) -> Result[Self, String]
 pub fn ClientHandshake::open_channel(Self, @services.OpenSecureChannelRequest) -> Result[Array[Int32], String]
 pub fn ClientHandshake::phase(Self) -> HandshakePhase
+pub fn ClientHandshake::rejected_inbound_count(Self) -> Int64
 pub fn ClientHandshake::renew_channel(Self, @services.OpenSecureChannelRequest) -> Result[Array[Int32], String]
 pub fn ClientHandshake::reset(Self) -> Unit
 pub fn ClientHandshake::send_service(Self, Array[Int32]) -> Result[Array[Int32], String]

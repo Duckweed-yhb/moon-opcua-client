@@ -12,14 +12,18 @@
 /// 3. Republish that sequence number: the answer must carry the same sequence
 ///    number, the same PublishTime and the same item count;
 /// 4. Republish the same sequence number a second time and one sequence number
-///    that was never sent, and record what this server answers.
+///    that was never sent: the controlled server fixture
+///    `OPCUA_REPUBLISH_ERRORS=1` answers both with Bad_MessageNotAvailable
+///    (0x807B0000); step 8 repeats it with an unknown subscription id, which
+///    must return Bad_SubscriptionIdInvalid (0x80280000), proving the two
+///    Republish error codes are distinct and not conflated.
 ///
-/// Step 4 is recorded, not asserted: asyncua 1.1.8 `republish` pops the stored
-/// result (`internal_subscription.py`, `republish`), so the second attempt can
-/// no longer be retransmitted, and a sequence it never sent comes back as an
-/// empty NotificationMessage instead of Bad_MessageNotAvailable
-/// (0x807B0000). The client keeps whatever ServiceResult the server returns
-/// on the ResponseHeader, so the probe prints it verbatim.
+/// Stock asyncua 1.1.8 `republish` pops the stored result and has a TODO for
+/// both error cases (empty NotificationMessage with ServiceResult Good), so the
+/// controlled server fixture sets the Part 4 ServiceResult on the real TypeId
+/// 835 response while keeping asyncua's real subscription/PublishResult state.
+/// The client keeps whatever ServiceResult the server returns on the
+/// ResponseHeader, so the probe prints and asserts the exact codes.
 fn run() -> Result[Unit, String] {
   let args = @env.args()
   let host = if args.length() > 1 && !args[1].is_blank() {
@@ -398,6 +402,19 @@ fn run_connected(
     " items=" +
     second_message.notification.items.length().to_string(),
   )
+  if second_status != 0x807B_0000L {
+    return Err(
+      "republish: repeat of a delivered sequence did not return Bad_MessageNotAvailable (0x807b0000): " +
+      hex_fixed(second_status),
+    )
+  }
+  if second_message.sequence_number != 0L ||
+    second_message.notification.items.length() != 0 {
+    return Err("republish: repeat error message was not empty")
+  }
+  println(
+    "Republish errors: repeat of delivered sequence also Bad_MessageNotAvailable (0x807b0000) PASS",
+  )
 
   // 7. Republish a sequence number the server never sent.
   let missing = sequence + 900L
@@ -416,8 +433,58 @@ fn run_connected(
     " items=" +
     missing_message.notification.items.length().to_string(),
   )
+  if missing_status != 0x807B_0000L {
+    return Err(
+      "republish: missing sequence did not return Bad_MessageNotAvailable (0x807b0000): " +
+      hex_fixed(missing_status),
+    )
+  }
+  if missing_message.sequence_number != 0L ||
+    missing_message.notification.items.length() != 0 {
+    return Err("republish: missing-sequence error message was not empty")
+  }
+  println(
+    "Republish errors: Bad_MessageNotAvailable (0x807b0000) for missing sequence PASS",
+  )
 
-  // 8. DeleteSubscriptions (847 -> 850), then close the session.
+  // 8. Republish on an unknown subscription id: this is a different error
+  //    code, Bad_SubscriptionIdInvalid (0x80280000), not Bad_MessageNotAvailable.
+  let bad_subscription = subscription_id + 999L
+  let (bad_sub_status, bad_sub_message) = match
+    republish(connection, channel, session, handle, bad_subscription, sequence) {
+    Err(e) => return Err("republish: bad-subscription Republish: " + e)
+    Ok(v) => v
+  }
+  println(
+    "REPUBLISH_BAD_SUBSCRIPTION subscription=" +
+    bad_subscription.to_string() +
+    " sequence=" +
+    sequence.to_string() +
+    " status=" +
+    hex_fixed(bad_sub_status) +
+    " answered_sequence=" +
+    bad_sub_message.sequence_number.to_string() +
+    " items=" +
+    bad_sub_message.notification.items.length().to_string(),
+  )
+  if bad_sub_status != 0x8028_0000L {
+    return Err(
+      "republish: unknown subscription did not return Bad_SubscriptionIdInvalid (0x80280000): " +
+      hex_fixed(bad_sub_status),
+    )
+  }
+  if bad_sub_status == missing_status {
+    return Err("republish: Republish error status codes were conflated")
+  }
+  if bad_sub_message.sequence_number != 0L ||
+    bad_sub_message.notification.items.length() != 0 {
+    return Err("republish: bad-subscription error message was not empty")
+  }
+  println(
+    "Republish errors: Bad_SubscriptionIdInvalid (0x80280000) distinct from Bad_MessageNotAvailable (0x807b0000) PASS",
+  )
+
+  // 9. DeleteSubscriptions (847 -> 850), then close the session.
   let delete_header = match
     session.active_request_header(
       handle[0],

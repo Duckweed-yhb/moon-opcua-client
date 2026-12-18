@@ -144,6 +144,7 @@ SCENARIOS = {
             "Sequence guard: baseline established at sequence 2 accepted PASS",
             "Sequence guard: skipped sequence rejected (expected 3, received 4) PASS",
             "Sequence guard: replayed sequence rejected (expected 3, received 2) PASS",
+            "Sequence guard: rejected inbound count=2 PASS",
             "Sequence guard: baseline not advanced, sequence 3 accepted PASS",
             "Sequence guard: channel usable after rejections PASS",
         ],

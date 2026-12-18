@@ -1,8 +1,8 @@
 """Notification queue overflow and requeue FailBack harness.
 
 Starts the controlled asyncua 1.1.8 server (``scripts/run_test_server.py``)
-unchanged and runs the MoonBit example ``examples/live_queue_overflow`` against
-it over a real UA-TCP connection.
+with ``OPCUA_QUEUE_OVERFLOW=1`` and runs the MoonBit example
+``examples/live_queue_overflow`` against it over a real UA-TCP connection.
 
 Phase 1 exercises the server-side MonitoredItem queue. The example creates a
 subscription with an 800 ms publishing interval and a MonitoredItem on
@@ -39,6 +39,16 @@ timeout, consumes the late PublishResponse that drains the server queue once,
 writes 41.5, and verifies both monitored items resume delivering new values
 with the Overflow bit clear. The fixture only adds that status marking and
 observation lines on the real asyncua stack; it is not a UA-TCP stub.
+
+Phase 4 adds a third MonitoredItem with queueSize=2 and discardOldest=false.
+The same four-write burst compares both discard policies on one real publishing
+interval: the discardOldest=true item keeps the two newest values (50.3,
+50.4) while the discardOldest=false item keeps its oldest (50.1) and replaces
+its tail with the newest value marked with the Overflow bit (50.4). Stock
+asyncua ignores DiscardOldest, so the same controlled fixture implements the
+OPC 10000-4 §5.13.1.5 tail replacement; it is still the real asyncua stack,
+not a UA-TCP stub. A final 51.5 write verifies all three items resume with the
+Overflow bit clear.
 """
 
 import os
@@ -76,6 +86,17 @@ EXPECTED_CLIENT_LINES = [
     "[queue-overflow] recovery notification: handle=2 value=41.5 overflow_bit=0 dropped=0",
     "[queue-overflow] recovery after server consume: wrote=41.5 received=2 overflow_bit=0 PASS",
     "[queue-overflow] queue overflow FailBack recovery PASS",
+    "[queue-overflow] item3 created: handle=3 queue_size=2 discard_oldest=false sampling_interval=50.0",
+    "[queue-overflow] item3 initial: handle=3 value=41.5 overflow_bit=0 PASS",
+    "[queue-overflow] discardOldest=false notification: handle=3 queue_size=2 value=50.1 overflow_bit=0 dropped=2",
+    "[queue-overflow] discardOldest=false notification: handle=3 queue_size=2 value=50.4 overflow_bit=1 dropped=2",
+    "[queue-overflow] discardOldest=false policy: oldest_kept=50.1 replaced_last=50.4 overflow_bit=1 dropped=2 PASS",
+    "[queue-overflow] discard policy contrast: discardOldest=true keeps 50.3,50.4; discardOldest=false keeps 50.1,50.4 PASS",
+    "[queue-overflow] discardOldest=false recovery notification: handle=1 value=51.5 overflow_bit=0",
+    "[queue-overflow] discardOldest=false recovery notification: handle=2 value=51.5 overflow_bit=0",
+    "[queue-overflow] discardOldest=false recovery notification: handle=3 value=51.5 overflow_bit=0",
+    "[queue-overflow] discardOldest=false recovery after server consume: wrote=51.5 received=3 overflow_bit=0 PASS",
+    "[queue-overflow] queue overflow discardOldest=false PASS",
     "[queue-overflow] channel still usable after requeue overflow: subscription deleted PASS",
     "[queue-overflow] queue overflow FailBack PASS",
 ]
@@ -198,6 +219,27 @@ def main() -> int:
             raise RuntimeError("server fixture never recorded queue_size=1 overflow_bit=0")
         if not any("dropped=3" in line for line in fixture_lines):
             raise RuntimeError("server fixture never recorded dropped=3")
+        discard_false_lines = [
+            line for line in fixture_lines if "discard_oldest=False" in line
+        ]
+        if not discard_false_lines:
+            raise RuntimeError(
+                "server fixture never recorded a discardOldest=false overflow"
+            )
+        if not any(
+            "overflow_bit=1" in line and "value=50.3" in line
+            for line in discard_false_lines
+        ):
+            raise RuntimeError(
+                "server fixture never marked the discardOldest=false replacement 50.3"
+            )
+        if not any(
+            "overflow_bit=1" in line and "value=50.4" in line
+            for line in discard_false_lines
+        ):
+            raise RuntimeError(
+                "server fixture never marked the discardOldest=false replacement 50.4"
+            )
         print("queue overflow harness: PASS")
         return 0
     finally:

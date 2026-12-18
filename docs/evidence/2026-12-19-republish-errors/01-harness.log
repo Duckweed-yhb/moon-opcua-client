@@ -1,0 +1,21 @@
+Target: opc.tcp://127.0.0.1:4840 namespace=2
+Connected: opc.tcp://127.0.0.1:4840
+Secure channel opened
+Session created
+Session activated
+Subscription created: id=78
+Monitored item created: id=112
+Probe write: Demo.Temperature=77.5
+Publish 1: sequence=1 publish_time=134420882502620250 items=1
+Republish match: sequence=1 publish_time=134420882502620250 items=1 status=00000000 PASS
+REPUBLISH_REPEAT sequence=1 status=807b0000 answered_sequence=0 items=0
+Republish errors: repeat of delivered sequence also Bad_MessageNotAvailable (0x807b0000) PASS
+REPUBLISH_MISSING sequence=901 status=807b0000 answered_sequence=0 items=0
+Republish errors: Bad_MessageNotAvailable (0x807b0000) for missing sequence PASS
+REPUBLISH_BAD_SUBSCRIPTION subscription=1077 sequence=1 status=80280000 answered_sequence=0 items=0
+Republish errors: Bad_SubscriptionIdInvalid (0x80280000) distinct from Bad_MessageNotAvailable (0x807b0000) PASS
+Subscription deleted
+Session closed
+republish probe: PASS
+republish harness: PASS
+exit_code=0

@@ -564,6 +564,181 @@ fn run() -> Result[Unit, String] {
   )
   println("[queue-overflow] queue overflow FailBack recovery PASS")
 
+  // ---- Phase 4: discardOldest=false on the real queue path ----
+  // OPC 10000-4 §5.13.1.5: when discardOldest is FALSE the last value added
+  // to the queue is replaced with the new value and the new value gets the
+  // Overflow bit set. Adding a third MonitoredItem with queueSize=2 and
+  // discardOldest=false next to the existing discardOldest=true item lets the
+  // same burst compare both policies: the true item keeps the two newest
+  // values (50.3, 50.4), the false item keeps the oldest (50.1) and replaces
+  // its tail with the newest (50.4).
+  let item3 = match
+    create_monitored_temperature(
+      connection, channel, session, handle, subscription_id, 3L, 2L, false,
+    ) {
+    Err(e) => return Err("queue-overflow: item3 CreateMonitoredItems: " + e)
+    Ok(value) => value
+  }
+  ignore(item3)
+  println(
+    "[queue-overflow] item3 created: handle=3 queue_size=2 discard_oldest=false sampling_interval=50.0",
+  )
+  let item3_initial = match
+    publish_request_and_read(
+      connection, channel, session, handle, subscription_id, 5_000,
+    ) {
+    Err(e) => return Err("queue-overflow: item3 initial Publish: " + e)
+    Ok(value) => value
+  }
+  if item3_initial.notification.items.length() != 1 {
+    return Err("queue-overflow: item3 initial Publish item count mismatch")
+  }
+  let item3_initial_item = item3_initial.notification.items[0]
+  if item3_initial_item.client_handle != 3L {
+    return Err("queue-overflow: item3 initial Publish handle mismatch")
+  }
+  let item3_initial_value = match double_of_notification(item3_initial_item) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let item3_initial_status = item3_initial_item.value.status_code.unwrap_or(0L)
+  if item3_initial_value != 41.5 || (item3_initial_status & 0x80L) != 0L {
+    return Err("queue-overflow: item3 initial sample mismatch")
+  }
+  println(
+    "[queue-overflow] item3 initial: handle=3 value=41.5 overflow_bit=0 PASS",
+  )
+
+  let burst3 : Array[Double] = [50.1, 50.2, 50.3, 50.4]
+  for value in burst3 {
+    match write_temperature(connection, channel, session, handle, value) {
+      Err(e) =>
+        return Err(
+          "queue-overflow: discardOldest burst write " +
+          value.to_string() +
+          ": " +
+          e,
+        )
+      Ok(_) => ()
+    }
+    @transport.sleep_ms(10)
+  }
+  let policy_response = match
+    publish_request_and_read(
+      connection, channel, session, handle, subscription_id, 5_000,
+    ) {
+    Err(e) => return Err("queue-overflow: discardOldest Publish: " + e)
+    Ok(value) => value
+  }
+  let item1_p4 : Array[(Double, Int64)] = []
+  let item2_p4 : Array[(Double, Int64)] = []
+  let item3_p4 : Array[(Double, Int64)] = []
+  for notification in policy_response.notification.items {
+    let status = notification.value.status_code.unwrap_or(0L)
+    let value = match double_of_notification(notification) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    if notification.client_handle == 1L {
+      item1_p4.push((value, status))
+    } else if notification.client_handle == 2L {
+      item2_p4.push((value, status))
+    } else if notification.client_handle == 3L {
+      item3_p4.push((value, status))
+    } else {
+      return Err("queue-overflow: discardOldest unexpected client handle")
+    }
+  }
+  if item1_p4.length() != 1 ||
+    item1_p4[0].0 != 50.4 ||
+    (item1_p4[0].1 & 0x80L) != 0L {
+    return Err("queue-overflow: queueSize=1 phase4 notification mismatch")
+  }
+  if item2_p4.length() != 2 ||
+    item2_p4[0].0 != 50.3 ||
+    item2_p4[1].0 != 50.4 ||
+    (item2_p4[0].1 & 0x80L) == 0L ||
+    (item2_p4[1].1 & 0x80L) == 0L {
+    return Err("queue-overflow: discardOldest=true phase4 values mismatch")
+  }
+  if item3_p4.length() != 2 ||
+    item3_p4[0].0 != 50.1 ||
+    (item3_p4[0].1 & 0x80L) != 0L ||
+    item3_p4[1].0 != 50.4 ||
+    (item3_p4[1].1 & 0x80L) == 0L {
+    return Err("queue-overflow: discardOldest=false phase4 values mismatch")
+  }
+  let dropped3 = burst3.length() - item3_p4.length()
+  if dropped3 <= 0 {
+    return Err("queue-overflow: discardOldest=false dropped count mismatch")
+  }
+  println(
+    "[queue-overflow] discardOldest=false notification: handle=3 queue_size=2 value=50.1 overflow_bit=0 dropped=" +
+    dropped3.to_string(),
+  )
+  println(
+    "[queue-overflow] discardOldest=false notification: handle=3 queue_size=2 value=50.4 overflow_bit=1 dropped=" +
+    dropped3.to_string(),
+  )
+  println(
+    "[queue-overflow] discardOldest=false policy: oldest_kept=50.1 replaced_last=50.4 overflow_bit=1 dropped=" +
+    dropped3.to_string() +
+    " PASS",
+  )
+  println(
+    "[queue-overflow] discard policy contrast: discardOldest=true keeps 50.3,50.4; discardOldest=false keeps 50.1,50.4 PASS",
+  )
+
+  // Recovery after the discardOldest=false round: write 51.5 and verify all
+  // three monitored items deliver it with the Overflow bit clear.
+  match write_temperature(connection, channel, session, handle, 51.5) {
+    Err(e) => return Err("queue-overflow: discardOldest recovery write: " + e)
+    Ok(_) => ()
+  }
+  let recovery2 = match
+    publish_request_and_read(
+      connection, channel, session, handle, subscription_id, 5_000,
+    ) {
+    Err(e) => return Err("queue-overflow: discardOldest recovery Publish: " + e)
+    Ok(value) => value
+  }
+  let mut seen1 = false
+  let mut seen2 = false
+  let mut seen3 = false
+  let mut received3 = 0
+  for notification in recovery2.notification.items {
+    let status = notification.value.status_code.unwrap_or(0L)
+    let value = match double_of_notification(notification) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    if value != 51.5 || (status & 0x80L) != 0L {
+      return Err("queue-overflow: discardOldest recovery value/bit mismatch")
+    }
+    received3 = received3 + 1
+    if notification.client_handle == 1L {
+      seen1 = true
+    } else if notification.client_handle == 2L {
+      seen2 = true
+    } else if notification.client_handle == 3L {
+      seen3 = true
+    } else {
+      return Err("queue-overflow: discardOldest recovery unexpected handle")
+    }
+    println(
+      "[queue-overflow] discardOldest=false recovery notification: handle=" +
+      notification.client_handle.to_string() +
+      " value=51.5 overflow_bit=0",
+    )
+  }
+  if !seen1 || !seen2 || !seen3 || received3 != 3 {
+    return Err("queue-overflow: discardOldest recovery did not cover all items")
+  }
+  println(
+    "[queue-overflow] discardOldest=false recovery after server consume: wrote=51.5 received=3 overflow_bit=0 PASS",
+  )
+  println("[queue-overflow] queue overflow discardOldest=false PASS")
+
   match
     delete_subscription_checked(
       connection, channel, session, handle, subscription_id,

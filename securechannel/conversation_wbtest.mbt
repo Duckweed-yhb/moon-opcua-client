@@ -212,3 +212,24 @@ test "Secure Conversation decoder rejects mismatched lengths" {
     Err("securechannel: chunk length does not match header"),
   )
 }
+
+///|
+/// A message that stops after a `C` continuation (connection loss or abort)
+/// must be rejected as a whole and never decoded as a partial service body.
+test "reassembler rejects a continuation without a final chunk" {
+  let frames : Array[Array[Int32]] = [
+    test_sym_frame(7L, 3L, 1L, 5L, 0x43, [1, 2]),
+  ]
+  assert_eq(
+    reassemble_symmetric(frames),
+    Err("securechannel: message ends without a final chunk"),
+  )
+  let aborted : Array[Array[Int32]] = [
+    test_sym_frame(7L, 3L, 1L, 5L, 0x43, [1, 2]),
+    test_sym_frame(7L, 3L, 2L, 5L, 0x41, [0, 0, 5, 0x80]),
+  ]
+  assert_eq(
+    reassemble_symmetric(aborted),
+    Err("securechannel: abort chunk cannot be reassembled"),
+  )
+}

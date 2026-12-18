@@ -366,6 +366,17 @@ jobs:
             "[queue-overflow] recovery notification: handle=2 value=41.5 overflow_bit=0 dropped=0" \
             "[queue-overflow] recovery after server consume: wrote=41.5 received=2 overflow_bit=0 PASS" \
             "[queue-overflow] queue overflow FailBack recovery PASS" \
+            "[queue-overflow] item3 created: handle=3 queue_size=2 discard_oldest=false sampling_interval=50.0" \
+            "[queue-overflow] item3 initial: handle=3 value=41.5 overflow_bit=0 PASS" \
+            "[queue-overflow] discardOldest=false notification: handle=3 queue_size=2 value=50.1 overflow_bit=0 dropped=2" \
+            "[queue-overflow] discardOldest=false notification: handle=3 queue_size=2 value=50.4 overflow_bit=1 dropped=2" \
+            "[queue-overflow] discardOldest=false policy: oldest_kept=50.1 replaced_last=50.4 overflow_bit=1 dropped=2 PASS" \
+            "[queue-overflow] discard policy contrast: discardOldest=true keeps 50.3,50.4; discardOldest=false keeps 50.1,50.4 PASS" \
+            "[queue-overflow] discardOldest=false recovery notification: handle=1 value=51.5 overflow_bit=0" \
+            "[queue-overflow] discardOldest=false recovery notification: handle=2 value=51.5 overflow_bit=0" \
+            "[queue-overflow] discardOldest=false recovery notification: handle=3 value=51.5 overflow_bit=0" \
+            "[queue-overflow] discardOldest=false recovery after server consume: wrote=51.5 received=3 overflow_bit=0 PASS" \
+            "[queue-overflow] queue overflow discardOldest=false PASS" \
             "queue overflow harness: PASS"; do
             if ! grep -qF -- "$assertion" /tmp/live-queue-overflow-recovery.log; then
               echo "::error title=queue-overflow recovery assertion missing::$assertion"
@@ -374,9 +385,10 @@ jobs:
           done
 
       # Republish：受控 asyncua 1.1.8 真实栈上 Publish 一条 DataChange，再按序号
-      # 重取并逐字段比对序号 / PublishTime / 条数；同一序号复取与从未发送的序号
-      # 由该服务器返回空 NotificationMessage 且状态仍 Good，harness 只要求客户端
-      # 原样记录（见 CONFORMANCE §4.5 Republish 行）。复用 127.0.0.1:4840。
+      # 重取并逐字段比对序号 / PublishTime / 条数；受控夹具 OPCUA_REPUBLISH_ERRORS=1
+      # 在真实 TypeId 835 响应上按 Part 4 返回两个不同错误码：已投递/未发送序号
+      # Bad_MessageNotAvailable（0x807b0000），未知订阅 id Bad_SubscriptionIdInvalid
+      # （0x80280000）。复用 127.0.0.1:4840。
       - name: Republish retransmission against asyncua
         shell: bash
         run: |
@@ -387,6 +399,10 @@ jobs:
             "status=00000000 PASS" \
             "REPUBLISH_REPEAT sequence=" \
             "REPUBLISH_MISSING sequence=" \
+            "REPUBLISH_BAD_SUBSCRIPTION subscription=" \
+            "Republish errors: repeat of delivered sequence also Bad_MessageNotAvailable (0x807b0000) PASS" \
+            "Republish errors: Bad_MessageNotAvailable (0x807b0000) for missing sequence PASS" \
+            "Republish errors: Bad_SubscriptionIdInvalid (0x80280000) distinct from Bad_MessageNotAvailable (0x807b0000) PASS" \
             "republish harness: PASS"; do
             if ! grep -qF -- "$assertion" /tmp/live-republish.log; then
               echo "::error title=republish assertion missing::$assertion"
@@ -405,6 +421,7 @@ jobs:
             'Sequence guard: baseline established at sequence 2 accepted PASS'
             'Sequence guard: skipped sequence rejected (expected 3, received 4) PASS'
             'Sequence guard: replayed sequence rejected (expected 3, received 2) PASS'
+            'Sequence guard: rejected inbound count=2 PASS'
             'Sequence guard: baseline not advanced, sequence 3 accepted PASS'
             'Sequence guard: channel usable after rejections PASS'
             'Notification tracker: accepted sequence 5 -> Accepted PASS'

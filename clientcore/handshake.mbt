@@ -543,3 +543,10 @@ pub fn ClientHandshake::accept_renew_response(
   self.renewing[0] = false
   Ok(response)
 }
+
+///|
+/// Total inbound SequenceNumbers rejected on this channel (see
+/// `SequenceState::rejected_inbound_count`).
+pub fn ClientHandshake::rejected_inbound_count(self : ClientHandshake) -> Int64 {
+  self.sequence.rejected_inbound_count()
+}

@@ -89,3 +89,30 @@ test "reset starts a new channel baseline" {
     Err("securechannel: unexpected SequenceNumber, expected 101 but received 5"),
   )
 }
+
+///|
+test "rejected inbound sequences are counted and reset clears the counter" {
+  let state = @securechannel.SequenceState::new()
+  assert_eq(state.rejected_inbound_count(), 0L)
+  assert_eq(state.accept_inbound(7L), Ok(()))
+  assert_eq(state.rejected_inbound_count(), 0L)
+  assert_eq(
+    state.accept_inbound(9L),
+    Err("securechannel: unexpected SequenceNumber, expected 8 but received 9"),
+  )
+  assert_eq(state.rejected_inbound_count(), 1L)
+  assert_eq(state.accept_inbound(8L), Ok(()))
+  assert_eq(state.rejected_inbound_count(), 1L)
+  // Duplicate/backwards and out-of-range values are dropped and counted too.
+  assert_eq(
+    state.accept_inbound(8L),
+    Err("securechannel: unexpected SequenceNumber, expected 9 but received 8"),
+  )
+  assert_eq(
+    state.accept_inbound(0L),
+    Err("securechannel: SequenceNumber must be in 1..UInt32::MAX"),
+  )
+  assert_eq(state.rejected_inbound_count(), 3L)
+  state.reset()
+  assert_eq(state.rejected_inbound_count(), 0L)
+}
