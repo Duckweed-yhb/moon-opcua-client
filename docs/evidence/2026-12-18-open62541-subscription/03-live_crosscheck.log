@@ -1,0 +1,17 @@
+Cross-check connected: opc.tcp://127.0.0.1:4842
+Browsed: Objects/Demo/Temperature
+Node: ns=2;s=Demo.Temperature
+Status: Good
+Value: 23.5
+Wrote: 25.75
+Read back: 25.75
+[crosscheck-sub] batch Read 3 nodes: Temperature=25.75 Pressure=101.3 Humidity=45.0 PASS
+[crosscheck-sub] CreateSubscription: status=Good PASS
+[crosscheck-sub] CreateMonitoredItems: client_handle=1 status=Good PASS
+[crosscheck-sub] Write triggered DataChange: value=26.25 PASS
+[crosscheck-sub] Publish DataChange: client_handle=1 value=26.25 PASS
+[crosscheck-sub] DeleteMonitoredItems: status=Good PASS
+[crosscheck-sub] DeleteSubscriptions: status=Good PASS
+Session closed
+Cross-check PASS
+exit_code=0

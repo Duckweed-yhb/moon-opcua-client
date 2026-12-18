@@ -1,0 +1,60 @@
+=== A abort chunk natural-error-path probe against open62541 v1.3.19 ===
+Finding: the pinned open62541 v1.3.19 source has no outbound chunk-type path that
+sets UA_CHUNKTYPE_ABORT ('A'). It only *receives* abort chunks and discards the
+buffered chunks (inbound parser), while its error paths send UA_MESSAGETYPE_ERR
+with UA_CHUNKTYPE_FINAL (UA_Connection_sendError) or a normal ServiceFault MSG
+final chunk (sendServiceFault). Therefore no natural error path of this oracle
+can make the server emit an 'A' abort chunk; no bytes were fabricated.
+
+--- src/ua_securechannel.c (inbound abort handling, lines 778-790) ---
+778:         /* Final chunk or abort. Reset the counters. */
+779:         channel->decryptedChunksCount = 0;
+780:         channel->decryptedChunksLength = 0;
+781: 
+782:         /* Abort the message, remove all decrypted chunks
+783:          * TODO: Log a warning with the error code */
+784:         if(chunk->chunkType == UA_CHUNKTYPE_ABORT) {
+785:             while((chunk = SIMPLEQ_FIRST(&channel->decryptedChunks))) {
+786:                 SIMPLEQ_REMOVE_HEAD(&channel->decryptedChunks, pointers);
+787:                 UA_Chunk_delete(chunk);
+788:             }
+789:             continue;
+790:         }
+
+--- src/ua_connection.c (outbound error header uses ERR + FINAL, lines 36-45) ---
+36: 
+37: void
+38: UA_Connection_sendError(UA_Connection *connection, UA_TcpErrorMessage *error) {
+39:     hideErrors(error);
+40: 
+41:     UA_TcpMessageHeader header;
+42:     header.messageTypeAndChunkType = UA_MESSAGETYPE_ERR + UA_CHUNKTYPE_FINAL;
+43:     // Header + ErrorMessage (error + reasonLength_field + length)
+44:     header.messageSize = 8 + (4 + 4 + (UA_UInt32)error->reason.length);
+45: 
+
+--- src/server/ua_server_binary.c (sendServiceFault uses MSG, lines 43-62) ---
+43: sendServiceFault(UA_SecureChannel *channel, UA_UInt32 requestId,
+44:                  UA_UInt32 requestHandle, UA_StatusCode statusCode) {
+45:     UA_ServiceFault response;
+46:     UA_ServiceFault_init(&response);
+47:     UA_ResponseHeader *responseHeader = &response.responseHeader;
+48:     responseHeader->requestHandle = requestHandle;
+49:     responseHeader->timestamp = UA_DateTime_now();
+50:     responseHeader->serviceResult = statusCode;
+51: 
+52:     UA_LOG_DEBUG(channel->securityPolicy->logger, UA_LOGCATEGORY_SERVER,
+53:                  "Sending response for RequestId %u with ServiceResult %s",
+54:                  (unsigned)requestId, UA_StatusCode_name(statusCode));
+55: 
+56:     /* Send error message. Message type is MSG and not ERR, since we are on a
+57:      * SecureChannel! */
+58:     return UA_SecureChannel_sendSymmetricMessage(channel, requestId,
+59:                                                  UA_MESSAGETYPE_MSG, &response,
+60:                                                  &UA_TYPES[UA_TYPES_SERVICEFAULT]);
+61: }
+62: 
+
+--- grep across open62541/src for CHUNKTYPE_ABORT ---
+C:\o62541work\open62541\src\ua_securechannel.c:784:if(chunk->chunkType == UA_CHUNKTYPE_ABORT) {
+C:\o62541work\open62541\src\ua_securechannel.c:854:chunkType != UA_CHUNKTYPE_ABORT)

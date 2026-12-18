@@ -1,0 +1,19 @@
+[2026-12-18 15:29:33.050 (UTC+0800)] warn/server	AccessControl: Unconfigured AccessControl. Users have all permissions.
+[2026-12-18 15:29:33.050 (UTC+0800)] info/server	AccessControl: Anonymous login is enabled
+[2026-12-18 15:29:33.050 (UTC+0800)] info/server	AccessControl: x509 certificate user authentication is enabled
+[2026-12-18 15:29:33.050 (UTC+0800)] warn/server	Username/Password Authentication configured, but no encrypting SecurityPolicy. This can leak credentials on the network.
+[2026-12-18 15:29:33.050 (UTC+0800)] warn/userland	AcceptAll Certificate Verification. Any remote certificate will be accepted.
+open62541 oracle ready: opc.tcp://127.0.0.1:4842 node=ns=2;s=Demo.Temperature value=23.5 pressure=ns=2;s=Demo.Pressure value=101.3 humidity=ns=2;s=Demo.Humidity value=45.0 paging=ns=2;s=Paging refs=20
+[2026-12-18 15:29:33.063 (UTC+0800)] info/network	TCP network layer listening on opc.tcp://WIN-20231223DIM:4842/
+[2026-12-18 15:29:33.214 (UTC+0800)] info/network	Connection 476 | New connection over TCP from 127.0.0.1
+[2026-12-18 15:29:33.214 (UTC+0800)] info/network	Connection 476 | Closed
+[2026-12-18 15:29:34.042 (UTC+0800)] info/network	Connection 480 | New connection over TCP from 127.0.0.1
+[2026-12-18 15:29:34.042 (UTC+0800)] info/channel	Connection 480 | SecureChannel 1 | SecureChannel opened with SecurityPolicy http://opcfoundation.org/UA/SecurityPolicy#None and a revised lifetime of 600.00s
+[2026-12-18 15:29:34.042 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | Session created
+[2026-12-18 15:29:34.042 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | ActivateSession: Session activated
+[2026-12-18 15:29:34.043 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | Subscription 1 | Subscription created (Publishing interval 100.00ms, max 1000 notifications per publish)
+[2026-12-18 15:29:34.043 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | Subscription 1 | MonitoredItem 1 | Created the MonitoredItem (Sampling Interval: 50.00ms, Queue Size: 1)
+[2026-12-18 15:29:34.148 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | Subscription 1 | MonitoredItem 1 | Deleting the MonitoredItem
+[2026-12-18 15:29:34.148 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | Subscription 1 | Subscription deleted
+[2026-12-18 15:29:34.148 (UTC+0800)] info/session	SecureChannel 1 | Session "moonbit-live-crosscheck" | Closing the Session
+[2026-12-18 15:29:34.149 (UTC+0800)] info/network	Connection 480 | Closed

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.9] - 2026-12-18
+
+### open62541 订阅链路与多节点批量 Read 真实服务器验证
+
+- 在固定 open62541 v1.3.19 真实服务器（`scripts/open62541/demo_server.c`，MPL-2.0，本机 `C:\o62541work` 复用已构建 amalgamation 重建 `oracle.exe`）上把订阅链路跑通并留下证据（`examples/live_crosscheck`，证据 `docs/evidence/2026-12-18-open62541-subscription/`）：oracle 新增 `Demo.Pressure`（Double 101.3，只读）与 `Demo.Humidity`（Double 45.0，只读）节点，就绪行同时列出这两个节点；`examples/live_crosscheck` 在现有 Browse → Read 23.5 → Write 25.75 → 回读 25.75 之后，新增一个 `ReadRequest` 携带 3 个 NodeId 批量读取（`Demo.Temperature`/`Demo.Pressure`/`Demo.Humidity` = 25.75/101.3/45.0，结果按请求顺序配对且状态 Good），再在真实 UA-TCP 上跑通 `CreateSubscription`（publishing interval 100 ms）→ `CreateMonitoredItems`（`Demo.Temperature`，SamplingInterval 50 ms、QueueSize 1）→ 写值 `26.25` 触发 DataChange（`Publish` 收到 client_handle=1、Double 26.25，不是初始样本 25.75）→ `DeleteMonitoredItems`（新增 TypeId 781/784）→ `DeleteSubscriptions`，结果全部 Good；逐条打印 `[crosscheck-sub]` 断言行（7 行）。
+- `services/subscription.mbt`：新增 `DeleteMonitoredItemsRequest`/`DeleteMonitoredItemsResponse` 模型、`DeleteMonitoredItemsRequest::new` 校验（至少一个 id、subscription id 与 monitored item id 非负）、`encode_delete_monitored_items_request`（TypeId 781）、`decode_delete_monitored_items_response`（TypeId 784）与响应 fixture 编码器 `encode_delete_monitored_items_response`；模块头 TypeIds 列表补 781/784；CONFORMANCE §3 服务集合加入 DeleteMonitoredItems。`services/subscription_wbtest.mbt` 新增 2 项白盒测试（请求编码 TypeId 781 与非法 id 校验；响应 TypeId 784 往返与坏状态码保留、错 TypeId 精确错误），四后端测试数 native 255→257、js/wasm/wasm-gc 各 251→253。
+- `.github/workflows/ci.yml`：open62541 作业 `Cross-check Browse / Read / Write / read-back / close against open62541` step 的断言表追加 7 条 `[crosscheck-sub]` 逐行 grep（文本与 `03-live_crosscheck.log` 逐字一致；日志 artifact `open62541-crosscheck-log` 已包含该客户端日志）。
+- A 中止块尝试：核对固定 open62541 v1.3.19 源码（`docs/evidence/2026-12-18-open62541-subscription/04-abort-probe.log`）：`UA_CHUNKTYPE_ABORT` 只出现在入站解析（`src/ua_securechannel.c:784` 与入站校验 `:854`），出站错误路径是 `UA_Connection_sendError`（`UA_MESSAGETYPE_ERR + UA_CHUNKTYPE_FINAL`，`src/ua_connection.c:42`）或 `sendServiceFault`（`UA_MESSAGETYPE_MSG` 终块，`src/server/ua_server_binary.c:43-60`），没有出站 `A` 块路径；无法由自然错误路径构造，未手工拼字节冒充对端，CONFORMANCE §4.2 该行保持 Partial。
+- 文档同步：`CONFORMANCE.md` 版本头 `0.10.9`、新增 0.10.9 叙述段、§3 服务集合加入 DeleteMonitoredItems、§4.5 Read/CreateSubscription/CreateMonitoredItems/Publish/DeleteSubscriptions 行补 open62541 第三实现证据并新增 DeleteMonitoredItems 行、§4.2 注明 open62541 源码无出站 A 路径（保持 Partial）、§7/§8 与附录证据表同步；`docs/ROADMAP.md` open62541 行与发布行改 0.10.9（A 中止块行补源码核对）；`docs/ACCEPTANCE.md`（173 提交 / 0.10.9 / v0.10.9 / 测试数 257/253 与 open62541 口径）、`README.md`/`README_EN.md`/`DELIVERY.md`/`CONTRIBUTION.md` 版本锚点、服务集合、测试数与口径同步；`scripts/open62541/README.md` 同步；`moon.mod` 0.10.9；`scripts/verify_acceptance.ps1` 常量（提交数 173 / tag `v0.10.9` / 版本 `0.10.9` / 测试数 257/253/253/253）同步。
+
 ## [0.10.8] - 2026-12-18
 
 ### 通知队列溢出与重排队列溢出转 FailBack 真实链路

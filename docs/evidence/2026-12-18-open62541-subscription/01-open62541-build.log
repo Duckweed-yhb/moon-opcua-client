@@ -1,0 +1,9 @@
+=== open62541 oracle build (Windows, local) ===
+date: 2026-12-18T15:29:32
+upstream: open62541 v1.3.19 (commit 00c485444eba6039f952a343dbd5cf4dd07800f5)
+toolchain: VS 2022 BuildTools MSVC 19.44.35229 (cl.exe 14.44.35207 x64)
+source: scripts/open62541/demo_server.c (repo copy -> C:\o62541work\demo_server.c)
+command: cl /nologo /O2 /I C:\o62541work\build /Fo:C:\o62541work\demo_server_new.obj /Fe:C:\o62541work\oracle.exe demo_server.c open62541.obj ws2_32.lib
+exit code: 0
+--- build output ---
+demo_server.c

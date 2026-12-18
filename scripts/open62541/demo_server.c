@@ -6,7 +6,9 @@
  *
  *   Objects (ns=0;i=85)
  *     └─ Demo               (ns=2;s=Demo, BaseObjectType)
- *          └─ Temperature   (ns=2;s=Demo.Temperature, Double, 23.5, writable)
+ *          ├─ Temperature   (ns=2;s=Demo.Temperature, Double, 23.5, writable)
+ *          ├─ Pressure      (ns=2;s=Demo.Pressure, Double, 101.3, read-only)
+ *          └─ Humidity      (ns=2;s=Demo.Humidity, Double, 45.0, read-only)
  *
  * Everything else is left at the open62541 defaults. SecurityPolicy None and
  * an anonymous identity token only, matching the client's declared scope.
@@ -97,6 +99,50 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
+    UA_Double pressure = 101.3;
+    UA_VariableAttributes pressure_attr = UA_VariableAttributes_default;
+    UA_Variant_setScalar(&pressure_attr.value, &pressure,
+                         &UA_TYPES[UA_TYPES_DOUBLE]);
+    pressure_attr.displayName = UA_LOCALIZEDTEXT("en-US", "Pressure");
+    pressure_attr.dataType = UA_TYPES[UA_TYPES_DOUBLE].typeId;
+    pressure_attr.valueRank = UA_VALUERANK_SCALAR;
+    pressure_attr.accessLevel = UA_ACCESSLEVELMASK_READ;
+    rc = UA_Server_addVariableNode(
+        server, UA_NODEID_STRING(ns, "Demo.Pressure"),
+        UA_NODEID_STRING(ns, "Demo"),
+        UA_NODEID_NUMERIC(0, UA_NS0ID_HASCOMPONENT),
+        UA_QUALIFIEDNAME(ns, "Pressure"),
+        UA_NODEID_NUMERIC(0, UA_NS0ID_BASEDATAVARIABLETYPE),
+        pressure_attr, NULL, NULL);
+    if(rc != UA_STATUSCODE_GOOD) {
+        fprintf(stderr, "addVariableNode(Demo.Pressure) failed: %s\n",
+                UA_StatusCode_name(rc));
+        UA_Server_delete(server);
+        return EXIT_FAILURE;
+    }
+
+    UA_Double humidity = 45.0;
+    UA_VariableAttributes humidity_attr = UA_VariableAttributes_default;
+    UA_Variant_setScalar(&humidity_attr.value, &humidity,
+                         &UA_TYPES[UA_TYPES_DOUBLE]);
+    humidity_attr.displayName = UA_LOCALIZEDTEXT("en-US", "Humidity");
+    humidity_attr.dataType = UA_TYPES[UA_TYPES_DOUBLE].typeId;
+    humidity_attr.valueRank = UA_VALUERANK_SCALAR;
+    humidity_attr.accessLevel = UA_ACCESSLEVELMASK_READ;
+    rc = UA_Server_addVariableNode(
+        server, UA_NODEID_STRING(ns, "Demo.Humidity"),
+        UA_NODEID_STRING(ns, "Demo"),
+        UA_NODEID_NUMERIC(0, UA_NS0ID_HASCOMPONENT),
+        UA_QUALIFIEDNAME(ns, "Humidity"),
+        UA_NODEID_NUMERIC(0, UA_NS0ID_BASEDATAVARIABLETYPE),
+        humidity_attr, NULL, NULL);
+    if(rc != UA_STATUSCODE_GOOD) {
+        fprintf(stderr, "addVariableNode(Demo.Humidity) failed: %s\n",
+                UA_StatusCode_name(rc));
+        UA_Server_delete(server);
+        return EXIT_FAILURE;
+    }
+
     /* Paging fixture: 20 references under ns=<ns>;s=Paging (4 groups x 5
      * variables), so Browse with requestedMaxReferencesPerNode=5 yields four
      * pages with distinct continuation points. */
@@ -150,8 +196,10 @@ int main(void) {
 
     printf("open62541 oracle ready: opc.tcp://127.0.0.1:4842 "
            "node=ns=%u;s=Demo.Temperature value=23.5 "
+           "pressure=ns=%u;s=Demo.Pressure value=101.3 "
+           "humidity=ns=%u;s=Demo.Humidity value=45.0 "
            "paging=ns=%u;s=Paging refs=20\n",
-           (unsigned)ns, (unsigned)ns);
+           (unsigned)ns, (unsigned)ns, (unsigned)ns, (unsigned)ns);
     fflush(stdout);
 
     rc = UA_Server_run(server, &running);

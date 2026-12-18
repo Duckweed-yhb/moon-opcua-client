@@ -154,6 +154,53 @@ test "DeleteSubscriptions response roundtrips and keeps bad status codes" {
 }
 
 ///|
+test "DeleteMonitoredItems request encodes TypeId 781 and validates ids" {
+  let header = RequestHeader::anonymous(0L, 16L, 10_000L).unwrap()
+  let request = DeleteMonitoredItemsRequest::new(header, 42L, [7L]).unwrap()
+  let encoded = encode_delete_monitored_items_request(request)
+  assert_eq(encoded[0], 0x01)
+  assert_eq(encoded[2], 0x0D)
+  assert_eq(encoded[3], 0x03)
+  assert_eq(
+    DeleteMonitoredItemsRequest::new(header, 42L, []),
+    Err("services: DeleteMonitoredItems requires at least one id"),
+  )
+  assert_eq(
+    DeleteMonitoredItemsRequest::new(header, -1L, [7L]),
+    Err("services: subscription id cannot be negative"),
+  )
+  assert_eq(
+    DeleteMonitoredItemsRequest::new(header, 42L, [-7L]),
+    Err("services: monitored item id cannot be negative"),
+  )
+}
+
+///|
+test "DeleteMonitoredItems response roundtrips and keeps bad status codes" {
+  let response : DeleteMonitoredItemsResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 17L,
+      service_result: 0L,
+      string_table: [],
+    },
+    results: [0L, 0x8034_0000L],
+    diagnostics: [],
+  }
+  let wire = encode_delete_monitored_items_response(response)
+  let (decoded, end) = decode_delete_monitored_items_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded.results, [0L, 0x8034_0000L])
+  let wrong = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 782L).unwrap(),
+  )
+  assert_eq(
+    decode_delete_monitored_items_response(wrong, 0),
+    Err("services: expected DeleteMonitoredItemsResponse TypeId 784"),
+  )
+}
+
+///|
 test "PublishResponse rejects the wrong service TypeId" {
   let wrong = @uabinary.encode_node_id(
     @uabinary.numeric_node_id(0, 787L).unwrap(),

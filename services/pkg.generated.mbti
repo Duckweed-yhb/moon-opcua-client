@@ -23,6 +23,8 @@ pub fn decode_create_subscription_response(Array[Int32], Int32) -> Result[(Creat
 
 pub fn decode_data_change_filter(Array[Int32], Int32) -> Result[(DataChangeFilter, Int32), String]
 
+pub fn decode_delete_monitored_items_response(Array[Int32], Int32) -> Result[(DeleteMonitoredItemsResponse, Int32), String]
+
 pub fn decode_delete_subscriptions_response(Array[Int32], Int32) -> Result[(DeleteSubscriptionsResponse, Int32), String]
 
 pub fn decode_open_secure_channel_request(Array[Int32], Int32) -> Result[(OpenSecureChannelRequest, Int32), String]
@@ -64,6 +66,10 @@ pub fn encode_create_subscription_request(CreateSubscriptionRequest) -> Array[In
 pub fn encode_create_subscription_response(CreateSubscriptionResponse) -> Array[Int32]
 
 pub fn encode_data_change_filter(DataChangeFilter) -> Array[Int32]
+
+pub fn encode_delete_monitored_items_request(DeleteMonitoredItemsRequest) -> Array[Int32]
+
+pub fn encode_delete_monitored_items_response(DeleteMonitoredItemsResponse) -> Array[Int32]
 
 pub fn encode_delete_subscriptions_request(DeleteSubscriptionsRequest) -> Array[Int32]
 
@@ -295,6 +301,21 @@ pub(all) enum DeadbandType {
   NoDeadband
   Absolute
   Percent
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DeleteMonitoredItemsRequest {
+  request_header : RequestHeader
+  subscription_id : Int64
+  monitored_item_ids : Array[Int64]
+}
+pub fn DeleteMonitoredItemsRequest::new(RequestHeader, Int64, Array[Int64]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DeleteMonitoredItemsResponse {
+  response_header : ResponseHeader
+  results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)

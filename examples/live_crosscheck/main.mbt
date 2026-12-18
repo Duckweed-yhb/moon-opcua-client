@@ -106,13 +106,27 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
     return Err("crosscheck: Demo Browse failed")
   }
   let mut temperature_node : @uabinary.NodeId? = None
+  let mut pressure_node : @uabinary.NodeId? = None
+  let mut humidity_node : @uabinary.NodeId? = None
   for reference in demo_response.results[0].references {
     if reference.browse_name.name == "Temperature" {
       temperature_node = Some(reference.node_id.node_id)
+    } else if reference.browse_name.name == "Pressure" {
+      pressure_node = Some(reference.node_id.node_id)
+    } else if reference.browse_name.name == "Humidity" {
+      humidity_node = Some(reference.node_id.node_id)
     }
   }
   let node = match temperature_node {
     None => return Err("crosscheck: Temperature variable was not discovered")
+    Some(value) => value
+  }
+  let pressure = match pressure_node {
+    None => return Err("crosscheck: Pressure variable was not discovered")
+    Some(value) => value
+  }
+  let humidity = match humidity_node {
+    None => return Err("crosscheck: Humidity variable was not discovered")
     Some(value) => value
   }
   println("Browsed: Objects/Demo/Temperature")
@@ -260,6 +274,18 @@ fn run(host : String, port : Int32) -> Result[Unit, String] {
     )
   }
   println("Read back: " + reread_value.to_string())
+
+  match
+    batch_read_three(
+      connection, channel, session, handle, node, pressure, humidity,
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match run_subscription_chain(connection, channel, session, handle, node) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
 
   close_session(connection, channel, session, handle)
   connection.close()
@@ -486,4 +512,351 @@ fn main {
     }
     Ok(_) => ()
   }
+}
+
+///|
+/// Allocate the next active-session request header and advance the handle.
+fn next_header(
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  timeout_hint : Int64,
+) -> Result[@services.RequestHeader, String] {
+  let header = match
+    session.active_request_header(
+      handle[0],
+      timeout_hint,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  handle[0] = handle[0] + 1L
+  Ok(header)
+}
+
+///|
+/// One Read request carrying three NodeIds and positional value checks.
+fn batch_read_three(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  temperature : @uabinary.NodeId,
+  pressure : @uabinary.NodeId,
+  humidity : @uabinary.NodeId,
+) -> Result[Unit, String] {
+  let header = match next_header(session, handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let request = @services.ReadRequest::new(
+    header,
+    0.0,
+    @services.TimestampsToReturn::Neither,
+    [
+      @services.read_value(temperature),
+      @services.read_value(pressure),
+      @services.read_value(humidity),
+    ],
+  ).unwrap()
+  let body = match
+    exchange(connection, channel, @services.encode_read_request(request)) {
+    Err(e) => return Err("crosscheck-sub: batch Read transport: " + e)
+    Ok(value) => value
+  }
+  let (response, end) = match @services.decode_read_response(body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if end != body.length() ||
+    response.response_header.service_result != 0L ||
+    response.results.length() != 3 {
+    return Err("crosscheck-sub: batch Read response shape mismatch")
+  }
+  let expected : Array[Double] = [25.75, 101.3, 45.0]
+  for i in 0..<3 {
+    let status = response.results[i].status_code.unwrap_or(0L)
+    if status != 0L {
+      return Err(
+        "crosscheck-sub: batch Read result " +
+        i.to_string() +
+        " status " +
+        status.to_string(),
+      )
+    }
+    match response.results[i].value {
+      Some(@uabinary.Variant::Double(value)) =>
+        if value != expected[i] {
+          return Err(
+            "crosscheck-sub: batch Read result " +
+            i.to_string() +
+            " value mismatch",
+          )
+        }
+      _ =>
+        return Err(
+          "crosscheck-sub: batch Read result " +
+          i.to_string() +
+          " is not Double",
+        )
+    }
+  }
+  println(
+    "[crosscheck-sub] batch Read 3 nodes: Temperature=25.75 Pressure=101.3 Humidity=45.0 PASS",
+  )
+  Ok(())
+}
+
+///|
+/// CreateSubscription -> CreateMonitoredItems -> Write-triggered DataChange ->
+/// DeleteMonitoredItems -> DeleteSubscriptions on the live link.
+fn run_subscription_chain(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  node : @uabinary.NodeId,
+) -> Result[Unit, String] {
+  let sub_header = match next_header(session, handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let sub_request = match
+    @services.CreateSubscriptionRequest::new(
+      sub_header, 100.0, 100, 5, 0, true, 0,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let sub_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_create_subscription_request(sub_request),
+    ) {
+    Err(e) => return Err("crosscheck-sub: CreateSubscription transport: " + e)
+    Ok(value) => value
+  }
+  let (sub_response, sub_end) = match
+    @services.decode_create_subscription_response(sub_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if sub_end != sub_body.length() ||
+    sub_response.response_header.service_result != 0L ||
+    sub_response.subscription_id < 0L ||
+    sub_response.revised_publishing_interval <= 0.0 {
+    return Err("crosscheck-sub: CreateSubscription rejected")
+  }
+  let subscription_id = sub_response.subscription_id
+  println("[crosscheck-sub] CreateSubscription: status=Good PASS")
+
+  let item_header = match next_header(session, handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let monitored : @services.MonitoredItem = {
+    client_handle: 1L,
+    node_id: node,
+    sampling_interval: 50.0,
+    queue_size: 1L,
+    discard_oldest: true,
+    attribute_id: 13L,
+    event_filter: None,
+  }
+  let items_request = match
+    @services.CreateMonitoredItemsRequest::new(
+      item_header,
+      subscription_id,
+      @services.TimestampsToReturn::Neither,
+      [monitored],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let items_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_create_monitored_items_request(items_request),
+    ) {
+    Err(e) => return Err("crosscheck-sub: CreateMonitoredItems transport: " + e)
+    Ok(value) => value
+  }
+  let (items_response, items_end) = match
+    @services.decode_create_monitored_items_response(items_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if items_end != items_body.length() ||
+    items_response.results.length() != 1 ||
+    items_response.results[0].status_code != 0L ||
+    items_response.results[0].monitored_item_id < 0L {
+    return Err("crosscheck-sub: CreateMonitoredItems rejected")
+  }
+  let monitored_item_id = items_response.results[0].monitored_item_id
+  println(
+    "[crosscheck-sub] CreateMonitoredItems: client_handle=1 status=Good PASS",
+  )
+
+  let triggered_value : Double = 26.25
+  let write_header = match next_header(session, handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let write_payload : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(triggered_value)),
+    None,
+  )
+  let write = @services.WriteRequest::new(write_header, [
+    @services.write_value(node, write_payload),
+  ]).unwrap()
+  let write_body = match
+    exchange(connection, channel, @services.encode_write_request(write)) {
+    Err(e) => return Err("crosscheck-sub: Write transport: " + e)
+    Ok(value) => value
+  }
+  let (write_response, write_end) = match
+    @services.decode_write_response(write_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let write_statuses = match write.pair_response(write_response) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if write_end != write_body.length() ||
+    write_response.response_header.service_result != 0L ||
+    write_statuses[0] != 0L {
+    return Err("crosscheck-sub: Write rejected")
+  }
+  println("[crosscheck-sub] Write triggered DataChange: value=26.25 PASS")
+
+  let mut seen = false
+  let mut round = 0
+  while round < 6 && !seen {
+    round += 1
+    let pub_header = match next_header(session, handle, 10_000L) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    match connection.set_receive_timeout(pub_header.timeout_hint.to_int()) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
+    let pub_request : @services.PublishRequest = {
+      request_header: pub_header,
+      acknowledgements: [],
+    }
+    let pub_body = match
+      exchange(
+        connection,
+        channel,
+        @services.encode_publish_request(pub_request),
+      ) {
+      Err(e) => return Err("crosscheck-sub: Publish transport: " + e)
+      Ok(value) => value
+    }
+    let (pub_response, pub_end) = match
+      @services.decode_publish_response(pub_body, 0) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    if pub_end != pub_body.length() ||
+      pub_response.response_header.service_result != 0L {
+      return Err("crosscheck-sub: Publish response shape mismatch")
+    }
+    match pub_response.matches_subscription(subscription_id) {
+      Err(e) => return Err(e)
+      Ok(_) => ()
+    }
+    for item in pub_response.notification.items {
+      if item.client_handle == 1L {
+        match item.value.value {
+          Some(@uabinary.Variant::Double(value)) =>
+            if value == triggered_value {
+              seen = true
+            }
+          _ => return Err("crosscheck-sub: DataChange value is not a Double")
+        }
+      }
+    }
+  }
+  if !seen {
+    return Err(
+      "crosscheck-sub: DataChange for the written value was not received",
+    )
+  }
+  println(
+    "[crosscheck-sub] Publish DataChange: client_handle=1 value=26.25 PASS",
+  )
+
+  let del_item_header = match next_header(session, handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let del_items_request = match
+    @services.DeleteMonitoredItemsRequest::new(
+      del_item_header,
+      subscription_id,
+      [monitored_item_id],
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let del_items_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_delete_monitored_items_request(del_items_request),
+    ) {
+    Err(e) => return Err("crosscheck-sub: DeleteMonitoredItems transport: " + e)
+    Ok(value) => value
+  }
+  let (del_items_response, del_items_end) = match
+    @services.decode_delete_monitored_items_response(del_items_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if del_items_end != del_items_body.length() ||
+    del_items_response.response_header.service_result != 0L ||
+    del_items_response.results.length() != 1 ||
+    del_items_response.results[0] != 0L {
+    return Err("crosscheck-sub: DeleteMonitoredItems rejected")
+  }
+  println("[crosscheck-sub] DeleteMonitoredItems: status=Good PASS")
+
+  let del_sub_header = match next_header(session, handle, 10_000L) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let del_sub_request = match
+    @services.DeleteSubscriptionsRequest::new(del_sub_header, [subscription_id]) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let del_sub_body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_delete_subscriptions_request(del_sub_request),
+    ) {
+    Err(e) => return Err("crosscheck-sub: DeleteSubscriptions transport: " + e)
+    Ok(value) => value
+  }
+  let (del_sub_response, del_sub_end) = match
+    @services.decode_delete_subscriptions_response(del_sub_body, 0) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if del_sub_end != del_sub_body.length() ||
+    del_sub_response.response_header.service_result != 0L ||
+    del_sub_response.results.length() != 1 ||
+    del_sub_response.results[0] != 0L {
+    return Err("crosscheck-sub: DeleteSubscriptions rejected")
+  }
+  println("[crosscheck-sub] DeleteSubscriptions: status=Good PASS")
+  Ok(())
 }

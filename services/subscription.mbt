@@ -1,12 +1,13 @@
 ///|
 /// Subscription closed loop: CreateSubscription, CreateMonitoredItems,
-/// Publish (DataChange, Event, and StatusChange notifications, with sequence
-/// acknowledgements), and DeleteSubscriptions.
+/// DeleteMonitoredItems, Publish (DataChange, Event, and StatusChange
+/// notifications, with sequence acknowledgements), and DeleteSubscriptions.
 ///
 /// Binary TypeIds below are from OPC UA Part 5 ObjectIds (asyncua
 /// `ua/object_ids.py`, node-opcua `opcua_node_ids`):
 ///   CreateSubscriptionRequest 787 / Response 790
 ///   CreateMonitoredItemsRequest 751 / Response 754
+///   DeleteMonitoredItemsRequest 781 / Response 784
 ///   PublishRequest 826 / Response 829
 ///   DeleteSubscriptionsRequest 847 / Response 850
 /// NotificationData bodies carry the DefaultBinary encoding ids, not the data
@@ -135,6 +136,24 @@ pub(all) struct PublishResponse {
 }
 
 ///|
+/// DeleteMonitoredItems request model.
+#derive(Eq, Debug)
+pub(all) struct DeleteMonitoredItemsRequest {
+  request_header : RequestHeader
+  subscription_id : Int64
+  monitored_item_ids : Array[Int64]
+}
+
+///|
+/// DeleteMonitoredItems response model.
+#derive(Eq, Debug)
+pub(all) struct DeleteMonitoredItemsResponse {
+  response_header : ResponseHeader
+  results : Array[Int64]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
+}
+
+///|
 /// DeleteSubscriptions request model.
 #derive(Eq, Debug)
 pub(all) struct DeleteSubscriptionsRequest {
@@ -234,6 +253,28 @@ pub fn DeleteSubscriptionsRequest::new(
     }
   }
   Ok({ request_header, subscription_ids, })
+}
+
+///|
+/// Validate a DeleteMonitoredItems request: at least one id must be supplied
+/// and no id may be negative.
+pub fn DeleteMonitoredItemsRequest::new(
+  request_header : RequestHeader,
+  subscription_id : Int64,
+  monitored_item_ids : Array[Int64],
+) -> Result[DeleteMonitoredItemsRequest, String] {
+  if subscription_id < 0L {
+    return Err("services: subscription id cannot be negative")
+  }
+  if monitored_item_ids.length() == 0 {
+    return Err("services: DeleteMonitoredItems requires at least one id")
+  }
+  for id in monitored_item_ids {
+    if id < 0L {
+      return Err("services: monitored item id cannot be negative")
+    }
+  }
+  Ok({ request_header, subscription_id, monitored_item_ids, })
 }
 
 ///|
@@ -639,6 +680,72 @@ pub fn decode_publish_response(
 }
 
 // ---------------------------------------------------------------------------
+// DeleteMonitoredItems
+// ---------------------------------------------------------------------------
+
+///|
+/// Encode TypeId 781 and DeleteMonitoredItemsRequest.
+pub fn encode_delete_monitored_items_request(
+  value : DeleteMonitoredItemsRequest,
+) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 781L).unwrap(),
+  )
+  out.append(encode_request_header(value.request_header))
+  push_sub_u32(out, value.subscription_id)
+  push_sub_u32(out, value.monitored_item_ids.length().to_int64())
+  for id in value.monitored_item_ids {
+    push_sub_u32(out, id)
+  }
+  out
+}
+
+///|
+/// Decode TypeId 784 and DeleteMonitoredItemsResponse.
+pub fn decode_delete_monitored_items_response(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(DeleteMonitoredItemsResponse, Int32), String] {
+  let (type_id, p1) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 784L).unwrap() {
+    return Err("services: expected DeleteMonitoredItemsResponse TypeId 784")
+  }
+  let (response_header, p2) = match decode_response_header(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (result_count, first_result) = match
+    read_sub_array_length(data, p2, "DeleteMonitoredItems results") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = first_result
+  let results : Array[Int64] = []
+  for _ in 0..<result_count {
+    let (status, next) = match read_sub_u32(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    results.push(status)
+    position = next
+  }
+  let (diagnostic_count, diagnostic_start) = match
+    read_sub_array_length(data, position, "DeleteMonitoredItems diagnostics") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (diagnostics, response_end) = match
+    decode_diagnostic_info_array(data, diagnostic_start, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  Ok(({ response_header, results, diagnostics, }, response_end))
+}
+
+// ---------------------------------------------------------------------------
 // DeleteSubscriptions
 // ---------------------------------------------------------------------------
 
@@ -858,6 +965,23 @@ fn push_status_change_body(change : StatusChangeNotification) -> Array[Int32] {
   push_sub_u32(body, change.status)
   body.append(@uabinary.encode_diagnostic_info(change.diagnostic))
   body
+}
+
+///|
+/// Encode TypeId 784 and a DeleteMonitoredItemsResponse.
+pub fn encode_delete_monitored_items_response(
+  value : DeleteMonitoredItemsResponse,
+) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 784L).unwrap(),
+  )
+  out.append(encode_response_header(value.response_header))
+  push_sub_u32(out, value.results.length().to_int64())
+  for status in value.results {
+    push_sub_u32(out, status)
+  }
+  out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
+  out
 }
 
 ///|
