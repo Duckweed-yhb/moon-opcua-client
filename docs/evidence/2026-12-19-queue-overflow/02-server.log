@@ -1,0 +1,9 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+queue-overflow fixture: sub=78 mid=112 queue_size=1 discard_oldest=True dropped=1 overflow_bit=0 value=30.2
+queue-overflow fixture: sub=78 mid=112 queue_size=1 discard_oldest=True dropped=2 overflow_bit=0 value=30.3
+queue-overflow fixture: sub=78 mid=112 queue_size=1 discard_oldest=True dropped=3 overflow_bit=0 value=30.4
+queue-overflow fixture: sub=78 mid=112 queue_size=1 discard_oldest=True dropped=4 overflow_bit=0 value=40.2
+queue-overflow fixture: sub=78 mid=112 queue_size=1 discard_oldest=True dropped=5 overflow_bit=0 value=40.3
+queue-overflow fixture: sub=78 mid=113 queue_size=2 discard_oldest=True dropped=1 overflow_bit=1 value=40.3
+queue-overflow fixture: sub=78 mid=112 queue_size=1 discard_oldest=True dropped=6 overflow_bit=0 value=40.4
+queue-overflow fixture: sub=78 mid=113 queue_size=2 discard_oldest=True dropped=2 overflow_bit=1 value=40.4

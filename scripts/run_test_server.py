@@ -593,6 +593,93 @@ async def main() -> None:
 
         MonitoredItemService._is_deadband_exceeded = percent_deadband_exceeded
 
+    # MonitoredItem queue overflow fixture: OPC 10000-4 §5.13.1.5 / §7.21
+    # Table 140 / §7.38 Table 177. Stock asyncua 1.1.8's
+    # InternalSubscription._enqueue_event always pops the oldest entry when
+    # full (it ignores DiscardOldest) and never sets the DataValue Overflow
+    # InfoBits bit (bit 7, 0x80). With OPCUA_QUEUE_OVERFLOW=1 the controlled
+    # server keeps asyncua's real queue/pop behavior, counts each discarded
+    # notification, and sets the Overflow bit on the new value exactly when
+    # the queue size is greater than one (the spec forbids setting the bit
+    # when the queue size is 1). The fixture only changes that status bit and
+    # emits observation lines; it is not a UA-TCP stub.
+    if os.environ.get("OPCUA_QUEUE_OVERFLOW") == "1":
+        import dataclasses
+        from asyncua.server.internal_subscription import InternalSubscription
+        from asyncua.server.monitored_item_service import MonitoredItemService
+
+        original_make_common = MonitoredItemService._make_monitored_item_common
+
+        def make_monitored_item_common_with_discard(self, params):
+            result, mdata = original_make_common(self, params)
+            object.__setattr__(
+                mdata,
+                "_fixture_discard_oldest",
+                bool(params.RequestedParameters.DiscardOldest),
+            )
+            return result, mdata
+
+        MonitoredItemService._make_monitored_item_common = (
+            make_monitored_item_common_with_discard
+        )
+
+        original_enqueue_datachange = InternalSubscription.enqueue_datachange_event
+
+        async def enqueue_datachange_with_overflow(self, mid, eventdata, maxsize):
+            queue = self._triggered_datachanges
+            existing = queue.get(mid)
+            overflow = (
+                maxsize != 0
+                and existing is not None
+                and len(existing) >= maxsize
+            )
+            if overflow:
+                mdata = self.monitored_item_srv._monitored_items.get(mid)
+                discard_oldest = getattr(mdata, "_fixture_discard_oldest", True)
+                stats = getattr(self, "_fixture_queue_overflow_drops", None)
+                if stats is None:
+                    stats = {}
+                    object.__setattr__(self, "_fixture_queue_overflow_drops", stats)
+                stats[mid] = stats.get(mid, 0) + 1
+                drops = stats[mid]
+                overflow_bit = 0
+                new_event = eventdata
+                if maxsize > 1:
+                    dv = eventdata.Value
+                    old_sc = (
+                        dv.StatusCode.value
+                        if getattr(dv, "StatusCode", None) is not None
+                        else 0
+                    )
+                    new_dv = dataclasses.replace(
+                        dv,
+                        StatusCode_=ua.StatusCode(old_sc | 0x00000080),
+                    )
+                    new_event = dataclasses.replace(eventdata, Value=new_dv)
+                    overflow_bit = 1
+                value = None
+                if (
+                    new_event.Value is not None
+                    and getattr(new_event.Value, "Value", None) is not None
+                ):
+                    value = new_event.Value.Value.Value
+                print(
+                    "queue-overflow fixture: "
+                    f"sub={self.data.SubscriptionId} mid={mid} "
+                    f"queue_size={maxsize} discard_oldest={discard_oldest} "
+                    f"dropped={drops} overflow_bit={overflow_bit} value={value}",
+                    flush=True,
+                )
+                if maxsize > 1 and not discard_oldest:
+                    existing[-1] = new_event
+                    return
+                eventdata = new_event
+            await original_enqueue_datachange(self, mid, eventdata, maxsize)
+
+        InternalSubscription.enqueue_datachange_event = (
+            enqueue_datachange_with_overflow
+        )
+
     # Event source: a BaseEventType generator on the Server object. It emits on a
     # fixed cadence, so a client that subscribes to the Server object's
     # EventNotifier with an EventFilter receives a real EventNotificationList.

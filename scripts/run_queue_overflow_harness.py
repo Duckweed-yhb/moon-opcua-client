@@ -25,6 +25,20 @@ cycle is removed from the outstanding set, counted as a FailBack and reported
 with ``clientcore: requeue queue full`` while the queued entry keeps its
 handle, tag and body. The two late keep-alive PublishResponses are consumed so
 the channel stays usable.
+
+Phase 3 exercises the real asyncua monitored-item queue with
+``OPCUA_QUEUE_OVERFLOW=1``. A second MonitoredItem with queueSize=2 is added
+alongside the queueSize=1 item; four writes inside one publishing interval
+fill both queues. Stock asyncua's queue pop happens in its real
+``InternalSubscription._enqueue_event`` path; the controlled fixture counts the
+discarded notifications and sets the DataValue Overflow InfoBits bit 7 (0x80)
+on the new value only when queue size is greater than one, as OPC 10000-4
+§5.13.1.5 / §7.21 Table 140 / §7.38 Table 177 require (queueSize=1 must keep
+the bit clear). The client then enters FailBack on a real 150 ms Publish read
+timeout, consumes the late PublishResponse that drains the server queue once,
+writes 41.5, and verifies both monitored items resume delivering new values
+with the Overflow bit clear. The fixture only adds that status marking and
+observation lines on the real asyncua stack; it is not a UA-TCP stub.
 """
 
 import os
@@ -50,6 +64,18 @@ EXPECTED_CLIENT_LINES = [
     "[queue-overflow] requeue timeout 1: disposition=Requeued requeue_pending=1 failed_back=0",
     "[queue-overflow] requeue overflow: second timeout error=clientcore: requeue queue full failed_back=1 requeue_pending=1 PASS",
     "[queue-overflow] requeue order and attribution preserved: entries=1 tag=publish-a PASS",
+    "[queue-overflow] item2 created: handle=2 queue_size=2 discard_oldest=true sampling_interval=50.0",
+    "[queue-overflow] item2 initial: handle=2 value=30.4 overflow_bit=0 PASS",
+    "[queue-overflow] notification: handle=1 queue_size=1 value=40.4 overflow_bit=0 dropped=3",
+    "[queue-overflow] notification: handle=2 queue_size=2 value=40.3 overflow_bit=1 dropped=2",
+    "[queue-overflow] notification: handle=2 queue_size=2 value=40.4 overflow_bit=1 dropped=2",
+    "[queue-overflow] queue overflow observed: handle=1 queue_size=1 overflow_bit=0 dropped=3 PASS",
+    "[queue-overflow] queue overflow observed: handle=2 queue_size=2 overflow_bit=1 dropped=2 PASS",
+    "[queue-overflow] FailBack entered: disposition=FailedBack failed_back=1 pending=0 PASS",
+    "[queue-overflow] recovery notification: handle=1 value=41.5 overflow_bit=0 dropped=0",
+    "[queue-overflow] recovery notification: handle=2 value=41.5 overflow_bit=0 dropped=0",
+    "[queue-overflow] recovery after server consume: wrote=41.5 received=2 overflow_bit=0 PASS",
+    "[queue-overflow] queue overflow FailBack recovery PASS",
     "[queue-overflow] channel still usable after requeue overflow: subscription deleted PASS",
     "[queue-overflow] queue overflow FailBack PASS",
 ]
@@ -80,6 +106,7 @@ def _listener_up(timeout: float) -> bool:
 
 def start_server(log) -> subprocess.Popen:
     env = dict(os.environ)
+    env["OPCUA_QUEUE_OVERFLOW"] = "1"
     proc = subprocess.Popen(
         [sys.executable, str(SERVER_SCRIPT)],
         stdout=log,
@@ -143,10 +170,34 @@ def main() -> int:
         for pattern in EXPECTED_CLIENT_PATTERNS:
             if not any(pattern.match(line) for line in client_lines):
                 raise RuntimeError(f"missing client line matching: {pattern.pattern}")
+        # Parse the overflow-bit, dropped-count and recovery decisions from the
+        # client log instead of trusting the marker strings alone.
+        bits = [int(m.group(1)) for line in client_lines for m in [re.search(r"overflow_bit=([01])", line)] if m]
+        if 1 not in bits:
+            raise RuntimeError("client output never observed overflow_bit=1")
+        dropped = [int(m.group(1)) for line in client_lines for m in [re.search(r"dropped=([0-9]+)", line)] if m]
+        if not any(value > 0 for value in dropped):
+            raise RuntimeError("client output never observed dropped count > 0")
+        if "[queue-overflow] FailBack entered: disposition=FailedBack failed_back=1 pending=0 PASS" not in client_lines:
+            raise RuntimeError("FailBack entry line missing")
+        if "[queue-overflow] recovery after server consume: wrote=41.5 received=2 overflow_bit=0 PASS" not in client_lines:
+            raise RuntimeError("recovery line missing")
         log.flush()
         server_text = log_path.read_text(encoding="utf-8", errors="replace")
         if "Traceback (most recent call last)" in server_text:
             raise RuntimeError("controlled server logged a traceback")
+        fixture_lines = [
+            line for line in server_text.splitlines()
+            if "queue-overflow fixture:" in line
+        ]
+        if not fixture_lines:
+            raise RuntimeError("server logged no queue-overflow fixture observation")
+        if not any("overflow_bit=1" in line for line in fixture_lines):
+            raise RuntimeError("server fixture never set overflow_bit=1")
+        if not any("queue_size=1" in line and "overflow_bit=0" in line for line in fixture_lines):
+            raise RuntimeError("server fixture never recorded queue_size=1 overflow_bit=0")
+        if not any("dropped=3" in line for line in fixture_lines):
+            raise RuntimeError("server fixture never recorded dropped=3")
         print("queue overflow harness: PASS")
         return 0
     finally:

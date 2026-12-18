@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.12] - 2026-12-19
+
+### 通知队列溢出 InfoBits、FailBack 与恢复真实链路
+
+- `scripts/run_test_server.py`：新增 `OPCUA_QUEUE_OVERFLOW=1` 受控夹具（仍是真实 asyncua 1.1.8 栈，不是 UA-TCP 桩）：在真实 monitored-item enqueue 路径前检查真实队列是否已满、累计每条监控项丢弃数（来自真实 `pop(0)`）、按 OPC 10000-4 §5.13.1.5 / §7.21 Table 140 / §7.38 Table 177 给新的 DataValue StatusCode 置 InfoBits bit 7（0x80）——`queueSize > 1` 才置位、`queueSize = 1` 保持 0；`discardOldest=false` 时替换队尾；每次溢出打印 `queue-overflow fixture: ...` 日志。
+- `examples/live_queue_overflow`：新增 Phase 3（原有 Phase 1/2 与输出未改）：handle=2 的监控项（`queueSize=2`、`discardOldest=true`、采样 50 ms）与已有 handle=1（`queueSize=1`）在一次 800 ms 发布间隔内各连写 40.1/40.2/40.3/40.4（10 ms 间隔）；随后 150 ms 真实 socket 读超时使 `PendingPublishRegistry`（FailBack、容量 1）进入 `FailedBack`（`failed_back=1`、pending=0、requeue_pending=0、requeued=0）；消费迟到的 PublishResponse（服务端消费一次）后收到 handle=1 的 1 条 40.4（`overflow_bit=0`、`dropped=3`）与 handle=2 的 2 条 40.3/40.4（`overflow_bit=1`、`dropped=2`）；再写 41.5 后两个监控项各收到 1 条 `value=41.5`、`overflow_bit=0` 的恢复通知。逐条打印 `[queue-overflow]` 断言行。
+- `scripts/run_queue_overflow_harness.py`：启动服务器时设 `OPCUA_QUEUE_OVERFLOW=1`，`EXPECTED_CLIENT_LINES` 增加 Phase 3 全部静态行，并正则断言 `overflow_bit=1`、`dropped > 0`、FailBack 进入与恢复行，同时核对服务端日志含 `queue-overflow fixture:`、`overflow_bit=1`、`queue_size=1 ... overflow_bit=0` 与 `dropped=3`；失败抛 `RuntimeError` 以非零退出。
+- 白盒：`services/subscription_wbtest.mbt` 新增 1 项 `PublishResponse preserves DataValue Overflow InfoBits bit 7`（DataValue StatusCode 0x80 经 PublishResponse 编解码往返保留 bit 7），四后端测试数 native 259→260、js/wasm/wasm-gc 各 255→256。
+- CI：`live-interop` 新增 step `Queue overflow InfoBits and FailBack recovery`，运行 harness 并逐行 `grep -qF --` 断言 13 条 Phase 3 静态行。
+- 证据：新增 `docs/evidence/2026-12-19-queue-overflow/{01-harness.log,02-server.log,README.md}`；明确未覆盖：**`queueSize=1` 下 Overflow bit 置位不可构造**（§7.38 禁止且 stock asyncua 1.1.8 不置位，仅验证 bit 必须为 0），`discardOldest=false` 替换队尾未实测，`FailBack` 是 Publish 超时策略而非队列溢出的因果，未构造被动丢帧。
+- 文档：`CONFORMANCE.md` 版本头 0.10.12、新增叙述段、§4.6 FailBack 行补 0.10.12 证据与边界（保持 Supported，§4.5 Republish 行保持 Partial 并写明 `Bad_MessageNotAvailable` 在 asyncua 1.1.8 不可构造）、§8 未结项说明更新；README / README_EN / DELIVERY / ROADMAP / ACCEPTANCE 与 `scripts/verify_acceptance.ps1` 常量（176 提交 / `v0.10.12` / native 260、其余 256）同步；`moon.mod` 0.10.12。
+
 ## [0.10.11] - 2026-12-18
 
 ### Republish 服务（TypeId 832/835，OPC 10000-4 §5.14.6）

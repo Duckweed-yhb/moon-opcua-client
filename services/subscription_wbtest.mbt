@@ -130,6 +130,41 @@ test "PublishResponse decodes a DataChange notification value" {
 }
 
 ///|
+test "PublishResponse preserves DataValue Overflow InfoBits bit 7" {
+  let overflow_value : @uabinary.DataValue = @uabinary.data_value(
+    Some(@uabinary.double_variant(40.4)),
+    Some(0x80L),
+  )
+  let response : PublishResponse = {
+    response_header: {
+      timestamp: 0L,
+      request_handle: 18L,
+      service_result: 0L,
+      string_table: [],
+    },
+    subscription_id: 42L,
+    available_sequence_numbers: [1L],
+    more_notifications: false,
+    publish_time: 0L,
+    notification: {
+      sequence_number: 5L,
+      items: [{ client_handle: 2L, value: overflow_value, }],
+      diagnostics: [],
+    },
+    notifications: [],
+    diagnostics: [],
+    results: [0L],
+  }
+  let wire = encode_publish_response(response)
+  let (decoded, end) = decode_publish_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded.notification.items.length(), 1)
+  let status = decoded.notification.items[0].value.status_code.unwrap_or(0L)
+  assert_eq(status, 0x80L)
+  assert_true((status & 0x80L) != 0L)
+}
+
+///|
 test "DeleteSubscriptions response roundtrips and keeps bad status codes" {
   let response : DeleteSubscriptionsResponse = {
     response_header: {

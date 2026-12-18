@@ -348,6 +348,222 @@ fn run() -> Result[Unit, String] {
     "[queue-overflow] requeue order and attribution preserved: entries=1 tag=publish-a PASS",
   )
 
+  // ---- Phase 3: real server queue overflow, FailBack and recovery ----
+  let item2 = match
+    create_monitored_temperature(
+      connection, channel, session, handle, subscription_id, 2L, 2L, true,
+    ) {
+    Err(e) => return Err("queue-overflow: item2 CreateMonitoredItems: " + e)
+    Ok(value) => value
+  }
+  ignore(item2)
+  println(
+    "[queue-overflow] item2 created: handle=2 queue_size=2 discard_oldest=true sampling_interval=50.0",
+  )
+  let item2_initial = match
+    publish_request_and_read(
+      connection, channel, session, handle, subscription_id, 5_000,
+    ) {
+    Err(e) => return Err("queue-overflow: item2 initial Publish: " + e)
+    Ok(value) => value
+  }
+  if item2_initial.notification.items.length() != 1 {
+    return Err("queue-overflow: item2 initial Publish item count mismatch")
+  }
+  let item2_initial_item = item2_initial.notification.items[0]
+  if item2_initial_item.client_handle != 2L {
+    return Err("queue-overflow: item2 initial Publish handle mismatch")
+  }
+  let item2_initial_value = match double_of_notification(item2_initial_item) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let item2_initial_status = item2_initial_item.value.status_code.unwrap_or(0L)
+  if item2_initial_value != 30.4 || (item2_initial_status & 0x80L) != 0L {
+    return Err("queue-overflow: item2 initial sample mismatch")
+  }
+  println(
+    "[queue-overflow] item2 initial: handle=2 value=30.4 overflow_bit=0 PASS",
+  )
+
+  let burst2 : Array[Double] = [40.1, 40.2, 40.3, 40.4]
+  for value in burst2 {
+    match write_temperature(connection, channel, session, handle, value) {
+      Err(e) =>
+        return Err(
+          "queue-overflow: burst write " + value.to_string() + ": " + e,
+        )
+      Ok(_) => ()
+    }
+    @transport.sleep_ms(10)
+  }
+
+  let failback_registry = match
+    @clientcore.PendingPublishRegistry::new(
+      @clientcore.PublishTimeoutPolicy::FailBack,
+      1,
+    ) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (failback_handle, failback_body) = match
+    send_publish_tracked(
+      connection, channel, session, handle, failback_registry, "failback-cycle",
+    ) {
+    Err(e) => return Err("queue-overflow: FailBack publish send: " + e)
+    Ok(value) => value
+  }
+  ignore(failback_body)
+  match expect_read_timeout(connection) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match failback_registry.on_timeout(failback_handle) {
+    Err(e) => return Err("queue-overflow: FailBack on_timeout: " + e)
+    Ok(@clientcore.TimeoutDisposition::FailedBack(h)) =>
+      if h != failback_handle {
+        return Err("queue-overflow: FailedBack handle mismatch")
+      }
+    Ok(_) => return Err("queue-overflow: expected FailedBack disposition")
+  }
+  if failback_registry.failed_back_count() != 1 ||
+    failback_registry.pending_count() != 0 ||
+    failback_registry.requeue_pending() != 0 ||
+    failback_registry.requeued_count() != 0 {
+    return Err("queue-overflow: FailBack registry state mismatch")
+  }
+  println(
+    "[queue-overflow] FailBack entered: disposition=FailedBack failed_back=1 pending=0 PASS",
+  )
+
+  // The server answers the timed-out Publish at its next publishing tick,
+  // consuming the queued notifications once. Queue size 1 keeps only the
+  // newest value with Overflow bit 0 (OPC 10000-4 §7.38); queue size 2 keeps
+  // two values and marks each new value after overflow with bit 7 (0x80).
+  let overflowed = match
+    read_late_publish(connection, channel, subscription_id) {
+    Err(e) => return Err("queue-overflow: overflow Publish late response: " + e)
+    Ok(value) => value
+  }
+  let item1_notifications : Array[(Double, Int64)] = []
+  let item2_notifications : Array[(Double, Int64)] = []
+  for notification in overflowed.notification.items {
+    let status = notification.value.status_code.unwrap_or(0L)
+    let value = match double_of_notification(notification) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    if notification.client_handle == 1L {
+      item1_notifications.push((value, status))
+    } else if notification.client_handle == 2L {
+      item2_notifications.push((value, status))
+    } else {
+      return Err(
+        "queue-overflow: unexpected client handle in overflow response",
+      )
+    }
+  }
+  if item1_notifications.length() != 1 {
+    return Err(
+      "queue-overflow: queueSize=1 overflow notification count mismatch",
+    )
+  }
+  if item2_notifications.length() != 2 {
+    return Err(
+      "queue-overflow: queueSize=2 overflow notification count mismatch",
+    )
+  }
+  let dropped1 = burst2.length() - item1_notifications.length()
+  let dropped2 = burst2.length() - item2_notifications.length()
+  if dropped1 <= 0 || dropped2 <= 0 {
+    return Err("queue-overflow: expected dropped notification count > 0")
+  }
+  if item1_notifications[0].0 != 40.4 ||
+    (item1_notifications[0].1 & 0x80L) != 0L {
+    return Err("queue-overflow: queueSize=1 newest-only/overflow-bit mismatch")
+  }
+  println(
+    "[queue-overflow] notification: handle=1 queue_size=1 value=40.4 overflow_bit=0 dropped=" +
+    dropped1.to_string(),
+  )
+  let mut saw_403 = false
+  let mut saw_404 = false
+  for pair in item2_notifications {
+    if pair.0 == 40.3 && (pair.1 & 0x80L) != 0L {
+      saw_403 = true
+    } else if pair.0 == 40.4 && (pair.1 & 0x80L) != 0L {
+      saw_404 = true
+    } else {
+      return Err("queue-overflow: queueSize=2 overflow-bit mismatch")
+    }
+  }
+  if !saw_403 || !saw_404 {
+    return Err("queue-overflow: queueSize=2 retained values mismatch")
+  }
+  println(
+    "[queue-overflow] notification: handle=2 queue_size=2 value=40.3 overflow_bit=1 dropped=" +
+    dropped2.to_string(),
+  )
+  println(
+    "[queue-overflow] notification: handle=2 queue_size=2 value=40.4 overflow_bit=1 dropped=" +
+    dropped2.to_string(),
+  )
+  println(
+    "[queue-overflow] queue overflow observed: handle=1 queue_size=1 overflow_bit=0 dropped=" +
+    dropped1.to_string() +
+    " PASS",
+  )
+  println(
+    "[queue-overflow] queue overflow observed: handle=2 queue_size=2 overflow_bit=1 dropped=" +
+    dropped2.to_string() +
+    " PASS",
+  )
+
+  // After the server consumed the queued notifications once, write a new
+  // value and verify both monitored items resume delivering it.
+  match write_temperature(connection, channel, session, handle, 41.5) {
+    Err(e) => return Err("queue-overflow: recovery write: " + e)
+    Ok(_) => ()
+  }
+  let recovery = match
+    publish_request_and_read(
+      connection, channel, session, handle, subscription_id, 5_000,
+    ) {
+    Err(e) => return Err("queue-overflow: recovery Publish: " + e)
+    Ok(value) => value
+  }
+  let mut recovery_has1 = false
+  let mut recovery_has2 = false
+  for notification in recovery.notification.items {
+    let status = notification.value.status_code.unwrap_or(0L)
+    let value = match double_of_notification(notification) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    if value != 41.5 || (status & 0x80L) != 0L {
+      return Err("queue-overflow: recovery notification value/bit mismatch")
+    }
+    if notification.client_handle == 1L {
+      recovery_has1 = true
+    } else if notification.client_handle == 2L {
+      recovery_has2 = true
+    } else {
+      return Err("queue-overflow: recovery unexpected client handle")
+    }
+    println(
+      "[queue-overflow] recovery notification: handle=" +
+      notification.client_handle.to_string() +
+      " value=41.5 overflow_bit=0 dropped=0",
+    )
+  }
+  if !recovery_has1 || !recovery_has2 {
+    return Err("queue-overflow: recovery did not cover both monitored items")
+  }
+  println(
+    "[queue-overflow] recovery after server consume: wrote=41.5 received=2 overflow_bit=0 PASS",
+  )
+  println("[queue-overflow] queue overflow FailBack recovery PASS")
+
   match
     delete_subscription_checked(
       connection, channel, session, handle, subscription_id,

@@ -1,0 +1,26 @@
+[queue-overflow] monitored item created: queue_size=1 discard_oldest=true sampling_interval=50.0
+[queue-overflow] notification sequence before=1 after=2 delta=1
+[queue-overflow] monitored item queueSize=1 overflow: newest-only value=30.4, status=0x0 overflow_bit=0, seq delta=+1 tracker=Accepted PASS
+[queue-overflow] client queue accepted batches: initial=1 overflow=1 pending=2 dropped_oldest=0 PASS
+[queue-overflow] server queue overflow did not skip notification sequences: no SkippedAhead/Stale, failed_back=0 PASS
+[queue-overflow] requeue timeout 1: disposition=Requeued requeue_pending=1 failed_back=0
+[queue-overflow] keepalive after timeout 1: sequence=3 no notification body
+[queue-overflow] requeue overflow: second timeout error=clientcore: requeue queue full failed_back=1 requeue_pending=1 PASS
+[queue-overflow] keepalive after timeout 2: sequence=3 no notification body
+[queue-overflow] requeue order and attribution preserved: entries=1 tag=publish-a PASS
+[queue-overflow] item2 created: handle=2 queue_size=2 discard_oldest=true sampling_interval=50.0
+[queue-overflow] item2 initial: handle=2 value=30.4 overflow_bit=0 PASS
+[queue-overflow] FailBack entered: disposition=FailedBack failed_back=1 pending=0 PASS
+[queue-overflow] notification: handle=1 queue_size=1 value=40.4 overflow_bit=0 dropped=3
+[queue-overflow] notification: handle=2 queue_size=2 value=40.3 overflow_bit=1 dropped=2
+[queue-overflow] notification: handle=2 queue_size=2 value=40.4 overflow_bit=1 dropped=2
+[queue-overflow] queue overflow observed: handle=1 queue_size=1 overflow_bit=0 dropped=3 PASS
+[queue-overflow] queue overflow observed: handle=2 queue_size=2 overflow_bit=1 dropped=2 PASS
+[queue-overflow] recovery notification: handle=1 value=41.5 overflow_bit=0 dropped=0
+[queue-overflow] recovery notification: handle=2 value=41.5 overflow_bit=0 dropped=0
+[queue-overflow] recovery after server consume: wrote=41.5 received=2 overflow_bit=0 PASS
+[queue-overflow] queue overflow FailBack recovery PASS
+[queue-overflow] channel still usable after requeue overflow: subscription deleted PASS
+[queue-overflow] queue overflow FailBack PASS
+queue overflow harness: PASS
+exit_code=0
