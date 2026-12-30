@@ -15,7 +15,13 @@ Timeline:
          unknown id answers Bad_SubscriptionIdInvalid 0x80280000), the
          Republish loop drains the held sequence and Publish resumes on the
          new Session.
-  3. Check the client-side markers and the server-side fixture log records
+  3. Phase 4 in the example covers the §5.14.7 boundary branches: same-Session
+    self transfer answers Bad_NothingToDo (0x800F0000); an existing
+    untransferable Subscription answers Bad_SubscriptionIdInvalid (0x80280000)
+    and the client falls back to CreateSubscription -> CreateMonitoredItems ->
+    Publish a new value; sendInitialValues=true repeats the last sent value or
+    keeps the queued next value (OPC 10000-4 §5.14.7 Table 94).
+ 4. Check the client-side markers and the server-side fixture log records
      each step (connection kept, session re-assigned, expiry, transfer).
 
 Stock asyncua 1.1.8 deletes the Session on connection_lost, rejects
@@ -58,6 +64,8 @@ def start_server(log) -> tuple[subprocess.Popen, int]:
         {
             "OPCUA_RECOVERY_FIXTURE": "1",
             "OPCUA_RECOVERY_SESSION_TIMEOUT_MS": "2000",
+            "OPCUA_RECOVERY_SEND_INITIAL_VALUES": "1",
+            "OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL": "777.0",
             "OPCUA_REPUBLISH_ERRORS": "1",
             "OPCUA_REPUBLISH_TRACE": "1",
             "OPCUA_EVENTS": "0",
@@ -196,11 +204,84 @@ def main() -> int:
             "Publish did not resume on the transferred Subscription",
         )
         require("SUBSCRIPTION_DELETED" in stdout, "transferred Subscription was not deleted")
+
+        self_transfer = fields("PHASE4_SELF_TRANSFER ")
+        self_sub = self_transfer["subscription"]
+        require(
+            self_transfer.get("status") == "800f0000",
+            "same-session TransferSubscriptions did not answer Bad_NothingToDo",
+        )
+        rejected = fields("PHASE4_TRANSFER_REJECTED ")
+        blocked_sub = rejected["subscription"]
+        require(
+            rejected.get("status") == "80280000",
+            "untransferable Subscription did not answer Bad_SubscriptionIdInvalid",
+        )
+        fallback = fields("PHASE4_FALLBACK_SUBSCRIPTION ")
+        fallback_sub = fallback["id"]
+        require(
+            fallback.get("status") == "00000000",
+            "fallback CreateSubscription was not Good",
+        )
+        fallback_item = fields("PHASE4_FALLBACK_MONITORED_ITEM ")
+        require(
+            fallback_item.get("subscription") == fallback_sub
+            and fallback_item.get("status") == "00000000",
+            "fallback CreateMonitoredItems was not Good",
+        )
+        fb_init = fields("PHASE4_FALLBACK_PUBLISH_INITIAL ")
+        require(
+            fb_init.get("sequence") == "1" and fb_init.get("value") == "82.5",
+            "fallback initial Publish did not carry 82.5 as sequence 1",
+        )
+        fb_pub = fields("PHASE4_FALLBACK_PUBLISH ")
+        require(
+            fb_pub.get("subscription") == fallback_sub
+            and fb_pub.get("sequence") == "2"
+            and fb_pub.get("value") == "83.5",
+            "fallback Publish did not deliver the new value 83.5",
+        )
+        init_ready = fields("PHASE4_SEND_INITIAL_VALUES_READY ")
+        init_sub = init_ready["subscription"]
+        init_last_seq = init_ready["sequence"]
+        require(
+            init_last_seq == "2" and init_ready.get("value") == "84.5",
+            "initial-values Subscription was not ready with 84.5 at sequence 2",
+        )
+        init_transfer = fields("PHASE4_SEND_INITIAL_VALUES_TRANSFER ")
+        require(
+            init_transfer.get("subscription") == init_sub
+            and init_transfer.get("status") == "00000000",
+            "sendInitialValues=true transfer was not Good",
+        )
+        init_repeat = fields("PHASE4_SEND_INITIAL_VALUES_REPEAT ")
+        require(
+            init_repeat.get("subscription") == init_sub
+            and init_repeat.get("value") == "84.5"
+            and init_repeat.get("sequence") == str(int(init_last_seq) + 1),
+            "sendInitialValues=true did not repeat the last sent value next",
+        )
+        init_queued_transfer = fields(
+            "PHASE4_SEND_INITIAL_VALUES_QUEUED_TRANSFER "
+        )
+        require(
+            init_queued_transfer.get("subscription") == init_sub
+            and init_queued_transfer.get("status") == "00000000",
+            "sendInitialValues queued transfer was not Good",
+        )
+        init_queued = fields("PHASE4_SEND_INITIAL_VALUES_QUEUED ")
+        require(
+            init_queued.get("subscription") == init_sub
+            and init_queued.get("value") == "85.5"
+            and init_queued.get("sequence") == str(int(init_repeat["sequence"]) + 1),
+            "sendInitialValues=true did not send the queued next value",
+        )
         require("recover 6.7: PASS" in stdout, "client did not finish the example")
 
         log.flush()
         with open(log_path, "r", encoding="utf-8", errors="replace") as fh:
             server_log = fh.read()
+        server_lines = server_log.splitlines()
         require(
             "recovery fixture: ActivateSession re-assigns existing session=" in server_log,
             "server log has no Session re-assignment record",
@@ -229,6 +310,113 @@ def main() -> int:
         require(
             "re-publishing ack" in server_log,
             "server log has no Republish retransmission record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: TransferSubscriptions subscription={self_sub} "
+                )
+                and "status=800f0000" in line
+                for line in server_lines
+            ),
+            "server log has no Bad_NothingToDo self-transfer record",
+        )
+        require(
+            any(
+                line.startswith(
+                    "recovery fixture: TransferSubscriptions refusal "
+                    f"subscription={blocked_sub} "
+                )
+                and "Bad_SubscriptionIdInvalid" in line
+                for line in server_lines
+            ),
+            "server log has no untransferable-subscription refusal record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: TransferSubscriptions subscription={blocked_sub} "
+                )
+                and "status=80280000" in line
+                for line in server_lines
+            ),
+            "server log has no Bad_SubscriptionIdInvalid TransferSubscriptions record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: CreateSubscription id={fallback_sub} "
+                )
+                for line in server_lines
+            ),
+            "server log has no fallback CreateSubscription record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: CreateMonitoredItems subscription={fallback_sub} "
+                )
+                for line in server_lines
+            ),
+            "server log has no fallback CreateMonitoredItems record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: PublishResult subscription={fallback_sub} "
+                )
+                and "items=[(1, 83.5)]" in line
+                for line in server_lines
+            ),
+            "server log has no fallback PublishResult with the new value 83.5",
+        )
+        init_logs = [
+            line
+            for line in server_lines
+            if line.startswith(
+                f"recovery fixture: sendInitialValues subscription={init_sub} "
+            )
+        ]
+        require(
+            len(init_logs) >= 2,
+            "server log has fewer than two sendInitialValues records",
+        )
+        require(
+            any(
+                "initial_values=[(1, 84.5)]" in line
+                and "queued_preserved=[]" in line
+                for line in init_logs
+            ),
+            "server log has no repeated last-value sendInitialValues record",
+        )
+        require(
+            any(
+                "initial_values=[]" in line
+                and "queued_preserved=[" in line
+                and "queued_preserved=[]" not in line
+                for line in init_logs
+            ),
+            "server log has no queued-value-preserved sendInitialValues record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: PublishResult subscription={init_sub} "
+                )
+                and "seq=3 items=[(1, 84.5)]" in line
+                for line in server_lines
+            ),
+            "server log has no repeated-initial-value PublishResult record",
+        )
+        require(
+            any(
+                line.startswith(
+                    f"recovery fixture: PublishResult subscription={init_sub} "
+                )
+                and "seq=4 items=[(1, 85.5)]" in line
+                for line in server_lines
+            ),
+            "server log has no queued-value PublishResult record",
         )
         print("recover 6.7 harness: PASS")
         return 0

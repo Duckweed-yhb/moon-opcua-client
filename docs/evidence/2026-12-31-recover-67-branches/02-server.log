@@ -1,0 +1,76 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+INFO:asyncua.server.subscription_service:create subscription
+recovery fixture: CreateSubscription id=78 interval=200.0
+INFO:asyncua.server.subscription_service:create monitored items
+recovery fixture: CreateMonitoredItems subscription=78 results=[112]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=78 seq=1 items=[(1, 78.5)]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=78 seq=2 items=[(1, 79.5)]
+recovery fixture: connection lost for session=11; session and its subscriptions kept for ¡ì6.7 re-establishment
+recovery fixture: ActivateSession re-assigns existing session=11 to a new SecureChannel
+INFO:asyncua.server.internal_subscription:re-publishing ack 2 in subscription Subscription(id:78)
+republish-errors fixture: subscription=78 sequence=3 service_result=Bad_MessageNotAvailable status=807b0000
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=78 seq=3 items=[(1, 80.5)]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=78 seq=4 items=[(1, 81.5)]
+recovery fixture: connection lost for session=11; session and its subscriptions kept for ¡ì6.7 re-establishment
+recovery fixture: session=11 expired (lost 2605 ms ago) -> ActivateSession answers Bad_SessionIdInvalid
+ERROR:asyncua.server.uaprocessor:sending service fault response: The session id is not valid. (BadSessionIdInvalid)
+recovery fixture: sendInitialValues subscription=78 initial_values=[(1, 81.5)] queued_preserved=[]
+recovery fixture: TransferSubscriptions subscription=78 to session=12 status=00000000 available=[1, 3, 4] sendInitialValues=True
+recovery fixture: TransferSubscriptions subscription=9078 to session=12 status=80280000 available=[] sendInitialValues=False
+INFO:asyncua.server.internal_subscription:re-publishing ack 4 in subscription Subscription(id:78)
+republish-errors fixture: subscription=78 sequence=5 service_result=Bad_MessageNotAvailable status=807b0000
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=78 seq=5 items=[(1, 82.5)]
+INFO:asyncua.server.subscription_service:delete subscriptions: [78]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 78
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 78
+INFO:asyncua.server.subscription_service:create subscription
+recovery fixture: CreateSubscription id=79 interval=200.0
+recovery fixture: TransferSubscriptions subscription=79 to session=12 status=800f0000 available=[] sendInitialValues=False
+INFO:asyncua.server.subscription_service:delete subscriptions: [79]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 79
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 79
+INFO:asyncua.server.subscription_service:create subscription
+recovery fixture: CreateSubscription id=80 interval=777.0
+recovery fixture: TransferSubscriptions refusal subscription=80 interval=777.0 exists but is configured untransferable -> Bad_SubscriptionIdInvalid
+recovery fixture: TransferSubscriptions subscription=80 to session=12 status=80280000 available=[] sendInitialValues=False
+INFO:asyncua.server.subscription_service:create subscription
+recovery fixture: CreateSubscription id=81 interval=200.0
+INFO:asyncua.server.subscription_service:create monitored items
+recovery fixture: CreateMonitoredItems subscription=81 results=[112]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=81 seq=1 items=[(1, 82.5)]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=81 seq=2 items=[(1, 83.5)]
+INFO:asyncua.server.subscription_service:delete subscriptions: [81]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 81
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 81
+INFO:asyncua.server.subscription_service:delete subscriptions: [80]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 80
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 80
+INFO:asyncua.server.subscription_service:delete subscriptions: []
+INFO:asyncua.server.subscription_service:create subscription
+recovery fixture: CreateSubscription id=82 interval=200.0
+INFO:asyncua.server.subscription_service:create monitored items
+recovery fixture: CreateMonitoredItems subscription=82 results=[112]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=82 seq=1 items=[(1, 83.5)]
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=82 seq=2 items=[(1, 84.5)]
+recovery fixture: sendInitialValues subscription=82 initial_values=[(1, 84.5)] queued_preserved=[]
+recovery fixture: TransferSubscriptions subscription=82 to session=14 status=00000000 available=[1, 2] sendInitialValues=True
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=82 seq=3 items=[(1, 84.5)]
+recovery fixture: sendInitialValues subscription=82 initial_values=[] queued_preserved=[112]
+recovery fixture: TransferSubscriptions subscription=82 to session=12 status=00000000 available=[1, 2, 3] sendInitialValues=True
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: PublishResult subscription=82 seq=4 items=[(1, 85.5)]
+INFO:asyncua.server.subscription_service:delete subscriptions: [82]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 82
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 82
+INFO:asyncua.server.subscription_service:delete subscriptions: []
+INFO:asyncua.server.subscription_service:delete subscriptions: []

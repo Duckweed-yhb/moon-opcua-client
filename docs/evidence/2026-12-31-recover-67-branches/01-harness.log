@@ -1,0 +1,30 @@
+Target: opc.tcp://127.0.0.1:4840 namespace=2
+PHASE1_SUBSCRIBED subscription=78 sequence=1 value=78.5
+PHASE1_LINK_LOST pending_sequence=2
+PHASE2_REACTIVATED_SESSION status=00000000
+REPUBLISH_LOOP sequence=2 value=79.5 status=00000000
+REPUBLISH_LOOP_STOP after_sequence=3 status=807b0000
+PHASE2_PUBLISH_RESUMED sequence=3 value=80.5
+PHASE2_LINK_LOST pending_sequence=4
+PHASE3_ACTIVATE_REJECTED status=80250000
+PHASE3_NEW_SESSION_CREATED
+TRANSFER_RESULT subscription=78 status=00000000 available=[1,3,4] holds_pending=true
+TRANSFER_UNKNOWN_SUBSCRIPTION status=80280000
+REPUBLISH_LOOP_PHASE3 sequence=4 value=81.5 status=00000000
+REPUBLISH_LOOP_PHASE3_STOP after_sequence=5 status=807b0000
+PHASE3_PUBLISH_RESUMED sequence=5 value=82.5
+SUBSCRIPTION_DELETED
+PHASE4_SELF_TRANSFER subscription=79 status=800f0000 PASS
+PHASE4_TRANSFER_REJECTED subscription=80 status=80280000 fallback=create_subscription PASS
+PHASE4_FALLBACK_SUBSCRIPTION id=81 status=00000000
+PHASE4_FALLBACK_MONITORED_ITEM subscription=81 status=00000000
+PHASE4_FALLBACK_PUBLISH_INITIAL sequence=1 value=82.5
+PHASE4_FALLBACK_PUBLISH subscription=81 sequence=2 value=83.5 PASS
+PHASE4_SEND_INITIAL_VALUES_READY subscription=82 sequence=2 value=84.5
+PHASE4_SEND_INITIAL_VALUES_TRANSFER subscription=82 status=00000000 send_initial_values=true PASS
+PHASE4_SEND_INITIAL_VALUES_REPEAT subscription=82 sequence=3 value=84.5 PASS
+PHASE4_SEND_INITIAL_VALUES_QUEUED_TRANSFER subscription=82 status=00000000 PASS
+PHASE4_SEND_INITIAL_VALUES_QUEUED subscription=82 sequence=4 value=85.5 PASS
+recover 6.7: PASS
+recover 6.7 harness: PASS
+exit_code=0

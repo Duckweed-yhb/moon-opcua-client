@@ -507,8 +507,14 @@ async def main() -> None:
     #     InternalSubscription to the calling Session, re-binds its Publish
     #     callbacks to the calling connection and reports the still
     #     unacknowledged sequence numbers as availableSequenceNumbers.
-    #   * sendInitialValues is logged but not applied (asyncua has no
-    #     "repeat current value" path); boundaries are recorded in evidence.
+    #   * With OPCUA_RECOVERY_SEND_INITIAL_VALUES=1 a successful transfer with
+    #     sendInitialValues=true applies OPC 10000-4 §5.14.7 Table 94 on the
+    #     real MonitoredItem state: for each Reporting data item with no value
+    #     queued, the current (last sent) value is enqueued for the next
+    #     Publish response; items with a queued value keep that queued value.
+    #   * With OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL set, a subscription
+    #     whose RevisedPublishingInterval matches it exists on the server but
+    #     TransferSubscriptions refuses the move with Bad_SubscriptionIdInvalid.
     if os.environ.get("OPCUA_RECOVERY_FIXTURE") == "1":
         import time as _time
 
@@ -585,11 +591,20 @@ async def main() -> None:
             if typeid == ua.NodeId(
                 ua.ObjectIds.TransferSubscriptionsRequest_Encoding_DefaultBinary
             ):
+                import copy as _copy
+
                 params = struct_from_binary(
                     ua.TransferSubscriptionsParameters, body.copy()
                 )
                 response = ua.TransferSubscriptionsResponse()
                 subscription_service = self.session.subscription_service
+                refuse_raw = os.environ.get(
+                    "OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL"
+                )
+                refuse_interval = float(refuse_raw) if refuse_raw else None
+                send_initial_enabled = (
+                    os.environ.get("OPCUA_RECOVERY_SEND_INITIAL_VALUES") == "1"
+                )
                 for subscription_id in params.SubscriptionIds:
                     result = ua.TransferResult()
                     sub = subscription_service.subscriptions.get(subscription_id)
@@ -601,6 +616,25 @@ async def main() -> None:
                         result.StatusCode_ = ua.StatusCode(
                             ua.StatusCodes.BadNothingToDo
                         )
+                    elif (
+                        refuse_interval is not None
+                        and abs(
+                            float(sub.data.RevisedPublishingInterval)
+                            - refuse_interval
+                        )
+                        < 1e-6
+                    ):
+                        result.StatusCode_ = ua.StatusCode(
+                            ua.StatusCodes.BadSubscriptionIdInvalid
+                        )
+                        print(
+                            "recovery fixture: TransferSubscriptions refusal "
+                            f"subscription={subscription_id} "
+                            f"interval={sub.data.RevisedPublishingInterval} "
+                            "exists but is configured untransferable -> "
+                            "Bad_SubscriptionIdInvalid",
+                            flush=True,
+                        )
                     else:
                         sub.session_id = self.session.session_id
                         sub.pub_result_callback = self.forward_publish_response
@@ -609,6 +643,41 @@ async def main() -> None:
                         result.AvailableSequenceNumbers = list(
                             sub._not_acknowledged_results.keys()
                         )
+                        if params.SendInitialValues and send_initial_enabled:
+                            initial_values = []
+                            queued_preserved = []
+                            for mid, mdata in (
+                                sub.monitored_item_srv._monitored_items.items()
+                            ):
+                                if mdata.mode != ua.MonitoringMode.Reporting:
+                                    continue
+                                if sub._triggered_datachanges.get(mid):
+                                    queued_preserved.append(mid)
+                                    continue
+                                current = (
+                                    mdata.mvalue.get_current_datavalue()
+                                )
+                                if current is None:
+                                    continue
+                                event = ua.MonitoredItemNotification()
+                                event.ClientHandle = mdata.client_handle
+                                event.Value = _copy.deepcopy(current)
+                                sub._triggered_datachanges[mid] = [event]
+                                value = (
+                                    current.Value.Value
+                                    if current.Value is not None
+                                    else None
+                                )
+                                initial_values.append(
+                                    (mdata.client_handle, value)
+                                )
+                            print(
+                                "recovery fixture: sendInitialValues "
+                                f"subscription={subscription_id} "
+                                f"initial_values={initial_values} "
+                                f"queued_preserved={queued_preserved}",
+                                flush=True,
+                            )
                     response.Parameters.Results.append(result)
                     print(
                         "recovery fixture: TransferSubscriptions "
@@ -633,6 +702,75 @@ async def main() -> None:
                     recovery_sessions[self.session.auth_token.Identifier] = self.session
             return processed
 
+        from asyncua.server.internal_subscription import InternalSubscription
+        from asyncua.server.subscription_service import SubscriptionService
+
+        original_recovery_create_subscription = (
+            SubscriptionService.create_subscription
+        )
+
+        async def create_subscription_with_log(
+            self, params, callback, session_id, request_callback=None
+        ):
+            result = await original_recovery_create_subscription(
+                self, params, callback, session_id, request_callback
+            )
+            print(
+                "recovery fixture: CreateSubscription "
+                f"id={result.SubscriptionId} "
+                f"interval={result.RevisedPublishingInterval}",
+                flush=True,
+            )
+            return result
+
+        SubscriptionService.create_subscription = create_subscription_with_log
+        original_recovery_create_monitored_items = (
+            SubscriptionService.create_monitored_items
+        )
+
+        async def create_monitored_items_with_log(self, params):
+            results = await original_recovery_create_monitored_items(
+                self, params
+            )
+            print(
+                "recovery fixture: CreateMonitoredItems "
+                f"subscription={params.SubscriptionId} "
+                f"results={[r.MonitoredItemId for r in results]}",
+                flush=True,
+            )
+            return results
+
+        SubscriptionService.create_monitored_items = (
+            create_monitored_items_with_log
+        )
+        original_recovery_pop_publish_result = (
+            InternalSubscription._pop_publish_result
+        )
+
+        def pop_publish_result_with_log(self):
+            result = original_recovery_pop_publish_result(self)
+            items = []
+            for notif in getattr(
+                result.NotificationMessage, "NotificationData", []
+            ):
+                for item in getattr(notif, "MonitoredItems", []):
+                    value = None
+                    if item.Value is not None and item.Value.Value is not None:
+                        value = item.Value.Value.Value
+                    items.append((item.ClientHandle, value))
+            if items:
+                print(
+                    "recovery fixture: PublishResult "
+                    f"subscription={self.data.SubscriptionId} "
+                    f"seq={result.NotificationMessage.SequenceNumber} "
+                    f"items={items}",
+                    flush=True,
+                )
+            return result
+
+        InternalSubscription._pop_publish_result = (
+            pop_publish_result_with_log
+        )
         UaProcessor.close = close_recovery
         UaProcessor._process_message = process_message_recovery
 

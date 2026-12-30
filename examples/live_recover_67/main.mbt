@@ -31,6 +31,19 @@
 ///   loop drains the held sequence, a Publish on the new Session keeps
 ///   delivering DataChanges from the same MonitoredItem, and the Subscription
 ///   is deleted before CloseSession.
+///
+/// Phase 4 (§5.14.7 / §6.7 boundary branches): TransferSubscriptions on a
+///   Subscription already owned by the calling Session returns Bad_NothingToDo
+///   (0x800F0000, §5.14.7 Table 96); an existing Subscription owned by another
+///   Session that the fixture marks untransferable returns Bad_SubscriptionIdInvalid
+///   (0x80280000), after which the Client follows §6.7 "If TransferSubscriptions
+///   fails, the Client needs to create a new Subscription" by CreateSubscription
+///   -> CreateMonitoredItems -> write -> Publish receiving the new value; and
+///   sendInitialValues=true (§5.14.7 Table 94) repeats the last sent value in
+///   the first Publish response after a transfer when no value is queued, or
+///   sends the queued next value when one is queued. The untransferable answer
+///   and the sendInitialValues replay are supplied by the controlled fixture,
+///   not stock asyncua.
 fn run() -> Result[Unit, String] {
   let args = @env.args()
   let host = if args.length() > 1 && !args[1].is_blank() {
@@ -387,6 +400,328 @@ fn run() -> Result[Unit, String] {
     Ok(_) => ()
   }
   println("SUBSCRIPTION_DELETED")
+
+  // ---------------- Phase 4: §5.14.7 / §6.7 boundary branches --------------
+  // 4a: TransferSubscriptions on a Subscription already owned by the calling
+  // Session returns Bad_NothingToDo (0x800F0000; Part 4 §5.14.7 Table 96:
+  // "returned if the Subscription is already owned by the Session used to
+  // call TransferSubscription").
+  let self_sub = match
+    create_subscription_interval(conn3, ch3, session, handle, 200.0) {
+    Err(e) => return Err("recover67: self-transfer subscription: " + e)
+    Ok(v) => v
+  }
+  let self_transfer = match
+    transfer_subscriptions(conn3, ch3, session, handle, [self_sub], false) {
+    Err(e) => return Err("recover67: self-transfer: " + e)
+    Ok(v) => v
+  }
+  if self_transfer.results.length() != 1 ||
+    self_transfer.results[0].status_code != 0x800F_0000L {
+    return Err(
+      "recover67: same-session TransferSubscriptions did not answer Bad_NothingToDo (0x800f0000)",
+    )
+  }
+  println(
+    "PHASE4_SELF_TRANSFER subscription=" +
+    self_sub.to_string() +
+    " status=800f0000 PASS",
+  )
+  match delete_subscriptions(conn3, ch3, session, handle, self_sub) {
+    Err(e) => return Err("recover67: delete self-transfer subscription: " + e)
+    Ok(_) => ()
+  }
+
+  // 4b: an existing Subscription owned by another Session is refused with
+  // Bad_SubscriptionIdInvalid (0x80280000). Per §6.7 "If TransferSubscriptions
+  // fails, the Client needs to create a new Subscription": CreateSubscription
+  // -> CreateMonitoredItems -> write -> Publish delivers the new value.
+  let conn4 = match connect(host, port) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let ch4 = @clientcore.ClientHandshake::new(endpoint)
+  match open_channel_layer(conn4, ch4) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let other_session = @clientcore.ClientSession::new()
+  match
+    create_and_activate(
+      conn4, ch4, other_session, endpoint, handle, "moonbit-recover-67-other",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let blocked_sub = match
+    create_subscription_interval(conn4, ch4, other_session, handle, 777.0) {
+    Err(e) => return Err("recover67: untransferable subscription: " + e)
+    Ok(v) => v
+  }
+  let refused = match
+    transfer_subscriptions(conn3, ch3, session, handle, [blocked_sub], false) {
+    Err(e) => return Err("recover67: refused transfer: " + e)
+    Ok(v) => v
+  }
+  if refused.results.length() != 1 ||
+    refused.results[0].status_code != 0x8028_0000L {
+    return Err(
+      "recover67: existing untransferable subscription did not answer Bad_SubscriptionIdInvalid",
+    )
+  }
+  println(
+    "PHASE4_TRANSFER_REJECTED subscription=" +
+    blocked_sub.to_string() +
+    " status=80280000 fallback=create_subscription PASS",
+  )
+  let fallback_sub = match
+    create_subscription_interval(conn3, ch3, session, handle, 200.0) {
+    Err(e) => return Err("recover67: fallback CreateSubscription: " + e)
+    Ok(v) => v
+  }
+  println(
+    "PHASE4_FALLBACK_SUBSCRIPTION id=" +
+    fallback_sub.to_string() +
+    " status=00000000",
+  )
+  match create_monitored_item(conn3, ch3, session, handle, fallback_sub, node) {
+    Err(e) => return Err("recover67: fallback CreateMonitoredItems: " + e)
+    Ok(_) => ()
+  }
+  println(
+    "PHASE4_FALLBACK_MONITORED_ITEM subscription=" +
+    fallback_sub.to_string() +
+    " status=00000000",
+  )
+  let fb_initial = match publish(conn3, ch3, session, handle) {
+    Err(e) => return Err("recover67: fallback initial Publish: " + e)
+    Ok(v) => v
+  }
+  if fb_initial.notification.items.length() != 1 {
+    return Err("recover67: fallback initial Publish item count mismatch")
+  }
+  let fb_initial_value = match double_of(fb_initial.notification.items[0]) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if fb_initial_value != 82.5 {
+    return Err(
+      "recover67: fallback initial value " +
+      fb_initial_value.to_string() +
+      ", expected 82.5",
+    )
+  }
+  println(
+    "PHASE4_FALLBACK_PUBLISH_INITIAL sequence=" +
+    fb_initial.notification.sequence_number.to_string() +
+    " value=82.5",
+  )
+  match write_temperature(conn3, ch3, session, handle, node, 83.5) {
+    Err(e) => return Err("recover67: fallback write new value: " + e)
+    Ok(_) => ()
+  }
+  let fb_new = match publish(conn3, ch3, session, handle) {
+    Err(e) => return Err("recover67: fallback new-value Publish: " + e)
+    Ok(v) => v
+  }
+  if fb_new.notification.items.length() != 1 {
+    return Err("recover67: fallback new-value Publish item count mismatch")
+  }
+  let fb_new_value = match double_of(fb_new.notification.items[0]) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if fb_new_value != 83.5 {
+    return Err(
+      "recover67: fallback new value " +
+      fb_new_value.to_string() +
+      ", expected 83.5",
+    )
+  }
+  println(
+    "PHASE4_FALLBACK_PUBLISH subscription=" +
+    fallback_sub.to_string() +
+    " sequence=" +
+    fb_new.notification.sequence_number.to_string() +
+    " value=83.5 PASS",
+  )
+  match delete_subscriptions(conn3, ch3, session, handle, fallback_sub) {
+    Err(e) => return Err("recover67: delete fallback subscription: " + e)
+    Ok(_) => ()
+  }
+  match delete_subscriptions(conn4, ch4, other_session, handle, blocked_sub) {
+    Err(e) => return Err("recover67: delete untransferable subscription: " + e)
+    Ok(_) => ()
+  }
+  match close_session(conn4, ch4, other_session, handle) {
+    Err(e) => return Err("recover67: close other session: " + e)
+    Ok(_) => ()
+  }
+  conn4.close()
+
+  // 4c: sendInitialValues=true (OPC 10000-4 §5.14.7 Table 94): the first
+  // Publish response after TransferSubscriptions repeats the last sent value if
+  // no value is queued, and sends the queued next value when one is queued.
+  let init_sub = match
+    create_subscription_interval(conn3, ch3, session, handle, 200.0) {
+    Err(e) => return Err("recover67: initial-values subscription: " + e)
+    Ok(v) => v
+  }
+  match create_monitored_item(conn3, ch3, session, handle, init_sub, node) {
+    Err(e) => return Err("recover67: initial-values monitored item: " + e)
+    Ok(_) => ()
+  }
+  let init_initial = match publish(conn3, ch3, session, handle) {
+    Err(e) => return Err("recover67: initial-values initial Publish: " + e)
+    Ok(v) => v
+  }
+  if init_initial.notification.items.length() != 1 {
+    return Err("recover67: initial-values initial Publish item count mismatch")
+  }
+  let init_initial_value = match double_of(init_initial.notification.items[0]) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if init_initial_value != 83.5 {
+    return Err("recover67: initial-values initial value is not 83.5")
+  }
+  match write_temperature(conn3, ch3, session, handle, node, 84.5) {
+    Err(e) => return Err("recover67: initial-values write 84.5: " + e)
+    Ok(_) => ()
+  }
+  let init_last = match publish(conn3, ch3, session, handle) {
+    Err(e) => return Err("recover67: initial-values Publish 84.5: " + e)
+    Ok(v) => v
+  }
+  if init_last.notification.items.length() != 1 {
+    return Err("recover67: initial-values Publish 84.5 item count mismatch")
+  }
+  let init_last_value = match double_of(init_last.notification.items[0]) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if init_last_value != 84.5 {
+    return Err("recover67: initial-values Publish value is not 84.5")
+  }
+  let init_last_seq = init_last.notification.sequence_number
+  println(
+    "PHASE4_SEND_INITIAL_VALUES_READY subscription=" +
+    init_sub.to_string() +
+    " sequence=" +
+    init_last_seq.to_string() +
+    " value=84.5",
+  )
+  let conn5 = match connect(host, port) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let ch5 = @clientcore.ClientHandshake::new(endpoint)
+  match open_channel_layer(conn5, ch5) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let target_session = @clientcore.ClientSession::new()
+  match
+    create_and_activate(
+      conn5, ch5, target_session, endpoint, handle, "moonbit-recover-67-target",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let init_transfer = match
+    transfer_subscriptions(conn5, ch5, target_session, handle, [init_sub], true) {
+    Err(e) => return Err("recover67: sendInitialValues transfer: " + e)
+    Ok(v) => v
+  }
+  if init_transfer.results.length() != 1 ||
+    init_transfer.results[0].status_code != 0L {
+    return Err("recover67: sendInitialValues transfer was not Good")
+  }
+  println(
+    "PHASE4_SEND_INITIAL_VALUES_TRANSFER subscription=" +
+    init_sub.to_string() +
+    " status=00000000 send_initial_values=true PASS",
+  )
+  let init_repeat = match publish(conn5, ch5, target_session, handle) {
+    Err(e) => return Err("recover67: sendInitialValues repeat Publish: " + e)
+    Ok(v) => v
+  }
+  if init_repeat.notification.items.length() != 1 {
+    return Err(
+      "recover67: sendInitialValues repeat Publish item count mismatch",
+    )
+  }
+  let init_repeat_value = match double_of(init_repeat.notification.items[0]) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let init_repeat_seq = init_repeat.notification.sequence_number
+  if init_repeat_value != 84.5 || init_repeat_seq != init_last_seq + 1L {
+    return Err(
+      "recover67: sendInitialValues did not repeat the last sent value in the next Publish",
+    )
+  }
+  println(
+    "PHASE4_SEND_INITIAL_VALUES_REPEAT subscription=" +
+    init_sub.to_string() +
+    " sequence=" +
+    init_repeat_seq.to_string() +
+    " value=84.5 PASS",
+  )
+  match write_temperature(conn5, ch5, target_session, handle, node, 85.5) {
+    Err(e) => return Err("recover67: sendInitialValues queued write: " + e)
+    Ok(_) => ()
+  }
+  let init_queued_transfer = match
+    transfer_subscriptions(conn3, ch3, session, handle, [init_sub], true) {
+    Err(e) => return Err("recover67: queued transfer back: " + e)
+    Ok(v) => v
+  }
+  if init_queued_transfer.results.length() != 1 ||
+    init_queued_transfer.results[0].status_code != 0L {
+    return Err("recover67: queued transfer back was not Good")
+  }
+  println(
+    "PHASE4_SEND_INITIAL_VALUES_QUEUED_TRANSFER subscription=" +
+    init_sub.to_string() +
+    " status=00000000 PASS",
+  )
+  let init_queued = match publish(conn3, ch3, session, handle) {
+    Err(e) => return Err("recover67: sendInitialValues queued Publish: " + e)
+    Ok(v) => v
+  }
+  if init_queued.notification.items.length() != 1 {
+    return Err(
+      "recover67: sendInitialValues queued Publish item count mismatch",
+    )
+  }
+  let init_queued_value = match double_of(init_queued.notification.items[0]) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let init_queued_seq = init_queued.notification.sequence_number
+  if init_queued_value != 85.5 || init_queued_seq != init_repeat_seq + 1L {
+    return Err(
+      "recover67: sendInitialValues did not send the queued next value",
+    )
+  }
+  println(
+    "PHASE4_SEND_INITIAL_VALUES_QUEUED subscription=" +
+    init_sub.to_string() +
+    " sequence=" +
+    init_queued_seq.to_string() +
+    " value=85.5 PASS",
+  )
+  match delete_subscriptions(conn3, ch3, session, handle, init_sub) {
+    Err(e) => return Err("recover67: delete initial-values subscription: " + e)
+    Ok(_) => ()
+  }
+  match close_session(conn5, ch5, target_session, handle) {
+    Err(e) => return Err("recover67: close target session: " + e)
+    Ok(_) => ()
+  }
+  conn5.close()
+
   match close_session(conn3, ch3, session, handle) {
     Err(e) => return Err(e)
     Ok(_) => ()
@@ -621,6 +956,58 @@ fn create_subscription(
   handle[0] = handle[0] + 1L
   let request = match
     @services.CreateSubscriptionRequest::new(header, 200.0, 100, 10, 0, true, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let body = match
+    exchange(
+      connection,
+      channel,
+      @services.encode_create_subscription_request(request),
+    ) {
+    Err(e) => return Err("recover67: CreateSubscription transport: " + e)
+    Ok(v) => v
+  }
+  let (response, end) = match
+    @services.decode_create_subscription_response(body, 0) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if end != body.length() {
+    return Err("recover67: trailing CreateSubscriptionResponse bytes")
+  }
+  if response.response_header.service_result != 0L {
+    return Err("recover67: CreateSubscription rejected")
+  }
+  Ok(response.subscription_id)
+}
+
+///|
+/// CreateSubscription with an explicit publishing interval (used by Phase 4 to
+/// give the controlled fixture a distinguishable untransferable Subscription).
+fn create_subscription_interval(
+  connection : @transport.TcpConnection,
+  channel : @clientcore.ClientHandshake,
+  session : @clientcore.ClientSession,
+  handle : Array[Int64],
+  interval_ms : Double,
+) -> Result[Int64, String] {
+  let header = match
+    session.active_request_header(
+      handle[0],
+      10_000L,
+      timestamp=@services.ua_datetime_from_unix_millis(
+        @transport.wall_clock_ms(),
+      ),
+    ) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  handle[0] = handle[0] + 1L
+  let request = match
+    @services.CreateSubscriptionRequest::new(
+      header, interval_ms, 100, 10, 0, true, 0,
+    ) {
     Err(e) => return Err(e)
     Ok(v) => v
   }

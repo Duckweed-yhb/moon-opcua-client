@@ -421,7 +421,10 @@ jobs:
       # Republish 循环取回待重传序号到 Bad_MessageNotAvailable（0x807b0000）→
       # Publish 续传；再断链过期→ActivateSession 被拒→新建 Session→
       # TransferSubscriptions 迁移（未知 id 回 Bad_SubscriptionIdInvalid 0x80280000）
-      # →Republish 循环取回→Publish 续传→删订阅→关会话。复用 127.0.0.1:4840。
+      # →Republish 循环取回→Publish 续传→删订阅；Phase 4 补边界分支：同会话自迁
+      # 回 Bad_NothingToDo（0x800f0000）、存在但不可迁的订阅回 Bad_SubscriptionIdInvalid
+      # （0x80280000）后 CreateSubscription→CreateMonitoredItems→Publish 收到新值、
+      # sendInitialValues=true 的下一次 Publish 重复末值/发队列下一值。复用 127.0.0.1:4840。
       - name: Re-establishing connections §6.7 (ActivateSession re-assign, TransferSubscriptions, Republish loop)
         shell: bash
         run: |
@@ -442,6 +445,17 @@ jobs:
             "REPUBLISH_LOOP_PHASE3_STOP after_sequence=5 status=807b0000" \
             "PHASE3_PUBLISH_RESUMED sequence=5 value=82.5" \
             "SUBSCRIPTION_DELETED" \
+            "PHASE4_SELF_TRANSFER subscription=" \
+            "PHASE4_TRANSFER_REJECTED subscription=" \
+            "PHASE4_FALLBACK_SUBSCRIPTION id=" \
+            "PHASE4_FALLBACK_MONITORED_ITEM subscription=" \
+            "PHASE4_FALLBACK_PUBLISH_INITIAL sequence=" \
+            "PHASE4_FALLBACK_PUBLISH subscription=" \
+            "PHASE4_SEND_INITIAL_VALUES_READY subscription=" \
+            "PHASE4_SEND_INITIAL_VALUES_TRANSFER subscription=" \
+            "PHASE4_SEND_INITIAL_VALUES_REPEAT subscription=" \
+            "PHASE4_SEND_INITIAL_VALUES_QUEUED_TRANSFER subscription=" \
+            "PHASE4_SEND_INITIAL_VALUES_QUEUED subscription=" \
             "recover 6.7: PASS" \
             "recover 6.7 harness: PASS"; do
             if ! grep -qF -- "$assertion" /tmp/live-recover67.log; then

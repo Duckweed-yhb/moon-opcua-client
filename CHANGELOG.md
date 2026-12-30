@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.1] - 2026-12-31
+
+### §6.7 / §5.14.7 回退分支真实链路（TransferSubscriptions 边界）
+
+- `scripts/run_test_server.py`（`OPCUA_RECOVERY_FIXTURE=1` 受控夹具，真实 asyncua 1.1.8 栈与真实 `InternalSubscription`/`MonitoredItemData` 状态，不是 UA-TCP 桩）：新增 `OPCUA_RECOVERY_SEND_INITIAL_VALUES=1` 与 `OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL=777.0` 两个受控开关。前者按 OPC 10000-4 §5.14.7 Table 94 在成功迁移且 `sendInitialValues=true` 时对 Reporting 数据监控项实现「无排队值则把最后已发值放入待发队列（下一次 Publish 重复该值）；有排队值则保留队列（下一次 Publish 发队列下一值）」，并输出 `recovery fixture: sendInitialValues subscription=... initial_values=... queued_preserved=...`；后者把一个真实存在但属另一会话的订阅（`RevisedPublishingInterval=777.0`）在跨会话迁移时拒绝为逐结果 `Bad_SubscriptionIdInvalid`（0x80280000）并输出 `recovery fixture: TransferSubscriptions refusal ...`；同时在恢复夹具下为 `CreateSubscription`、`CreateMonitoredItems`、`PublishResult` 增加观测日志，服务端日志可核对回退创建与新值。既有 Phase 1–3 行为与断言不变。
+- `examples/live_recover_67`：新增 Phase 4（既有 Phase 1–3 断言未改动）：同会话自迁 `TransferSubscriptions` 断言 `Bad_NothingToDo`（0x800F0000，§5.14.7.4 Table 96「returned if the Subscription is already owned by the Session used to call TransferSubscription」）；存在但不可迁移的跨会话订阅返回 `Bad_SubscriptionIdInvalid`（0x80280000）后按 §6.7「If TransferSubscriptions fails, the Client needs to create a new Subscription」执行 CreateSubscription → CreateMonitoredItems → 写入 83.5 → Publish 收到新值（初值 82.5 为 seq 1，新值 83.5 为 seq 2）；`sendInitialValues=true` 无排队值时重复最后已发值 84.5（seq 3），有排队值时发送排队中的下一值 85.5（seq 4）；打印 `PHASE4_*` 断言标记。
+- `scripts/run_recover_67_harness.py`：服务端环境新增两个夹具开关；解析并断言 Phase 4 全部客户端标记，并核对服务端日志中的 `status=800f0000` 自迁、`TransferSubscriptions refusal` 与 `status=80280000`、回退 `CreateSubscription`/`CreateMonitoredItems`/`PublishResult items=[(1, 83.5)]`、两条 `sendInitialValues` 记录（`initial_values=[(1, 84.5)] queued_preserved=[]` 与 `initial_values=[] queued_preserved=[...]`）以及 `PublishResult` seq=3 84.5 / seq=4 85.5；失败非零退出。
+- CI：`Re-establishing connections §6.7 (ActivateSession re-assign, TransferSubscriptions, Republish loop)` step 断言由 16 条增至 27 条（追加 11 条 `PHASE4_*` 标记前缀）。
+- 证据：新增 `docs/evidence/2026-12-31-recover-67-branches/{01-harness.log,02-server.log,README.md}`，记录 Phase 1–4 完整输出与服务端夹具日志；说明夹具边界（stock asyncua 无 TransferSubscriptions，状态码/重发由受控夹具补齐；不可迁移订阅以 PublishingInterval=777.0 约定标记；`sendInitialValues=false` 未单独构造；仅 asyncua 1.1.8 一栈）。
+- 库源码、公开 API、白盒测试与四后端测试数未变（native 267、js/wasm/wasm-gc 各 263）；文档同步：CONFORMANCE 版本头 0.11.1、新增叙述段、§4.5 TransferSubscriptions 行与 §4.6 断线恢复行边界/证据更新、§8 与附录、CI 说明；README / README_EN / DELIVERY / CONTRIBUTION / ROADMAP / docs/ACCEPTANCE 与 `scripts/verify_acceptance.ps1` 常量（179 提交 / `v0.11.1` / 0.11.1；测试数不变）；`moon.mod` 0.11.1。
+
 ## [0.11.0] - 2026-12-30
 
 ### 重连恢复（OPC 10000-4 §6.7）：TransferSubscriptions（TypeId 841/844）与 ActivateSession 会话重绑
