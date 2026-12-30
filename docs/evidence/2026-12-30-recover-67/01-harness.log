@@ -1,0 +1,18 @@
+Target: opc.tcp://127.0.0.1:4840 namespace=2
+PHASE1_SUBSCRIBED subscription=78 sequence=1 value=78.5
+PHASE1_LINK_LOST pending_sequence=2
+PHASE2_REACTIVATED_SESSION status=00000000
+REPUBLISH_LOOP sequence=2 value=79.5 status=00000000
+REPUBLISH_LOOP_STOP after_sequence=3 status=807b0000
+PHASE2_PUBLISH_RESUMED sequence=3 value=80.5
+PHASE2_LINK_LOST pending_sequence=4
+PHASE3_ACTIVATE_REJECTED status=80250000
+PHASE3_NEW_SESSION_CREATED
+TRANSFER_RESULT subscription=78 status=00000000 available=[1,3,4] holds_pending=true
+TRANSFER_UNKNOWN_SUBSCRIPTION status=80280000
+REPUBLISH_LOOP_PHASE3 sequence=4 value=81.5 status=00000000
+REPUBLISH_LOOP_PHASE3_STOP after_sequence=5 status=807b0000
+PHASE3_PUBLISH_RESUMED sequence=5 value=82.5
+SUBSCRIPTION_DELETED
+recover 6.7: PASS
+recover 6.7 harness: PASS

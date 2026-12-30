@@ -1,0 +1,23 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+INFO:asyncua.server.subscription_service:create subscription
+INFO:asyncua.server.subscription_service:create monitored items
+INFO:asyncua.server.subscription_service:publish request with acks []
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: connection lost for session=11; session and its subscriptions kept for §6.7 re-establishment
+recovery fixture: ActivateSession re-assigns existing session=11 to a new SecureChannel
+INFO:asyncua.server.internal_subscription:re-publishing ack 2 in subscription Subscription(id:78)
+republish-errors fixture: subscription=78 sequence=3 service_result=Bad_MessageNotAvailable status=807b0000
+INFO:asyncua.server.subscription_service:publish request with acks []
+INFO:asyncua.server.subscription_service:publish request with acks []
+recovery fixture: connection lost for session=11; session and its subscriptions kept for §6.7 re-establishment
+recovery fixture: session=11 expired (lost 2605 ms ago) -> ActivateSession answers Bad_SessionIdInvalid
+ERROR:asyncua.server.uaprocessor:sending service fault response: The session id is not valid. (BadSessionIdInvalid)
+recovery fixture: TransferSubscriptions subscription=78 to session=12 status=00000000 available=[1, 3, 4] sendInitialValues=True
+recovery fixture: TransferSubscriptions subscription=9078 to session=12 status=80280000 available=[] sendInitialValues=False
+INFO:asyncua.server.internal_subscription:re-publishing ack 4 in subscription Subscription(id:78)
+republish-errors fixture: subscription=78 sequence=5 service_result=Bad_MessageNotAvailable status=807b0000
+INFO:asyncua.server.subscription_service:publish request with acks []
+INFO:asyncua.server.subscription_service:delete subscriptions: [78]
+INFO:asyncua.server.internal_subscription:stopping internal subscription 78
+INFO:asyncua.server.internal_subscription:exiting _subscription_loop for 78
+INFO:asyncua.server.subscription_service:delete subscriptions: []

@@ -1,0 +1,15 @@
+///|OPC 10000-4 §6.7 re-establishing connections: re-assign the Session to a new
+/// SecureChannel, TransferSubscriptions when the Session is gone, and the
+/// Republish loop that drains the retransmission queue before Publish resumes.
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "Duckweed/moon-opcua-client/clientcore",
+  "Duckweed/moon-opcua-client/services",
+  "Duckweed/moon-opcua-client/transport",
+  "Duckweed/moon-opcua-client/uabinary",
+}

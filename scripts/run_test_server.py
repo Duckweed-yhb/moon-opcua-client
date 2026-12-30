@@ -489,6 +489,153 @@ async def main() -> None:
 
         UaProcessor._process_message = process_message_republish_errors
 
+    # Re-establishing-connections fixture (OPC 10000-4 §6.7): with
+    # OPCUA_RECOVERY_FIXTURE=1 the controlled server adds the two standard
+    # behaviours stock asyncua 1.1.8 lacks for re-establishing a connection,
+    # on top of its real Session / InternalSubscription /
+    # _not_acknowledged_results state (it is not a UA-TCP stub):
+    #   * A lost TCP connection does not delete the Session or its
+    #     Subscriptions (stock asyncua closes the Session on connection_lost).
+    #   * ActivateSession from a new connection carrying the token of an
+    #     existing Session re-assigns that Session and its Subscriptions to the
+    #     new connection. A Session whose connection was lost longer ago than
+    #     OPCUA_RECOVERY_SESSION_TIMEOUT_MS (default 2000 ms) is treated as
+    #     expired and answers the standard ServiceFault
+    #     Bad_SessionIdInvalid (0x80250000), which is what forces a client
+    #     onto the "new Session + TransferSubscriptions" branch of §6.7.
+    #   * TransferSubscriptions (TypeId 841 -> 844) moves a real
+    #     InternalSubscription to the calling Session, re-binds its Publish
+    #     callbacks to the calling connection and reports the still
+    #     unacknowledged sequence numbers as availableSequenceNumbers.
+    #   * sendInitialValues is logged but not applied (asyncua has no
+    #     "repeat current value" path); boundaries are recorded in evidence.
+    if os.environ.get("OPCUA_RECOVERY_FIXTURE") == "1":
+        import time as _time
+
+        from asyncua.server.internal_session import SessionState
+
+        recovery_sessions = {}
+        recovery_lost_at = {}
+        recovery_previous_process = UaProcessor._process_message
+        recovery_previous_close = UaProcessor.close
+
+        async def close_recovery(self):
+            session = self.session
+            if session is not None and session.state != SessionState.Closed:
+                recovery_lost_at[session.auth_token.Identifier] = _time.monotonic()
+                self._closing = True
+                print(
+                    "recovery fixture: connection lost for "
+                    f"session={session.session_id.Identifier}; session and its "
+                    "subscriptions kept for §6.7 re-establishment",
+                    flush=True,
+                )
+                return
+            return await recovery_previous_close(self)
+
+        def rebind_subscriptions(processor, session):
+            for sub in session.subscription_service.subscriptions.values():
+                if sub.session_id == session.session_id:
+                    sub.pub_result_callback = processor.forward_publish_response
+                    sub.pub_request_callback = processor.get_publish_request
+
+        async def process_message_recovery(self, typeid, requesthdr, seqhdr, body):
+            if typeid == ua.NodeId(
+                ua.ObjectIds.ActivateSessionRequest_Encoding_DefaultBinary
+            ):
+                # ActivateSession body is the bare ActivateSessionParameters (the
+                # RequestHeader, carrying the authentication token, is decoded
+                # separately as requesthdr by UaProcessor.process_message).
+                token = requesthdr.AuthenticationToken.Identifier
+                session = recovery_sessions.get(token)
+                if session is not None and self.session is None:
+                    lost_at = recovery_lost_at.get(token)
+                    timeout_ms = float(
+                        os.environ.get("OPCUA_RECOVERY_SESSION_TIMEOUT_MS", "2000")
+                    )
+                    expired = (
+                        lost_at is not None
+                        and (_time.monotonic() - lost_at) * 1000.0 > timeout_ms
+                    )
+                    if expired or session.state == SessionState.Closed:
+                        recovery_sessions.pop(token, None)
+                        session.state = SessionState.Closed
+                        print(
+                            "recovery fixture: session="
+                            f"{session.session_id.Identifier} expired "
+                            f"(lost {(_time.monotonic() - lost_at) * 1000.0:.0f} ms ago) "
+                            "-> ActivateSession answers Bad_SessionIdInvalid",
+                            flush=True,
+                        )
+                    else:
+                        self.session = session
+                        if session.state == SessionState.Activated:
+                            session.state = SessionState.Created
+                        rebind_subscriptions(self, session)
+                        print(
+                            "recovery fixture: ActivateSession re-assigns "
+                            f"existing session={session.session_id.Identifier} to a "
+                            "new SecureChannel",
+                            flush=True,
+                        )
+                return await recovery_previous_process(
+                    self, typeid, requesthdr, seqhdr, body
+                )
+
+            if typeid == ua.NodeId(
+                ua.ObjectIds.TransferSubscriptionsRequest_Encoding_DefaultBinary
+            ):
+                params = struct_from_binary(
+                    ua.TransferSubscriptionsParameters, body.copy()
+                )
+                response = ua.TransferSubscriptionsResponse()
+                subscription_service = self.session.subscription_service
+                for subscription_id in params.SubscriptionIds:
+                    result = ua.TransferResult()
+                    sub = subscription_service.subscriptions.get(subscription_id)
+                    if sub is None:
+                        result.StatusCode_ = ua.StatusCode(
+                            ua.StatusCodes.BadSubscriptionIdInvalid
+                        )
+                    elif sub.session_id == self.session.session_id:
+                        result.StatusCode_ = ua.StatusCode(
+                            ua.StatusCodes.BadNothingToDo
+                        )
+                    else:
+                        sub.session_id = self.session.session_id
+                        sub.pub_result_callback = self.forward_publish_response
+                        sub.pub_request_callback = self.get_publish_request
+                        result.StatusCode_ = ua.StatusCode(0)
+                        result.AvailableSequenceNumbers = list(
+                            sub._not_acknowledged_results.keys()
+                        )
+                    response.Parameters.Results.append(result)
+                    print(
+                        "recovery fixture: TransferSubscriptions "
+                        f"subscription={subscription_id} "
+                        f"to session={self.session.session_id.Identifier} "
+                        f"status={int(result.StatusCode_.value):08x} "
+                        f"available={list(result.AvailableSequenceNumbers)} "
+                        f"sendInitialValues={params.SendInitialValues}",
+                        flush=True,
+                    )
+                response.ResponseHeader.ServiceResult = ua.StatusCode(0)
+                self.send_response(requesthdr.RequestHandle, seqhdr, response)
+                return True
+
+            processed = await recovery_previous_process(
+                self, typeid, requesthdr, seqhdr, body
+            )
+            if typeid == ua.NodeId(
+                ua.ObjectIds.CreateSessionRequest_Encoding_DefaultBinary
+            ):
+                if self.session is not None:
+                    recovery_sessions[self.session.auth_token.Identifier] = self.session
+            return processed
+
+        UaProcessor.close = close_recovery
+        UaProcessor._process_message = process_message_recovery
+
     # Pure-silent Publish fixture: with OPCUA_SILENT_PUBLISH=1 every
     # PublishRequest is consumed without a PublishResponse while the TCP
     # connection stays open. examples/live_silent_publish uses it to exercise

@@ -1123,3 +1123,61 @@ test "Republish decoder keeps Bad_MessageNotAvailable and Bad_SubscriptionIdInva
   }
   assert_true(0x807B_0000L != 0x8028_0000L)
 }
+
+///|
+test "TransferSubscriptionsRequest encodes TypeId 841 and validates ids" {
+  let header = RequestHeader::anonymous(0L, 22L, 10_000L).unwrap()
+  let request = TransferSubscriptionsRequest::new(header, [78L, 79L], true).unwrap()
+  let encoded = encode_transfer_subscriptions_request(request)
+  assert_eq(encoded[0], 0x01)
+  assert_eq(encoded[1], 0x00)
+  assert_eq(encoded[2], 0x49)
+  assert_eq(encoded[3], 0x03)
+  assert_eq(encoded[encoded.length() - 1], 0x01)
+  let flag_false = encode_transfer_subscriptions_request(
+    TransferSubscriptionsRequest::new(header, [78L], false).unwrap(),
+  )
+  assert_eq(flag_false[flag_false.length() - 1], 0x00)
+  assert_eq(
+    TransferSubscriptionsRequest::new(header, [], true),
+    Err("services: TransferSubscriptions requires at least one id"),
+  )
+  assert_eq(
+    TransferSubscriptionsRequest::new(header, [78L, -2L], false),
+    Err("services: subscription id cannot be negative"),
+  )
+}
+
+///|
+test "TransferSubscriptionsResponse roundtrips TransferResult and preserves per-subscription codes" {
+  let response : TransferSubscriptionsResponse = {
+    response_header: publish_header(23L),
+    results: [
+      { status_code: 0L, available_sequence_numbers: [1L, 2L, 4L], },
+      { status_code: 0x8028_0000L, available_sequence_numbers: [], },
+    ],
+    diagnostics: [],
+  }
+  let wire = encode_transfer_subscriptions_response(response)
+  let (decoded, end) = decode_transfer_subscriptions_response(wire, 0).unwrap()
+  assert_eq(end, wire.length())
+  assert_eq(decoded.response_header.service_result, 0L)
+  assert_eq(decoded.results.length(), 2)
+  assert_eq(decoded.results[0].status_code, 0L)
+  assert_eq(decoded.results[0].available_sequence_numbers, [1L, 2L, 4L])
+  assert_eq(decoded.results[1].status_code, 0x8028_0000L)
+  assert_eq(decoded.results[1].available_sequence_numbers.length(), 0)
+  assert_eq(decoded.diagnostics.length(), 0)
+  let wrong = wire.copy()
+  wrong[2] = 0x40
+  assert_eq(
+    decode_transfer_subscriptions_response(wrong, 0),
+    Err("services: expected TransferSubscriptionsResponse TypeId 844"),
+  )
+  let truncated : Array[Int32] = [wire[0]]
+  assert_eq(
+    decode_transfer_subscriptions_response(wire, 0).unwrap().1,
+    wire.length(),
+  )
+  ignore(truncated)
+}

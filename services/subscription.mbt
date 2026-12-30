@@ -1,8 +1,8 @@
 ///|
 /// Subscription closed loop: CreateSubscription, CreateMonitoredItems,
 /// DeleteMonitoredItems, Publish (DataChange, Event, and StatusChange
-/// notifications, with sequence acknowledgements), Republish, and
-/// DeleteSubscriptions.
+/// notifications, with sequence acknowledgements), Republish,
+/// TransferSubscriptions, and DeleteSubscriptions.
 ///
 /// Binary TypeIds below are from OPC UA Part 5 ObjectIds (asyncua
 /// `ua/object_ids.py`, node-opcua `opcua_node_ids`):
@@ -11,6 +11,7 @@
 ///   DeleteMonitoredItemsRequest 781 / Response 784
 ///   PublishRequest 826 / Response 829
 ///   RepublishRequest 832 / Response 835
+///   TransferSubscriptionsRequest 841 / Response 844
 ///   DeleteSubscriptionsRequest 847 / Response 850
 /// NotificationData bodies carry the DefaultBinary encoding ids, not the data
 /// type ids: DataChangeNotification 811, StatusChangeNotification 820,
@@ -929,6 +930,140 @@ pub fn decode_delete_subscriptions_response(
 }
 
 // ---------------------------------------------------------------------------
+// TransferSubscriptions
+// ---------------------------------------------------------------------------
+
+///|
+/// One entry in TransferSubscriptionsResponse.results: the transfer status of
+/// one Subscription plus the sequence numbers still available for
+/// retransmission (OPC 10000-4 §5.14.7 Table 94).
+#derive(Eq, Debug)
+pub(all) struct TransferResult {
+  status_code : Int64
+  available_sequence_numbers : Array[Int64]
+}
+
+///|
+/// TransferSubscriptions request model: moves Subscriptions and their
+/// MonitoredItems to the Session named by the RequestHeader token
+/// (OPC 10000-4 §5.14.7).
+#derive(Eq, Debug)
+pub(all) struct TransferSubscriptionsRequest {
+  request_header : RequestHeader
+  subscription_ids : Array[Int64]
+  send_initial_values : Bool
+}
+
+///|
+/// TransferSubscriptions response model: per-subscription TransferResult in
+/// request order plus DiagnosticInfo.
+#derive(Eq, Debug)
+pub(all) struct TransferSubscriptionsResponse {
+  response_header : ResponseHeader
+  results : Array[TransferResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
+}
+
+///|
+/// Validate a TransferSubscriptions request: at least one id must be supplied
+/// and no id may be negative.
+pub fn TransferSubscriptionsRequest::new(
+  request_header : RequestHeader,
+  subscription_ids : Array[Int64],
+  send_initial_values : Bool,
+) -> Result[TransferSubscriptionsRequest, String] {
+  if subscription_ids.length() == 0 {
+    return Err("services: TransferSubscriptions requires at least one id")
+  }
+  for id in subscription_ids {
+    if id < 0L {
+      return Err("services: subscription id cannot be negative")
+    }
+  }
+  Ok({ request_header, subscription_ids, send_initial_values, })
+}
+
+///|
+/// Encode TypeId 841 and TransferSubscriptionsRequest.
+pub fn encode_transfer_subscriptions_request(
+  value : TransferSubscriptionsRequest,
+) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 841L).unwrap(),
+  )
+  out.append(encode_request_header(value.request_header))
+  push_sub_u32(out, value.subscription_ids.length().to_int64())
+  for id in value.subscription_ids {
+    push_sub_u32(out, id)
+  }
+  push_sub_bool(out, value.send_initial_values)
+  out
+}
+
+///|
+/// Decode TypeId 844 and TransferSubscriptionsResponse. The ResponseHeader
+/// ServiceResult is preserved verbatim; per-subscription status codes
+/// (Bad_SubscriptionIdInvalid 0x80280000, Bad_UserAccessDenied 0x801F0000,
+/// Bad_NothingToDo 0x80340000) stay on each TransferResult.
+pub fn decode_transfer_subscriptions_response(
+  data : Array[Int32],
+  start : Int32,
+) -> Result[(TransferSubscriptionsResponse, Int32), String] {
+  let (type_id, p1) = match @uabinary.decode_node_id(data, start) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  if type_id != @uabinary.numeric_node_id(0, 844L).unwrap() {
+    return Err("services: expected TransferSubscriptionsResponse TypeId 844")
+  }
+  let (response_header, p2) = match decode_response_header(data, p1) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (result_count, first_result) = match
+    read_sub_array_length(data, p2, "TransferSubscriptions results") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut position = first_result
+  let results : Array[TransferResult] = []
+  for _ in 0..<result_count {
+    let (status_code, n1) = match read_sub_u32(data, position) {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let (sequence_count, sequence_start) = match
+      read_sub_array_length(data, n1, "TransferResult availableSequenceNumbers") {
+      Err(e) => return Err(e)
+      Ok(value) => value
+    }
+    let mut cursor = sequence_start
+    let sequence_numbers : Array[Int64] = []
+    for _ in 0..<sequence_count {
+      let (number, next) = match read_sub_u32(data, cursor) {
+        Err(e) => return Err(e)
+        Ok(value) => value
+      }
+      sequence_numbers.push(number)
+      cursor = next
+    }
+    results.push({ status_code, available_sequence_numbers: sequence_numbers, })
+    position = cursor
+  }
+  let (diagnostic_count, diagnostic_start) = match
+    read_sub_array_length(data, position, "TransferSubscriptions diagnostics") {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let (diagnostics, response_end) = match
+    decode_diagnostic_info_array(data, diagnostic_start, diagnostic_count) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  Ok(({ response_header, results, diagnostics, }, response_end))
+}
+
+// ---------------------------------------------------------------------------
 // Response fixture encoders (deterministic protocol fixtures and mock tests)
 // ---------------------------------------------------------------------------
 
@@ -1137,6 +1272,27 @@ pub fn encode_delete_subscriptions_response(
   push_sub_u32(out, value.results.length().to_int64())
   for status in value.results {
     push_sub_u32(out, status)
+  }
+  out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
+  out
+}
+
+///|
+/// Encode TypeId 844 and a TransferSubscriptionsResponse fixture.
+pub fn encode_transfer_subscriptions_response(
+  value : TransferSubscriptionsResponse,
+) -> Array[Int32] {
+  let out = @uabinary.encode_node_id(
+    @uabinary.numeric_node_id(0, 844L).unwrap(),
+  )
+  out.append(encode_response_header(value.response_header))
+  push_sub_u32(out, value.results.length().to_int64())
+  for result in value.results {
+    push_sub_u32(out, result.status_code)
+    push_sub_u32(out, result.available_sequence_numbers.length().to_int64())
+    for number in result.available_sequence_numbers {
+      push_sub_u32(out, number)
+    }
   }
   out.append(@uabinary.encode_diagnostic_info_array(value.diagnostics))
   out

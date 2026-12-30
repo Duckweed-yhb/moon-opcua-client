@@ -410,6 +410,46 @@ jobs:
             fi
           done
 
+      # 重连恢复（OPC 10000-4 §6.7 Re-establishing connections）：受控 asyncua 1.1.8
+      # 夹具 OPCUA_RECOVERY_FIXTURE=1 在真实 Session / InternalSubscription /
+      # _not_acknowledged_results 上补两段标准行为——断链保留 Session 与订阅、新
+      # SecureChannel 上带旧 token 的 ActivateSession 把 Session 与订阅重绑到新连接；
+      # 超过 OPCUA_RECOVERY_SESSION_TIMEOUT_MS 未恢复的 Session 视为过期并回
+      # Bad_SessionIdInvalid（0x80250000）。TransferSubscriptions（TypeId 841→844）
+      # 把真实订阅迁到新 Session 并回报 availableSequenceNumbers。示例
+      # examples/live_recover_67 两段走完：断链→ActivateSession 复用 Session→
+      # Republish 循环取回待重传序号到 Bad_MessageNotAvailable（0x807b0000）→
+      # Publish 续传；再断链过期→ActivateSession 被拒→新建 Session→
+      # TransferSubscriptions 迁移（未知 id 回 Bad_SubscriptionIdInvalid 0x80280000）
+      # →Republish 循环取回→Publish 续传→删订阅→关会话。复用 127.0.0.1:4840。
+      - name: Re-establishing connections §6.7 (ActivateSession re-assign, TransferSubscriptions, Republish loop)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/run_recover_67_harness.py | tee /tmp/live-recover67.log
+          for assertion in \
+            "PHASE1_SUBSCRIBED subscription=" \
+            "PHASE1_LINK_LOST pending_sequence=2" \
+            "PHASE2_REACTIVATED_SESSION status=00000000" \
+            "REPUBLISH_LOOP sequence=2 value=79.5 status=00000000" \
+            "REPUBLISH_LOOP_STOP after_sequence=3 status=807b0000" \
+            "PHASE2_PUBLISH_RESUMED sequence=3 value=80.5" \
+            "PHASE3_ACTIVATE_REJECTED status=80250000" \
+            "PHASE3_NEW_SESSION_CREATED" \
+            "TRANSFER_RESULT subscription=" \
+            "TRANSFER_UNKNOWN_SUBSCRIPTION status=80280000" \
+            "REPUBLISH_LOOP_PHASE3 sequence=4 value=81.5 status=00000000" \
+            "REPUBLISH_LOOP_PHASE3_STOP after_sequence=5 status=807b0000" \
+            "PHASE3_PUBLISH_RESUMED sequence=5 value=82.5" \
+            "SUBSCRIPTION_DELETED" \
+            "recover 6.7: PASS" \
+            "recover 6.7 harness: PASS"; do
+            if ! grep -qF -- "$assertion" /tmp/live-recover67.log; then
+              echo "::error title=recover67 assertion missing::$assertion"
+              exit 1
+            fi
+          done
+
       # UA-TCP 桩（Python 标准库，scripts/ua_tcp_stub.py）：四个负向场景，每个场景
       # 自起临时端口，不占用 4840。逐行 grep。
       - name: Negative-path UA-TCP stub scenarios

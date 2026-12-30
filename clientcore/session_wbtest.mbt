@@ -252,3 +252,57 @@ test "strict CreateSession RequestHandle rejects values outside UInt32" {
   )
   assert_eq(session.phase(), SessionPhase::NoSession)
 }
+
+///|
+test "Session re-activates an Active Session on a new SecureChannel with the same token" {
+  let session = ClientSession::new()
+  session.begin_create().unwrap()
+  let authentication_token = @uabinary.numeric_node_id(1, 100L).unwrap()
+  session.accept_created(authentication_token, [1, 2]).unwrap()
+  let first = session.begin_activation(2L, 5000L, "anonymous").unwrap()
+  assert_eq(first.request_header.authentication_token, authentication_token)
+  session
+  .accept_activation({
+    response_header: {
+      timestamp: 0L,
+      request_handle: 2L,
+      service_result: 0L,
+      string_table: [],
+    },
+    server_nonce: [3, 4],
+    results: [],
+    diagnostics: [],
+  })
+  .unwrap()
+  let reactivate = session.begin_reactivation(5L, 5000L, "anonymous").unwrap()
+  assert_eq(
+    reactivate.request_header.authentication_token,
+    authentication_token,
+  )
+  assert_eq(reactivate.request_header.request_handle, 5L)
+  assert_eq(session.phase(), SessionPhase::ActivatePending)
+  session
+  .accept_activation({
+    response_header: {
+      timestamp: 0L,
+      request_handle: 5L,
+      service_result: 0L,
+      string_table: [],
+    },
+    server_nonce: [7, 8],
+    results: [],
+    diagnostics: [],
+  })
+  .unwrap()
+  assert_eq(session.phase(), SessionPhase::Active)
+  let fresh = ClientSession::new()
+  match fresh.begin_reactivation(6L, 5000L, "anonymous") {
+    Err(_) => ()
+    Ok(_) => assert_true(false)
+  }
+  // After a failed re-activation the caller resets and creates a new Session.
+  session.reset()
+  assert_eq(session.phase(), SessionPhase::NoSession)
+  session.begin_create_with_handle(9L).unwrap()
+  assert_eq(session.phase(), SessionPhase::CreatePending)
+}

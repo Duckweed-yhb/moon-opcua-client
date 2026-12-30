@@ -41,6 +41,8 @@ pub fn decode_request_header(Array[Int32], Int32) -> Result[(RequestHeader, Int3
 
 pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, Int32), String]
 
+pub fn decode_transfer_subscriptions_response(Array[Int32], Int32) -> Result[(TransferSubscriptionsResponse, Int32), String]
+
 pub fn decode_write_response(Array[Int32], Int32) -> Result[(WriteResponse, Int32), String]
 
 pub fn encode_activate_session_request(ActivateSessionRequest) -> Array[Int32]
@@ -96,6 +98,10 @@ pub fn encode_republish_response(RepublishResponse) -> Array[Int32]
 pub fn encode_request_header(RequestHeader) -> Array[Int32]
 
 pub fn encode_response_header(ResponseHeader) -> Array[Int32]
+
+pub fn encode_transfer_subscriptions_request(TransferSubscriptionsRequest) -> Array[Int32]
+
+pub fn encode_transfer_subscriptions_response(TransferSubscriptionsResponse) -> Array[Int32]
 
 pub fn encode_write_request(WriteRequest) -> Array[Int32]
 
@@ -565,6 +571,27 @@ pub(all) enum TimestampsToReturn {
   Server
   Both
   Neither
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransferResult {
+  status_code : Int64
+  available_sequence_numbers : Array[Int64]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransferSubscriptionsRequest {
+  request_header : RequestHeader
+  subscription_ids : Array[Int64]
+  send_initial_values : Bool
+}
+pub fn TransferSubscriptionsRequest::new(RequestHeader, Array[Int64], Bool) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransferSubscriptionsResponse {
+  response_header : ResponseHeader
+  results : Array[TransferResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 
 #derive(Eq, @debug.Debug)

@@ -190,6 +190,51 @@ pub fn ClientSession::begin_activation(
 }
 
 ///|
+/// Build an anonymous ActivateSession request for the Session that is already
+/// Active on the lost SecureChannel (OPC 10000-4 §6.7: "The ActivateSession
+/// assigns the new SecureChannel to the existing Session and allows the Client
+/// to reuse the Session and Subscriptions in the Server"). The authentication
+/// token is kept; only the expected RequestHandle and the phase change. If the
+/// server answers a bad StatusCode the caller decides the next step, normally
+/// `reset` followed by CreateSession + TransferSubscriptions.
+pub fn ClientSession::begin_reactivation(
+  self : ClientSession,
+  request_handle : Int64,
+  timeout_hint : Int64,
+  policy_id : String,
+  timestamp~ : Int64 = 0L,
+) -> Result[@services.ActivateSessionRequest, String] {
+  if self.phase[0] != SessionPhase::Active {
+    return Err(
+      "clientcore: ActivateSession re-activation requires an Active Session",
+    )
+  }
+  let authentication_token = match self.authentication_token[0] {
+    None =>
+      return self.fail_value(
+        "clientcore: Session authentication token is missing",
+      )
+    Some(value) => value
+  }
+  let header : @services.RequestHeader = {
+    authentication_token,
+    timestamp,
+    request_handle,
+    return_diagnostics: 0L,
+    audit_entry_id: "",
+    timeout_hint,
+  }
+  let request = match
+    @services.ActivateSessionRequest::anonymous(header, policy_id) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  self.expected_response_handle[0] = Some(request_handle)
+  self.phase[0] = SessionPhase::ActivatePending
+  Ok(request)
+}
+
+///|
 /// Validate activation status and install the renewed server nonce.
 pub fn ClientSession::accept_activation(
   self : ClientSession,
