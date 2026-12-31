@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.2] - 2026-12-31
+
+### 文档口径修正（不改库源码 / 公开 API / 示例 / 脚本 / 夹具 / 测试 / 证据 / 断言）
+
+- CONFORMANCE.md §4.5 TransferSubscriptions 行：删除 0.11.0 遗留的 `sendInitialValues=true` 只记录不重发、Bad_NothingToDo 未断言旧句（与 0.11.1 Phase 4 已构造并断言自相矛盾）；将 0.11.1 Phase 4 证据文本并入证据列；修正 §4.5/§4.6 两行因误插多出一列（由 8 个 `|` 恢复为 6 列 7 个 `|`）。
+- CONFORMANCE.md §4.5 DataChangeFilter 行：转义单元格内 `|Δ|` 为 `\|Δ\|`（修复该行被未转义管道拆成 13 列的历史格式问题）。
+- 版本常量同步 0.11.2：`moon.mod`、`README.md` / `README_EN.md` 安装锚点与最新发布段（0.11.1 段改为 `moon view` 指定 0.11.1）、`DELIVERY.md`、`docs/ROADMAP.md`、`docs/ACCEPTANCE.md`（180 提交 / tag `v0.11.2` / 申报书引用说明更新为 2026-12-31 已同步 0.11.1 口径）、`scripts/verify_acceptance.ps1`。
+- 复核：库源码、公开 API、示例、夹具、测试（native 267 / js·wasm·wasm-gc 各 263）与证据均未改动；CI 断言未改动。
 ## [0.11.1] - 2026-12-31
 
 ### §6.7 / §5.14.7 回退分支真实链路（TransferSubscriptions 边界）
