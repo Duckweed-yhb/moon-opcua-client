@@ -43,6 +43,10 @@ pub fn decode_response_header(Array[Int32], Int32) -> Result[(ResponseHeader, In
 
 pub fn decode_transfer_subscriptions_response(Array[Int32], Int32) -> Result[(TransferSubscriptionsResponse, Int32), String]
 
+pub fn decode_translate_browse_paths_to_node_ids_request(Array[Int32], Int32) -> Result[(TranslateBrowsePathsToNodeIdsRequest, Int32), String]
+
+pub fn decode_translate_browse_paths_to_node_ids_response(Array[Int32], Int32) -> Result[(TranslateBrowsePathsToNodeIdsResponse, Int32), String]
+
 pub fn decode_write_response(Array[Int32], Int32) -> Result[(WriteResponse, Int32), String]
 
 pub fn encode_activate_session_request(ActivateSessionRequest) -> Array[Int32]
@@ -102,6 +106,10 @@ pub fn encode_response_header(ResponseHeader) -> Array[Int32]
 pub fn encode_transfer_subscriptions_request(TransferSubscriptionsRequest) -> Array[Int32]
 
 pub fn encode_transfer_subscriptions_response(TransferSubscriptionsResponse) -> Array[Int32]
+
+pub fn encode_translate_browse_paths_to_node_ids_request(TranslateBrowsePathsToNodeIdsRequest) -> Array[Int32]
+
+pub fn encode_translate_browse_paths_to_node_ids_response(TranslateBrowsePathsToNodeIdsResponse) -> Array[Int32]
 
 pub fn encode_write_request(WriteRequest) -> Array[Int32]
 
@@ -177,6 +185,24 @@ pub(all) struct BrowseNextResponse {
   diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 pub fn BrowseNextResponse::pending_continuations(Self) -> Array[(Int32, Array[Int32])]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowsePath {
+  starting_node : @uabinary.NodeId
+  relative_path : RelativePath
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowsePathResult {
+  status_code : Int64
+  targets : Array[BrowsePathTarget]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BrowsePathTarget {
+  target_id : @uabinary.ExpandedNodeId
+  remaining_path_index : Int64
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct BrowseRequest {
@@ -500,6 +526,19 @@ pub(all) struct ReferenceDescription {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct RelativePath {
+  elements : Array[RelativePathElement]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RelativePathElement {
+  reference_type_id : @uabinary.NodeId
+  is_inverse : Bool
+  include_subtypes : Bool
+  target_name : QualifiedName
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct RepublishRequest {
   request_header : RequestHeader
   subscription_id : Int64
@@ -591,6 +630,20 @@ pub fn TransferSubscriptionsRequest::new(RequestHeader, Array[Int64], Bool) -> R
 pub(all) struct TransferSubscriptionsResponse {
   response_header : ResponseHeader
   results : Array[TransferResult]
+  diagnostics : Array[@uabinary.DiagnosticInfo]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TranslateBrowsePathsToNodeIdsRequest {
+  request_header : RequestHeader
+  browse_paths : Array[BrowsePath]
+}
+pub fn TranslateBrowsePathsToNodeIdsRequest::new(RequestHeader, Array[BrowsePath]) -> Result[Self, String]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TranslateBrowsePathsToNodeIdsResponse {
+  response_header : ResponseHeader
+  results : Array[BrowsePathResult]
   diagnostics : Array[@uabinary.DiagnosticInfo]
 }
 

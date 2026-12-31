@@ -1,0 +1,8 @@
+Connected: opc.tcp://127.0.0.1:4840
+TRANSLATE_SERVICE_RESULT status=00000000 PASS
+TRANSLATE_PATH_SUCCESS index=0 status=00000000 targets=1 target=ns=2;s=Demo.Temperature remaining=4294967295 PASS
+TRANSLATE_PATH_NO_MATCH index=1 status=806f0000 targets=0 PASS
+TRANSLATE_PATH_UNKNOWN_START index=2 status=80330000 targets=0 PASS
+Session closed
+translate browse paths: PASS
+translate harness: PASS

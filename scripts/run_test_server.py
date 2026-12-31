@@ -8,6 +8,11 @@ Browse -> BrowseNext -> Read -> Close chain over the real UA-TCP transport.
 
 The paging state lives only in this process; continuation points are
 opaque random cursors and are dropped on release or after the last page.
+
+Stock asyncua 1.1.8 also implements TranslateBrowsePathsToNodeIds. The paging
+wrapper replaces the stock ViewService, so PagedViewService delegates that
+method to the stock implementation; ``OPCUA_TRANSLATE_TRACE=1`` only logs the
+server-side translations used as evidence.
 """
 
 import asyncio
@@ -65,6 +70,27 @@ class PagedViewService:
             result.References = references[:page_size]
             result.ContinuationPoint = cp
             results.append(result)
+        return results
+
+    def translate_browsepaths_to_nodeids(self, browsepaths):
+        results = self._stock.translate_browsepaths_to_nodeids(browsepaths)
+        if os.environ.get("OPCUA_TRANSLATE_TRACE") == "1":
+            for path, result in zip(browsepaths, results):
+                targets = ", ".join(
+                    "%s(remaining=%s)"
+                    % (str(t.TargetId), int(t.RemainingPathIndex))
+                    for t in result.Targets
+                )
+                print(
+                    "translate fixture: starting=%s elements=%d status=0x%08X targets=[%s]"
+                    % (
+                        str(path.StartingNode),
+                        len(path.RelativePath.Elements),
+                        int(result.StatusCode.value),
+                        targets,
+                    ),
+                    flush=True,
+                )
         return results
 
     def browse_next(self, parameters):

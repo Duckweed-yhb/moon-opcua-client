@@ -464,6 +464,28 @@ jobs:
             fi
           done
 
+      # TranslateBrowsePathsToNodeIds（OPC 10000-4 §5.8.4，TypeId 554/557）：受控
+      # asyncua 1.1.8 真实栈（PagedViewService 委托 stock ViewService，不是 UA-TCP 桩）
+      # 上一条请求解析三条 BrowsePath：成功（Demo.Temperature）、Bad_NoMatch、
+      # Bad_NodeIdInvalid。复用 127.0.0.1:4840，串行执行。
+      - name: TranslateBrowsePathsToNodeIds against asyncua
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/run_translate_harness.py | tee /tmp/live-translate.log
+          for assertion in \
+            "TRANSLATE_SERVICE_RESULT status=00000000 PASS" \
+            "TRANSLATE_PATH_SUCCESS index=0 status=00000000 targets=1 target=ns=2;s=Demo.Temperature remaining=4294967295 PASS" \
+            "TRANSLATE_PATH_NO_MATCH index=1 status=806f0000 targets=0 PASS" \
+            "TRANSLATE_PATH_UNKNOWN_START index=2 status=80330000 targets=0 PASS" \
+            "translate browse paths: PASS" \
+            "translate harness: PASS"; do
+            if ! grep -qF -- "$assertion" /tmp/live-translate.log; then
+              echo "::error title=translate assertion missing::$assertion"
+              exit 1
+            fi
+          done
+
       # UA-TCP 桩（Python 标准库，scripts/ua_tcp_stub.py）：四个负向场景，每个场景
       # 自起临时端口，不占用 4840。逐行 grep。
       - name: Negative-path UA-TCP stub scenarios

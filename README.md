@@ -19,7 +19,7 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 | 规范基线 | OPC UA Part 2/3 1.05.06；Part 4/6 1.05.07 |
 | 传输与编码 | `opc.tcp`、UA-TCP、UA Binary |
 | 安全与身份 | 仅 `SecurityPolicy None`、`MessageSecurityMode None`、Anonymous |
-| 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext；Read/Write；CreateSubscription/CreateMonitoredItems/DeleteMonitoredItems/Publish/Republish/DeleteSubscriptions/TransferSubscriptions |
+| 服务集合 | OpenSecureChannel；Create/Activate/CloseSession；Browse/BrowseNext/TranslateBrowsePathsToNodeIds；Read/Write；CreateSubscription/CreateMonitoredItems/DeleteMonitoredItems/Publish/Republish/DeleteSubscriptions/TransferSubscriptions |
 | 数据访问类型 | OPC UA BuiltInType 0–25 全部 26 个标量族，逐族都有真实链路证据（含 23 DataValue、24 Variant、25 DiagnosticInfo 作为 Variant 的值）；同质一维数组（含显式类型空数组）；以 Variant 为元素类型的异构数组与递归嵌套 Variant（深度上限 100 层，满足 Part 6 §5.1.9）；带维度校验的多维矩阵 |
 | 真实网络目标 | Native |
 | 纯协议核心目标 | JavaScript、Wasm、Wasm-GC（不提供 socket I/O） |
@@ -34,12 +34,14 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.11.3
+moon add Duckweed/moon-opcua-client@0.12.0
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.11.3` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.11.3` 核对。`0.11.3` 仅做文档修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：修正 `docs/ACCEPTANCE.md` 残留的 `0.11.1` 字样与 `CHANGELOG.md` 段落间空行，并同步版本常量与文档锚点。
+`0.12.0` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.12.0` 核对。`0.12.0` 把封闭服务集合从 15 项扩为 16 项，新增 OPC 10000-4 §5.8.4 `TranslateBrowsePathsToNodeIds`（TypeId 554/557）：`services/translate_browse_paths.mbt` 新增 `RelativePathElement`/`RelativePath`/`BrowsePath`/`BrowsePathTarget`/`BrowsePathResult`/`TranslateBrowsePathsToNodeIdsRequest`/`TranslateBrowsePathsToNodeIdsResponse`、TypeId 554 请求编码/解码、TypeId 557 响应解码（逐结果 StatusCode/Targets 原样保留与诊断数组）与响应夹具编码器；请求构造器按 §5.8.4/§7.30 校验至少 1 条 browse path、relativePath elements 非空、targetName 非 null、命名空间索引在 UInt16 与 100000 上限，null `referenceTypeId` 合法（全部 References）；新增 6 项白盒测试（请求/响应往返、空数组/截断/畸形字段精确错误文本、`Bad_NodeIdUnknown` 0x80340000 / `Bad_NoMatch` 0x806F0000 / `Bad_BrowseNameInvalid` 0x80600000 逐结果保真、Browse/BrowseNext 不回归），四后端测试数 native 273、js/wasm/wasm-gc 各 269。受控 asyncua 1.1.8 真实栈（`scripts/run_test_server.py`；`PagedViewService` 补委托 stock `ViewService.translate_browsepaths_to_nodeids`，不是 UA-TCP 桩）上新增 `examples/live_translate_browse_paths` + `scripts/run_translate_harness.py`：一条请求中 `Objects --Organizes--> Demo --HasComponent--> Temperature` 解析为 `ns=2;s=Demo.Temperature`（remainingPathIndex=4294967295），`NoSuchNode` 返回逐结果 `Bad_NoMatch`（0x806f0000），未知起始节点 `Missing.Start` 返回逐结果 `Bad_NodeIdInvalid`（0x80330000，asyncua 1.1.8 实际返回码）；服务端日志记录三条解析；CI `live-interop` 新增 `TranslateBrowsePathsToNodeIds against asyncua` step 逐行 grep；证据 `docs/evidence/2026-12-31-translate-browse-paths/`。边界：仅 asyncua 1.1.8 一栈验证该服务；`Bad_NodeIdUnknown`/`Bad_BrowseNameInvalid` 与远端目标/`Uncertain_ReferenceOutOfServer` 仅白盒夹具覆盖；空数组/缺失 targetName 由客户端本地精确拒绝；未验证 node-opcua/open62541 的该服务。
+
+`0.11.3` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view` 指定 `0.11.3` 核对。`0.11.3` 仅做文档修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：修正 `docs/ACCEPTANCE.md` 残留的 `0.11.1` 字样与 `CHANGELOG.md` 段落间空行，并同步版本常量与文档锚点。
 
 `0.11.2` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view` 指定 `0.11.2` 核对。`0.11.2` 仅做文档口径修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：删除 CONFORMANCE §4.5 TransferSubscriptions 行边界列残留的 0.11.0 旧句（`sendInitialValues=true` 只记录不重发当前值、同会话自迁 `Bad_NothingToDo` 未断言），与 0.11.1 Phase 4 已构造并断言的口径统一；修正 §4.5/§4.6 两行表格多出的列与 DataChangeFilter 行未转义的 `|Δ|`；同步版本常量与 `docs/ACCEPTANCE.md` 的申报书引用说明。
 
@@ -63,8 +65,8 @@ moon add Duckweed/moon-opcua-client@0.11.3
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.11.3`、`moon view Duckweed/moon-opcua-client@0.11.3`
-- 自动测试：Native 267 项；JavaScript、Wasm、Wasm-GC 各 263 项（2026-12-31 本机实测，失败 0）
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.12.0`、`moon view Duckweed/moon-opcua-client@0.12.0`
+- 自动测试：Native 273 项；JavaScript、Wasm、Wasm-GC 各 269 项（2026-12-31 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)
 
@@ -103,6 +105,8 @@ examples/live_requeue --target native` 配合 `scripts/run_requeue_harness.py`
 
 `moon run examples/live_recover_67 --target native -- 127.0.0.1 4840 <namespace>` 配合 `scripts/run_recover_67_harness.py`（夹具 `OPCUA_RECOVERY_FIXTURE=1`、`OPCUA_REPUBLISH_ERRORS=1`、`OPCUA_REPUBLISH_TRACE=1`、`OPCUA_RECOVERY_SEND_INITIAL_VALUES=1`、`OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL=777.0`）按 OPC 10000-4 §6.7 走完两段真实断链恢复：① 断链后新 SecureChannel 上以原会话令牌 ActivateSession（重绑会话与订阅，不重建）→ Republish 循环取回未读 Publish 留下的序号 → Publish 续传；② 断链至会话过期后 ActivateSession 返回 `ServiceFault Bad_SessionIdInvalid` → 新建会话 → TransferSubscriptions 迁移订阅（回报 availableSequenceNumbers，未知 id 返回 `Bad_SubscriptionIdInvalid`）→ Republish 取回 → Publish 续传（证据 `docs/evidence/2026-12-30-recover-67/`）；0.11.1 Phase 4 补回退与边界分支：同会话自迁 `Bad_NothingToDo`（0x800f0000）、不可迁移订阅 `Bad_SubscriptionIdInvalid`（0x80280000）后按 §6.7 回退 CreateSubscription → CreateMonitoredItems → 写入 83.5 → Publish 收到 83.5、`sendInitialValues=true` 无排队值重复 84.5（seq 3）/有排队值发 85.5（seq 4），服务端日志记录拒绝/回退创建/PublishResult/sendInitialValues（证据 `docs/evidence/2026-12-31-recover-67-branches/`）。
 
+`moon run examples/live_translate_browse_paths --target native -- 127.0.0.1 4840 <namespace>` 配合 `scripts/run_translate_harness.py` 在受控 asyncua 1.1.8 真实栈（`PagedViewService` 委托 stock `ViewService.translate_browsepaths_to_nodeids`，环境变量 `OPCUA_TRANSLATE_TRACE=1` 仅记录服务端解析日志，不是 UA-TCP 桩）上发送一条 TypeId 554 请求：`Objects --Organizes--> Demo --HasComponent--> Temperature` 解析为 `ns=2;s=Demo.Temperature`（`remainingPathIndex=4294967295`），缺失目标返回逐结果 `Bad_NoMatch`（0x806f0000），未知起始节点返回逐结果 `Bad_NodeIdInvalid`（0x80330000，asyncua 1.1.8 实际返回码；`Bad_NodeIdUnknown` 0x80340000 由白盒夹具保留）（证据 `docs/evidence/2026-12-31-translate-browse-paths/`）。
+
 `moon run examples/live_crosscheck --target native` 对第二套独立实现栈 node-opcua
 2.191.0（`scripts/node-opcua/`，服务器默认 `opc.tcp://127.0.0.1:4841`）跑同一套
 Browse → Read → Write → 回读 → CloseSession 闭环；`moon run
@@ -128,6 +132,7 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 可选删除订阅的 CloseSession 请求与响应解码；
 - 默认视图 Browse 请求与 BrowseResponse/ReferenceDescription 解码（含 ExpandedNodeId、QualifiedName、LocalizedText），以及带类型的 Read 请求和保序的 Read 响应/DataValue 解码；
 - BrowseNextResponse（TypeId 536）解码，带结果数、引用数和 continuation point 字节上限；`BrowseNextRequest::new` 拒绝空数组、超过 100000 项的数组与超过 65535 字节的游标；分页编排器保留原结果索引关联游标，支持正常续传与显式释放，限制最大页数与累计引用数，遇到无效或过期游标安全失败且不丢弃已收集引用（真实 open62541 上已复现已释放/篡改游标返回 `BadContinuationPointInvalid`，`docs/evidence/2026-12-17-browse-next-stale-cp/`）；
+- TranslateBrowsePathsToNodeIds（TypeId 554/557）：`services/translate_browse_paths.mbt` 编解码 `TranslateBrowsePathsToNodeIdsRequest`/`Response`（BrowsePath/RelativePath/RelativePathElement/BrowsePathResult/BrowsePathTarget），`new` 校验至少 1 条 browse path、relativePath elements 非空、targetName 非 null、命名空间 UInt16 与 100000 上限，null `referenceTypeId` 合法；解码保留逐结果 StatusCode/Targets 与 DiagnosticInfo；真实链路 `examples/live_translate_browse_paths`（`docs/evidence/2026-12-31-translate-browse-paths/`）；
 - WriteRequest（TypeId 673）/WriteResponse（TypeId 676）编解码，`WriteRequest::pair_response` 校验结果数量后把逐节点 StatusCode 与原始写入项配对；
 - Read 响应元数据：每个结果携带源/服务时间戳与两组皮秒，响应携带诊断信息数组（单响应上限 4096 条）；真实链路先写带源时间戳的值再回读，源时间戳逐 tick 相等；
 - `ReadRequest::pair_response` 在校验结果数量后，把每个 DataValue 与原始 NodeId/AttributeId 安全配对，避免异常服务器响应造成节点和值错位；
@@ -145,8 +150,8 @@ examples/live_badcode --target native` 配合 `scripts/run_read_write_badcode_ha
 - 不依赖 socket 的 `HEL -> ACK -> OPN -> ChannelOpen` 状态机；
 - 不依赖传输层的 `Create -> Activate -> Active -> Close` Session 生命周期状态机；
 - 非法报文拒绝；
-- Native 267 项、JavaScript/Wasm/Wasm-GC 各 263 项测试（2026-12-31 本机实测）；
-- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组、通知队列溢出/重排队列溢出 FailBack、队列溢出 InfoBits 与 FailBack 恢复（step `Queue overflow InfoBits and FailBack recovery`）、分桶队列/FailBack、纯静默 Publish、DataChangeFilter 绝对与百分比死区、§6.7 重连恢复（step `Re-establishing connections §6.7 (ActivateSession re-assign, TransferSubscriptions, Republish loop)`，0.11.0/0.11.1 Phase 4 共 27 条逐行 grep）等链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）；open62541 作业的 cross-check step 另逐行 grep 7 条 `[crosscheck-sub]` 订阅/批量 Read 断言（`docs/evidence/2026-12-18-open62541-subscription/`）。
+- Native 273 项、JavaScript/Wasm/Wasm-GC 各 269 项测试（2026-12-31 本机实测）；
+- Ubuntu、Windows CI，覆盖格式、零警告检查、构建和测试；`live-interop` job 串行跑读写、重连、重放、订阅生命周期、坏码、KeepAlive 存活、出站多块拆分、入站多块重组、通知队列溢出/重排队列溢出 FailBack、队列溢出 InfoBits 与 FailBack 恢复（step `Queue overflow InfoBits and FailBack recovery`）、分桶队列/FailBack、纯静默 Publish、DataChangeFilter 绝对与百分比死区、§6.7 重连恢复（step `Re-establishing connections §6.7 (ActivateSession re-assign, TransferSubscriptions, Republish loop)`，0.11.0/0.11.1 Phase 4 共 27 条逐行 grep）、TranslateBrowsePathsToNodeIds（step `TranslateBrowsePathsToNodeIds against asyncua`）等链路，并对 `live_read_builtin_types` 的 25 行 BuiltInType 逐行断言；`XmlElement`（16）一族的真实链路由 `examples/live_read_xml_element` 在 node-opcua oracle 上补齐；另有「Negative-path UA-TCP stub scenarios」step 跑可编程桩的四个负向场景并逐行 grep（入站序号乱序/重放、通知序号陈旧/跳跃、`A` 中止块、`Bad_SequenceNumberInvalid` 丢弃分支）；open62541 作业的 cross-check step 另逐行 grep 7 条 `[crosscheck-sub]` 订阅/批量 Read 断言（`docs/evidence/2026-12-18-open62541-subscription/`）。
 
 ### 已知边界（调用方违约的前置条件）
 
@@ -195,7 +200,7 @@ RequestId 配对成功、经 `accept_service_response` 消费后，该标志才�
 事件监控与状态变更通知（EventFilter 编码、Event/StatusChange 真实链路）已于 0.7.0 发布；
 BuiltInType 标量全族逐族比对已于 0.7.3 发布，BuiltInType 23/24/25、异构 `Variant[]` 与递归嵌套 Variant
 （0.7.4 发布时上限 8 层，0.10.3 起按 Part 6 §5.1.9 提高到 100 层）已于 0.7.4 发布并在真实服务器上逐条比对。
-通知队列溢出与有界重排队列溢出转 FailBack 已于 2026-12-18 在受控 asyncua 1.1.8 真实栈上补齐真实链路（`docs/evidence/2026-12-18-queue-overflow/`），0.10.12 又补齐队列溢出 InfoBits（queueSize=2 置 bit 7、queueSize=1 按 §7.38 保持 0）、丢弃计数与 FailBack 后恢复（`docs/evidence/2026-12-19-queue-overflow/`；`queueSize=1` 下 Overflow 位置位不可构造、未写成已覆盖）；0.10.13 又补齐 `discardOldest=false` 真实链路（`docs/evidence/2026-12-19-discard-oldest/`）与 Republish 的 `Bad_MessageNotAvailable` / `Bad_SubscriptionIdInvalid` 区分（`docs/evidence/2026-12-19-republish-errors/`，§4.5 Republish 行升为 Supported）；0.11.0 把 `Republish` 与 `TransferSubscriptions` 写入 §3 终态服务集合，并新增 §6.7 重连恢复（ActivateSession 会话重绑、TransferSubscriptions 迁移、Republish 循环、Publish 续传）真实链路证据（`docs/evidence/2026-12-30-recover-67/`，§4.4/§4.5/§4.6 对应行升为 Supported）；0.11.1 又补齐 §6.7/§5.14.7 回退与边界分支（同会话自迁 `Bad_NothingToDo` 0x800f0000、不可迁移订阅 `Bad_SubscriptionIdInvalid` 0x80280000 后 CreateSubscription → CreateMonitoredItems → Publish 新值、`sendInitialValues=true` 重复末值/保留排队值两分支，证据 `docs/evidence/2026-12-31-recover-67-branches/`）；CONFORMANCE §8 当前未结一项为 `A` 中止块真实对端触发。open62541 订阅链路与多节点批量 Read 已于 2026-12-18 在真实 open62541 v1.3.19 上补齐（`docs/evidence/2026-12-18-open62541-subscription/`）。
+通知队列溢出与有界重排队列溢出转 FailBack 已于 2026-12-18 在受控 asyncua 1.1.8 真实栈上补齐真实链路（`docs/evidence/2026-12-18-queue-overflow/`），0.10.12 又补齐队列溢出 InfoBits（queueSize=2 置 bit 7、queueSize=1 按 §7.38 保持 0）、丢弃计数与 FailBack 后恢复（`docs/evidence/2026-12-19-queue-overflow/`；`queueSize=1` 下 Overflow 位置位不可构造、未写成已覆盖）；0.10.13 又补齐 `discardOldest=false` 真实链路（`docs/evidence/2026-12-19-discard-oldest/`）与 Republish 的 `Bad_MessageNotAvailable` / `Bad_SubscriptionIdInvalid` 区分（`docs/evidence/2026-12-19-republish-errors/`，§4.5 Republish 行升为 Supported）；0.11.0 把 `Republish` 与 `TransferSubscriptions` 写入 §3 终态服务集合，并新增 §6.7 重连恢复（ActivateSession 会话重绑、TransferSubscriptions 迁移、Republish 循环、Publish 续传）真实链路证据（`docs/evidence/2026-12-30-recover-67/`，§4.4/§4.5/§4.6 对应行升为 Supported）；0.11.1 又补齐 §6.7/§5.14.7 回退与边界分支（同会话自迁 `Bad_NothingToDo` 0x800f0000、不可迁移订阅 `Bad_SubscriptionIdInvalid` 0x80280000 后 CreateSubscription → CreateMonitoredItems → Publish 新值、`sendInitialValues=true` 重复末值/保留排队值两分支，证据 `docs/evidence/2026-12-31-recover-67-branches/`）；CONFORMANCE §8 当前未结一项为 `A` 中止块真实对端触发。open62541 订阅链路与多节点批量 Read 已于 2026-12-18 在真实 open62541 v1.3.19 上补齐（`docs/evidence/2026-12-18-open62541-subscription/`）；0.12.0 把封闭服务集合从 15 项扩为 16 项，新增 TranslateBrowsePathsToNodeIds（TypeId 554/557）真实链路证据（`docs/evidence/2026-12-31-translate-browse-paths/`，仅 asyncua 一栈，`Bad_NodeIdUnknown`/`Bad_BrowseNameInvalid` 与远端目标仅白盒）。
 open62541 第三套实现交叉验证**已完成**：
 在公开 CI 从源码构建 `v1.3.19` 并跑通同一组断言，2026-12-17 起本机也用 VS 2022 BuildTools 的 `cl.exe` + 便携 CMake 3.31.6 从同 tag 源码构建并运行（`docs/evidence/2026-12-17-browse-next-stale-cp/`）；2026-12-18 起同一 oracle 扩展 `Demo.Pressure`/`Demo.Humidity` 并在该真实服务器上验证订阅闭环与多节点批量 Read（`docs/evidence/2026-12-18-open62541-subscription/`），详见 `scripts/open62541/README.md`；
 `docker/` 那条路径用自带示例服务器、节点集与断言不匹配，仍属未执行的备用材料。
@@ -211,7 +216,7 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 - `uatcp/`：传输头、握手消息、增量分帧和消息分块；
 - `securechannel/`：通道内序列号与请求关联状态；
 - `uabinary/`：NodeId、Variant、DataValue、DiagnosticInfo 编解码层——NodeId 四种编码形式、BuiltInType 23/24/25 与递归嵌套 Variant 全部本地实现，BuiltInType 0–22 标量与同质数组的编解码委托 MoonUA；
-- `services/`：通道、会话、Browse/BrowseNext、Read/Write 与订阅服务模型；
+- `services/`：通道、会话、Browse/BrowseNext、TranslateBrowsePathsToNodeIds、Read/Write 与订阅服务模型；
 - `clientcore/`：不依赖 socket 的确定性通道握手与 Session 生命周期编排；
 - `examples/handshake/`：脚本化的端到端握手时间线。
 - `transport/`：Windows/Linux Native TCP 与 UA-TCP 完整帧收发；
@@ -227,6 +232,7 @@ OPC Foundation 官方认证测试，不声称通过 CTT。后续条目细化（�
 - `examples/live_deadband/`：DataChangeFilter 绝对死区 2.0 与百分比死区 10.0（`Analog.PercentTemperature`，EURange 0.0..100.0）的抑制与恢复时序（受控 asyncua 夹具 `OPCUA_DEADBAND_TRACE=1`、`OPCUA_PERCENT_DEADBAND=1`）；
 - `examples/live_queue_overflow/`：通知队列溢出（queueSize=1 保留最新值、Overflow 位 0、序号 delta=+1）、有界重排队列溢出转 FailBack（Requeue 容量 1、已入队条目归属/顺序不变），0.10.12 Phase 3（queueSize=2 的 InfoBits bit 7 置位、丢弃计数 3/2、真实超时进入 FailBack、服务端消费一次后再写 41.5 恢复），以及 0.10.13 Phase 4（同一次 4 写连发对比 `discardOldest=true` 保留 50.3/50.4 与 `discardOldest=false` 保留 50.1 并替换队尾为带 bit 7 的 50.4，再写 51.5 三个监控项恢复）；
 - `examples/live_browse_next/`：open62541 最小 oracle 21 引用 `Paging` 对象的 BrowseNext 多页续接（maxReferencesPerNode=5，5 页）与分页/全量集合比对；在同一真实服务器上跑过期/非法游标 4 个安全失败场景（已释放游标、篡改游标、空/超上限数组、会话游标池耗尽）；
+- `examples/live_translate_browse_paths/`：受控 asyncua 1.1.8 真实栈上的 OPC 10000-4 §5.8.4 TranslateBrowsePathsToNodeIds（TypeId 554/557）：一条请求三条 BrowsePath 验证相对路径解析、`Bad_NoMatch` 与 `Bad_NodeIdInvalid`，配合 `scripts/run_translate_harness.py`（`PagedViewService` 委托 stock `ViewService`）；
 - `examples/live_requeue/`：超时请求入重排队列，断线重连后分配新句柄、重编码、重新武装 deadline 并按标签归属回放；
 - `examples/live_socket_edge/`：连接 deadline、握手期关闭、半帧截断的 socket 边界探针；
 - `examples/live_crosscheck/`：对 node-opcua 与 open62541 两套独立实现服务器的 Browse/Read/Write/回读/关闭闭环；0.10.9 起增加同一 `ReadRequest` 批量读 3 个节点与订阅闭环（CreateSubscription → CreateMonitoredItems → 写值触发 DataChange → DeleteMonitoredItems → DeleteSubscriptions）；

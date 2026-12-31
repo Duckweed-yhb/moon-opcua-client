@@ -1,0 +1,4 @@
+OPC UA test server ready: opc.tcp://127.0.0.1:4840 node=ns=2;s=Demo.Temperature value=23.5
+translate fixture: starting=NodeId(Identifier=85, NamespaceIndex=0, NodeIdType=<NodeIdType.TwoByte: 0>) elements=2 status=0x00000000 targets=[NodeId(Identifier='Demo.Temperature', NamespaceIndex=2, NodeIdType=<NodeIdType.String: 3>)(remaining=4294967295)]
+translate fixture: starting=NodeId(Identifier=85, NamespaceIndex=0, NodeIdType=<NodeIdType.TwoByte: 0>) elements=1 status=0x806F0000 targets=[]
+translate fixture: starting=NodeId(Identifier='Missing.Start', NamespaceIndex=2, NodeIdType=<NodeIdType.String: 3>) elements=1 status=0x80330000 targets=[]
