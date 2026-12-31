@@ -34,12 +34,14 @@ OPC UA 广泛用于 PLC、传感器、产线设备和工业软件之间的数据
 ## 安装
 
 ```bash
-moon add Duckweed/moon-opcua-client@0.11.2
+moon add Duckweed/moon-opcua-client@0.11.3
 ```
 
 模块使用 MoonBit 1.0 的 `moon.pkg` 包配置，需要 `moonc` 不低于 `1.0.0-rc1`。
 
-`0.11.2` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.11.2` 核对。`0.11.2` 仅做文档口径修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：删除 CONFORMANCE §4.5 TransferSubscriptions 行边界列残留的 0.11.0 旧句（`sendInitialValues=true` 只记录不重发当前值、同会话自迁 `Bad_NothingToDo` 未断言），与 0.11.1 Phase 4 已构造并断言的口径统一；修正 §4.5/§4.6 两行表格多出的列与 DataChangeFilter 行未转义的 `|Δ|`；同步版本常量与 `docs/ACCEPTANCE.md` 的申报书引用说明。
+`0.11.3` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view Duckweed/moon-opcua-client@0.11.3` 核对。`0.11.3` 仅做文档修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：修正 `docs/ACCEPTANCE.md` 残留的 `0.11.1` 字样与 `CHANGELOG.md` 段落间空行，并同步版本常量与文档锚点。
+
+`0.11.2` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view` 指定 `0.11.2` 核对。`0.11.2` 仅做文档口径修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：删除 CONFORMANCE §4.5 TransferSubscriptions 行边界列残留的 0.11.0 旧句（`sendInitialValues=true` 只记录不重发当前值、同会话自迁 `Bad_NothingToDo` 未断言），与 0.11.1 Phase 4 已构造并断言的口径统一；修正 §4.5/§4.6 两行表格多出的列与 DataChangeFilter 行未转义的 `|Δ|`；同步版本常量与 `docs/ACCEPTANCE.md` 的申报书引用说明。
 
 `0.11.1` 已于 2026-12-31 发布到 Mooncakes，可用 `moon view` 指定 `0.11.1` 核对。`0.11.1` 在 0.11.0 的 §6.7 恢复链路上补齐 §5.14.7 / §6.7 的回退与边界分支（不改协议实现、不改既有 Phase 1–3 断言）：受控夹具 `OPCUA_RECOVERY_FIXTURE=1` 新增 `OPCUA_RECOVERY_SEND_INITIAL_VALUES=1`（成功迁移且 `sendInitialValues=true` 时，Reporting 数据监控项无排队值则下一次 Publish 重复最后已发值、有排队值则保留队列并发送下一值，按 §5.14.7 Table 94）与 `OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL=777.0`（把另一会话持有、`PublishingInterval=777.0` 的真实订阅在跨会话迁移时拒绝为逐结果 `Bad_SubscriptionIdInvalid` 0x80280000），并为 `CreateSubscription`/`CreateMonitoredItems`/`PublishResult` 增加服务端观测日志；`examples/live_recover_67` 新增 Phase 4：同会话自迁 `TransferSubscriptions` 返回 `Bad_NothingToDo`（0x800F0000，Table 96），不可迁移订阅返回 `Bad_SubscriptionIdInvalid` 后按 §6.7 回退 CreateSubscription → CreateMonitoredItems → 写入 83.5 → Publish 收到 83.5（`PHASE4_FALLBACK_PUBLISH subscription=81 sequence=2 value=83.5`），`sendInitialValues=true` 无排队值重复 84.5（seq 3）、有排队值发送 85.5（seq 4）；`scripts/run_recover_67_harness.py` 与 CI step 追加 Phase 4 断言（CI 逐行 grep 27 条）；库源码、公开 API 与白盒测试数不变（native 267、其余 263）；证据 `docs/evidence/2026-12-31-recover-67-branches/`。边界：stock asyncua 1.1.8 无 TransferSubscriptions，状态码与重发由受控夹具补齐；不可迁移订阅以 `PublishingInterval=777.0` 夹具约定标记；`sendInitialValues=false` 未单独构造；仅 asyncua 一栈。
 
@@ -61,7 +63,7 @@ moon add Duckweed/moon-opcua-client@0.11.2
 
 ### 快速验收入口
 
-- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.11.2`、`moon view Duckweed/moon-opcua-client@0.11.2`
+- 安装与包信息：`moon add Duckweed/moon-opcua-client@0.11.3`、`moon view Duckweed/moon-opcua-client@0.11.3`
 - 自动测试：Native 267 项；JavaScript、Wasm、Wasm-GC 各 263 项（2026-12-31 本机实测，失败 0）
 - 真实互操作：asyncua 1.1.8、node-opcua 2.191.0、open62541 v1.3.19；BuiltInType 0–25 共 26 族逐族有真实链路证据（`Null` 走 asyncua，`XmlElement` 走 node-opcua）
 - CI：main 与 tag 上连续多次五作业全绿，数字对账基线为 run `#85 @ a9de4ac`（2026-12-15 取证，五个作业含 `live OPC UA …`、`open62541 third-implementation cross-check` 与 `release metadata`），0.8.0 发布提交的 run `#86 @ a2d88a7` 同样五作业全绿（见 `docs/ACCEPTANCE.md`）；更早的运行见 [Actions](https://github.com/Duckweed-yhb/moon-opcua-client/actions)

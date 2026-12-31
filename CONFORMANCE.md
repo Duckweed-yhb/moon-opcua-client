@@ -1,10 +1,11 @@
 # CONFORMANCE.md — 标准基线与符合性终点
 
-本文件固化 `moon-opcua-client` 当前版本（`0.11.2`）的目标规范、符合性终点、能力矩阵与永久非目标：
+本文件固化 `moon-opcua-client` 当前版本（`0.11.3`）的目标规范、符合性终点、能力矩阵与永久非目标：
 该版本已包含 OPC UA BuiltInType 0–25 全部 26 个标量族（逐族具备真实链路证据）、同质一维数组（含显式类型空数组）、以 Variant 为元素类型的异构数组与递归嵌套
 Variant、多维矩阵，Read 响应元数据，
 三类 NotificationData（DataChange / Event / StatusChange）的解码与真实链路证据，以及 Publish 序列号确认
 （含确认区间的实测）。
+`0.11.3` 仅做文档修正（修正 `docs/ACCEPTANCE.md` 残留的 `0.11.1` 字样与 `CHANGELOG.md` 空行并同步版本锚点；不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）。
 `0.11.2` 仅做文档口径修正（不改库源码、公开 API、示例、脚本、夹具、测试、证据或任何断言）：删除 §4.5 `TransferSubscriptions` 行边界列中残留的 `0.11.0` 旧句（「`sendInitialValues=true` 只记录不重发当前值」「同会话自迁的 `Bad_NothingToDo` 夹具已实现但示例未断言」），与该行及 §4.6 已记录的 `0.11.1` Phase 4 已构造并断言口径统一（`Bad_NothingToDo` 已断言、`Bad_SubscriptionIdInvalid` 后回退新建订阅已断言、`sendInitialValues=true` 无排队值重复末值/有排队值发下一值已断言；仅 `sendInitialValues=false` 未单独构造）；同步版本常量 0.11.2（`moon.mod`、README/README_EN/DELIVERY、`docs/ACCEPTANCE.md`、`docs/ROADMAP.md`、`scripts/verify_acceptance.ps1`）与 `docs/ACCEPTANCE.md` 中的申报书引用说明。
 
 `0.11.1` 在 0.11.0 的 §6.7 恢复链路上补齐 §5.14.7 / §6.7 的回退与边界分支（不改协议实现、不改既有 Phase 1–3 断言）：`scripts/run_test_server.py` 的 `OPCUA_RECOVERY_FIXTURE=1` 新增 `OPCUA_RECOVERY_SEND_INITIAL_VALUES=1` 与 `OPCUA_RECOVERY_REFUSE_TRANSFER_INTERVAL=777.0` 两个受控开关（真实 asyncua 1.1.8 栈与真实 `InternalSubscription`/`MonitoredItemData` 状态，不是 UA-TCP 桩）：前者在 `sendInitialValues=true` 的成功迁移上按 §5.14.7 Table 94 对 Reporting 数据监控项实现「无排队值则下一次 Publish 重复最后已发值；有排队值则保留队列并发送队列下一值」，后者让一个真实存在但属另一会话的订阅在迁移时返回逐结果 `Bad_SubscriptionIdInvalid`（0x80280000）（模拟「存在但无法迁移」的服务端拒绝，不声称 stock asyncua 原生行为）。`examples/live_recover_67` 新增 Phase 4：同会话自迁 `TransferSubscriptions` 返回 `Bad_NothingToDo`（0x800F0000，§5.14.7 Table 96「already owned by the Session used to call TransferSubscription」）；上述不可迁移订阅返回 `Bad_SubscriptionIdInvalid` 后按 §6.7「If TransferSubscriptions fails, the Client needs to create a new Subscription」执行 CreateSubscription → CreateMonitoredItems → 写入 83.5 → Publish 收到新值（`PHASE4_FALLBACK_PUBLISH subscription=81 sequence=2 value=83.5`）；`sendInitialValues=true` 无排队值时重复 84.5（seq 3）、有排队值时发送 85.5（seq 4）；服务端日志记录拒绝、回退创建与 `PublishResult` 值。`scripts/run_recover_67_harness.py` 与 CI step 追加 Phase 4 断言（CI 逐行 grep 27 条）。库源码、公开 API 与四后端测试数不变（native 267、js/wasm/wasm-gc 各 263）；证据 `docs/evidence/2026-12-31-recover-67-branches/`。边界：stock asyncua 无 TransferSubscriptions，上述状态码/重发由夹具补齐；不可迁移订阅以 `PublishingInterval=777.0` 夹具约定标记；`sendInitialValues=false` 未单独构造；仅 asyncua 1.1.8 一栈。
@@ -217,7 +218,7 @@ UA-TCP 帧与分块、SecureChannel 序号与安全头、
 | Session 响应 RequestHandle 关联 | `begin_create_with_handle`、ActivateSession、CloseSession 保存预期句柄；错配/迟到响应明确失败，不推进 Session 状态。兼容入口 `begin_create` 因调用方未提供句柄而不执行该项校验 | `clientcore/session.mbt` 回归测试 |
 | 编码失败行为 | 合法范围内的报文截断、错误 TypeId、非法数组长度、资源上限由解码器显式拒绝并返回错误；调用方前置条件违约由编码器 `abort` | 各 `services/*`、`uabinary/*` |
 
-## 8. 后续里程碑（历史清单已全部完成；0.11.2 当前未结证据项见第 4 节对应 Partial 行）
+## 8. 后续里程碑（历史清单已全部完成；0.11.3 当前未结证据项见第 4 节对应 Partial 行）
 
 以下条目是**终点内加深**：只补齐已声明服务/类型的字段、行为与证据，不新增服务、不新增安全
 策略或身份模式、不扩大数据类型范围。每条在落地前不写入 Supported。
